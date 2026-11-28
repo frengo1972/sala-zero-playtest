@@ -4,6 +4,13 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Bella Pizza · versione 0.1.0
+
+[Gioca a Bella Pizza](https://frengo1972.github.io/sala-zero-playtest/bella-pizza/), inviata il 28 novembre 2026 (lab `5f12513`, playtest `c976467`). Pizzeria in tempo reale per tutti (10+), quattro ricette, mance, miglioramenti serali e musica originale gratuita. Pubblicati solo `bella-pizza/index.html` e l’aggiornamento dell’indice. Salvataggio dedicato `bella-pizza-v1-playtest`, tra un turno e l’altro.
+
+Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono touch 390×844, 360×740 e 844×390; servizio corretto/errato, mance, chiusura e costi, salvataggio, acquisti, pausa, tastiera, touch e audio superati senza errori JavaScript. Da provare: chiarezza del primo minuto, difficoltà delle giornate, gradimento di grafica e musica. Il turno in corso riparte da zero alla ricarica della pagina.
+
+
 ### Bolle di Pelo · prototipo 0.1.0
 
 [Gioca a Bolle di Pelo](https://frengo1972.github.io/sala-zero-playtest/bolle-di-pelo/), inviato il 22 novembre 2026 (laboratorio `3b1f055`, ramo `playtest` `1fc7aef`). Gestionale a turni per tutti: un negozio di toelettatura per cani, gatti e coniglietti. Grafica provvisoria, niente audio: si prova solo la meccanica. Da provare in particolare: se si capisce perché un giorno si guadagna o si perde, se i consigli aiutano a cambiare prezzi e squadra, se crescere (aiutanti, postazioni, trasloco) è una scelta interessante e se la partita da 30 giornate ha la durata giusta. Salvataggio dedicato `bolle-di-pelo-v1-playtest`.
