@@ -6,9 +6,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ### Bella Pizza · versione 0.1.0
 
-[Gioca a Bella Pizza](https://frengo1972.github.io/sala-zero-playtest/bella-pizza/), inviata il 28 novembre 2026 (lab `5f12513`, playtest `c976467`). Pizzeria in tempo reale per tutti (10+), quattro ricette, mance, miglioramenti serali e musica originale gratuita. Pubblicati solo `bella-pizza/index.html` e l’aggiornamento dell’indice. Salvataggio dedicato `bella-pizza-v1-playtest`, tra un turno e l’altro.
+[Gioca a Bella Pizza](https://frengo1972.github.io/sala-zero-playtest/bella-pizza/), inviata il 28 novembre 2026 (lab `3486253`, playtest `bd57330`). Pizzeria in tempo reale per tutti (10+), quattro ricette, mance, miglioramenti serali e musica originale gratuita. Pubblicati solo `bella-pizza/index.html` e l’aggiornamento dell’indice. Salvataggio dedicato `bella-pizza-v1-playtest`, tra un turno e l’altro.
 
-Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono touch 390×844, 360×740 e 844×390; servizio corretto/errato, mance, chiusura e costi, salvataggio, acquisti, pausa, tastiera, touch e audio superati senza errori JavaScript. Da provare: chiarezza del primo minuto, difficoltà delle giornate, gradimento di grafica e musica. Il turno in corso riparte da zero alla ricarica della pagina.
+Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono touch 390×844, 360×740 e 844×390; servizio corretto/errato, mance, chiusura e costi, salvataggio, acquisti, pausa, tastiera, touch e audio superati senza errori JavaScript. Pagina pubblicata verificata anche online con Playwright su desktop e telefono: primo servizio e raccolta mance superati senza errori JavaScript. Le ricette fuori menù sono bloccate prima della cottura e possono essere corrette. Da provare: chiarezza del primo minuto, difficoltà delle giornate, gradimento di grafica e musica. Il turno in corso riparte da zero alla ricarica della pagina.
 
 
 ### Bolle di Pelo · prototipo 0.1.0
