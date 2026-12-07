@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Orizzonte</title>
-<meta name="claude:search" content="Videogioco arcade intorno a un buco nero, con la luce piegata dalla relatività generale in tempo reale. Quattro modalità a livelli con stelle: pilotare una sonda in orbita raccogliendo energia, colpire bersagli con raggi di luce che curvano, lanciare sonde a fionda attraverso porte e difendere una stazione dai detriti. Grafica WebGL con disco di accrescimento luminoso e cielo stellato deformato.">
+<meta name="claude:search" content="Videogioco arcade intorno a un buco nero, con la luce piegata dalla relatività generale in tempo reale. Quattro modalità a livelli con stelle (orbita, raggi di luce curvi, fionda gravitazionale, difesa della stazione), un osservatorio libero per girare intorno al buco nero e una sezione di spiegazioni matematiche con un laboratorio interattivo dei raggi e della lente gravitazionale. Grafica WebGL con disco di accrescimento e cielo stellato deformato.">
 <style>
 /* VOICE: arcade da osservatorio: lo spazio è nero, la luce è la protagonista, l'interfaccia è vetro fumé.
    IDEA: la consolle di una sonda in orbita, con quattro missioni come cartucce.
@@ -33,10 +33,10 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pad.big{min-width:86px;height:86px;border-radius:43px;background:rgba(255,179,92,.28);border-color:rgba(255,179,92,.6)}
 .pad.on{background:rgba(255,179,92,.5)}
 @media (hover:hover) and (pointer:fine){.ctl{display:none!important}}
-.ov{position:fixed;inset:0;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at center,rgba(0,0,0,0) 20%,rgba(0,0,0,.7));z-index:5;overflow:auto}
-.ov[hidden],.hud[hidden],.ctl[hidden]{display:none}
+.ov{position:fixed;top:0;bottom:0;left:0;width:min(460px,100%);display:grid;align-content:safe center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,0));z-index:5;overflow:auto}
+.ov[hidden],.hud[hidden],.ctl[hidden],.doc[hidden],.obs[hidden]{display:none}
 .card{background:var(--glass);width:100%;max-width:460px;padding:22px;border-radius:18px;border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.card.wide{max-width:760px}
+.card.wide{max-width:none}
 h1{font-size:44px;line-height:1.05;margin:0;letter-spacing:-.01em}
 h2{font-size:26px;line-height:1.1;margin:0}
 .lead{color:#cfd5de;margin:8px 0 16px;max-width:60ch}
@@ -47,14 +47,15 @@ h2{font-size:26px;line-height:1.1;margin:0}
 .btn:disabled{opacity:.35;cursor:default}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.mode{text-align:left;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 12px;align-items:start;min-height:44px}
+.modes{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.mode.extra{background:rgba(111,211,255,.07)}
+.mode{text-align:left;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 12px;align-items:start;min-height:44px}
 .mode:hover{background:rgba(255,255,255,.11)}
-.mode svg{grid-row:span 3;width:52px;height:52px}
+.mode svg{grid-row:span 3;width:44px;height:44px}
 .mode b{font-size:18px}
 .mode span{color:var(--mut);font-size:13px;line-height:1.35}
 .mode i{font-style:normal;color:var(--acc);font-size:13px;font-weight:600}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:14px}
 .lv{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;min-height:72px}
 .lv:disabled{opacity:.35;cursor:default}
 .lv small{color:var(--mut);display:block}
@@ -65,7 +66,41 @@ kbd{background:rgba(255,255,255,.12);border-radius:5px;padding:0 5px;font:inheri
 #toast{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);background:var(--glass);border:1px solid var(--line);padding:10px 18px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;z-index:3;text-align:center;max-width:90vw}
 #toast.on{opacity:1}
 #err{display:none;position:fixed;inset:0;place-items:center;text-align:center;padding:24px;z-index:9;background:#000}
-@media(max-width:600px){h1{font-size:36px}.modes{grid-template-columns:minmax(0,1fr)}.card{padding:18px}.chip{padding:3px 8px}.chip b{font-size:16px}}
+@media(max-width:700px){.ov{top:auto;width:100%;max-height:60dvh;align-content:start;padding:0 10px max(10px,env(safe-area-inset-bottom));background:none}
+ .ov .card{max-height:60dvh;overflow:auto}h1{font-size:32px}.lead{margin:4px 0 10px;font-size:14px}.card{padding:16px}.mode span{display:none}.chip{padding:3px 8px}.chip b{font-size:16px}}
+/* sezione "Come funziona" */
+.doc{position:fixed;inset:0;z-index:8;overflow:auto;background:#05060a;scroll-padding-top:76px;-webkit-overflow-scrolling:touch;user-select:text;-webkit-user-select:text}
+.docw{max-width:780px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 18px 48px}
+.dtop{position:sticky;top:0;background:#05060a;padding:10px 0;z-index:1}
+.doc h3{font-size:22px;line-height:1.2;margin:34px 0 8px;color:var(--acc)}
+.doc p,.doc li{font-size:16px;line-height:1.6;color:#dfe3ea;max-width:70ch}
+.doc li{margin:6px 0}
+.eq{font:17px/1.5 "Cambria Math","STIX Two Math","Times New Roman",serif;background:rgba(255,255,255,.05);border-left:3px solid var(--acc);padding:10px 14px;border-radius:6px;overflow-x:auto;white-space:nowrap;color:#fff}
+.eqi{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;white-space:nowrap}
+.toc{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.toc a{flex:none;color:var(--ink);text-decoration:none;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:20px;padding:8px 12px;font-size:14px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tab{min-height:44px;padding:0 14px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
+.tab.on{background:rgba(255,179,92,.25);border-color:rgba(255,179,92,.7)}
+.fig{position:relative;height:min(62vw,440px);min-height:280px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.dgc{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}
+.dgc input{flex:1;min-width:160px;accent-color:var(--acc);height:44px}
+.dgc output{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--acc);font-weight:600}
+.dgi{font-size:15px;line-height:1.6;color:#dfe3ea;background:rgba(255,255,255,.04);border-radius:10px;padding:10px 14px;min-height:3em}
+/* pannello dell'Osservatorio */
+.obs{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 64px);width:270px;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:8px 12px;z-index:3;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.obs .btn{min-height:44px;width:100%}
+.obs.min .obsb{display:none}
+.orow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid var(--line)}
+.orow label{flex:1;cursor:pointer}
+.orow input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.orow input[type=range]{width:110px;accent-color:var(--acc)}
+.orow select{font:inherit;color:var(--ink);background:#1a1d25;border:1px solid var(--line);border-radius:8px;min-height:36px}
+.btn.wide{margin-top:8px}
+@media(max-width:700px){.obs{top:auto;bottom:max(10px,env(safe-area-inset-bottom));left:10px;right:10px;width:auto;max-height:55dvh;overflow:auto}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -82,7 +117,7 @@ kbd{background:rgba(255,255,255,.12);border-radius:5px;padding:0 5px;font:inheri
 <section id="menu" class="ov">
   <div class="card wide">
     <h1>Orizzonte</h1>
-    <p class="lead">Quattro missioni attorno a un buco nero vero: la luce, le sonde e i detriti seguono la gravità della relatività generale. Completa i livelli e raccogli le stelle.</p>
+    <p class="lead">Quattro missioni attorno a un buco nero vero: la luce, le sonde e i detriti seguono la gravità della relatività generale. Completa i livelli e raccogli le stelle, oppure esplora con l'Osservatorio.</p>
     <div class="modes" id="modes"></div>
     <p class="mut" id="total"></p>
   </div>
@@ -95,6 +130,116 @@ kbd{background:rgba(255,255,255,.12);border-radius:5px;padding:0 5px;font:inheri
   </div>
 </section>
 <section id="ov" class="ov" hidden><div class="card" id="ovCard"></div></section>
+<section id="teoria" class="doc" hidden aria-labelledby="tTitle">
+  <div class="docw">
+    <div class="hd dtop"><h2 id="tTitle">Come funziona</h2><button class="btn sec" id="tClose">Chiudi</button></div>
+    <p class="lead">Tutto quello che vedi in Orizzonte nasce da poche equazioni della relatività generale. Qui sono spiegate passo per passo, con un laboratorio per seguire i singoli raggi di luce.</p>
+    <nav class="toc" aria-label="Sezioni">
+      <a href="#t1">Spazio-tempo</a><a href="#t2">Raggi di luce</a><a href="#tlab">Laboratorio</a><a href="#t3">Lente</a><a href="#t4">Disco piegato</a><a href="#t5">Colori</a><a href="#t6">Missioni</a><a href="#t7">Calcolo</a>
+    </nav>
+
+    <h3 id="t1">1. Lo spazio-tempo attorno a un buco nero</h3>
+    <p>Un buco nero che non ruota e non ha carica è descritto dalla <b>metrica di Schwarzschild</b> (1916), che dice quanto valgono distanze e tempi vicino a una massa <i>M</i>:</p>
+    <p class="eq">ds² = −(1 − r<sub>s</sub>/r) c²dt² + dr² / (1 − r<sub>s</sub>/r) + r² (dθ² + sin²θ dφ²)</p>
+    <p>Il numero chiave è il <b>raggio di Schwarzschild</b> r<sub>s</sub> = 2GM/c², la posizione dell'orizzonte degli eventi. Per il Sole varrebbe 2,95 km; per Sagittarius A*, il buco nero al centro della Via Lattea (circa 4,3 milioni di masse solari), circa 12,7 milioni di km. Nel gioco tutte le distanze sono misurate in r<sub>s</sub>: così i risultati valgono per qualunque massa, cambia solo la scala.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Raggio</th><th>Che cosa succede</th></tr></thead>
+      <tbody>
+      <tr><td class="n">1 r<sub>s</sub></td><td>Orizzonte degli eventi: da qui nemmeno la luce può uscire.</td></tr>
+      <tr><td class="n">1,5 r<sub>s</sub></td><td>Sfera dei fotoni: la luce può girare in cerchio, in equilibrio instabile.</td></tr>
+      <tr><td class="n">2 r<sub>s</sub></td><td>Orbita marginalmente legata: un corpo che arriva da lontano e scende sotto questo raggio viene catturato.</td></tr>
+      <tr><td class="n">2,6 r<sub>s</sub></td><td>Parametro d'impatto critico b<sub>c</sub> = (3√3/2) r<sub>s</sub>: il raggio apparente dell'ombra vista da lontano.</td></tr>
+      <tr><td class="n">3 r<sub>s</sub></td><td>ISCO, l'ultima orbita circolare stabile: qui comincia il disco di accrescimento.</td></tr>
+      </tbody></table></div>
+
+    <h3 id="t2">2. Il percorso di un raggio di luce</h3>
+    <p>La luce segue le <b>geodetiche nulle</b> dello spazio-tempo. Per simmetria ogni raggio resta in un piano e conserva due quantità: l'energia <i>E</i> e il momento angolare <i>L</i>. Il loro rapporto è il <b>parametro d'impatto</b> b = L/E, cioè la distanza a cui il raggio passerebbe dal centro se la gravità non ci fosse. Usando u = 1/r e l'angolo φ si ottiene:</p>
+    <p class="eq">(du/dφ)² = 1/b² − u² (1 − r<sub>s</sub> u)</p>
+    <p>e, derivando una volta, l'<b>equazione dell'orbita della luce</b>:</p>
+    <p class="eq">d²u/dφ² + u = (3/2) r<sub>s</sub> u²</p>
+    <p>Senza il termine a destra la soluzione è u = sin φ / b, cioè una retta. Tutta la gravità sta in quel termine (3/2) r<sub>s</sub>u²: trascurabile lontano dal buco nero, dominante vicino. Il destino di ogni raggio dipende <b>solo da b</b>:</p>
+    <ul>
+      <li><b>b &gt; b<sub>c</sub></b>: il raggio scende fino a una distanza minima r<sub>min</sub> (la radice di 1/b² = u²(1 − r<sub>s</sub>u)) e risale, deviato di un angolo α.</li>
+      <li><b>b &lt; b<sub>c</sub></b>: il raggio attraversa la sfera dei fotoni e cade nell'orizzonte. Visti da lontano, questi raggi disegnano l'<b>ombra</b>.</li>
+      <li><b>b ≈ b<sub>c</sub></b>: il raggio gira attorno alla sfera dei fotoni una o più volte prima di uscire. Più b è vicino a b<sub>c</sub>, più giri compie: l'angolo cresce come −ln(b/b<sub>c</sub> − 1).</li>
+    </ul>
+    <p>Lontano dal buco nero vale l'approssimazione di campo debole <span class="eqi">α ≈ 2r<sub>s</sub>/b = 4GM/(c²b)</span>. Per la luce che sfiora il Sole sono 1,75 secondi d'arco: la misura di Eddington del 1919 che confermò la relatività generale.</p>
+
+    <h3 id="tlab">Laboratorio dei raggi</h3>
+    <p>Ogni linea è un raggio calcolato con la stessa equazione usata dal gioco. Il disco nero è l'orizzonte, il cerchio tratteggiato la sfera dei fotoni.</p>
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-t="0" role="tab" aria-selected="true">Fascio di raggi</button>
+      <button class="tab" data-t="1" role="tab" aria-selected="false">Un raggio</button>
+      <button class="tab" data-t="2" role="tab" aria-selected="false">Sorgente e osservatore</button>
+    </div>
+    <div class="fig"><canvas id="dg" aria-label="Diagramma dei raggi di luce attorno al buco nero"></canvas></div>
+    <div class="dgc">
+      <label id="dgL" for="dgS">Parametro d'impatto</label>
+      <input type="range" id="dgS" min="0" max="8" step="0.005" value="3">
+      <output id="dgV"></output>
+    </div>
+    <div id="dgInfo" class="dgi"></div>
+
+    <h3 id="t3">3. La lente gravitazionale</h3>
+    <p>Mettiamo una sorgente di luce <b>S</b> dietro il buco nero e un osservatore <b>O</b> davanti. Dato che la luce curva, da S a O non c'è un solo percorso ma molti: <b>ogni percorso è un'immagine</b> della sorgente, vista nella direzione in cui il raggio arriva all'osservatore. Nel campo debole vale l'<b>equazione della lente</b>:</p>
+    <p class="eq">β = θ − θ<sub>E</sub>² / θ,  con  θ<sub>E</sub> = √( 2 r<sub>s</sub> D<sub>LS</sub> / (D<sub>L</sub> D<sub>S</sub>) )</p>
+    <p>β è la direzione vera della sorgente, θ quella in cui la vediamo, D<sub>L</sub>, D<sub>S</sub> e D<sub>LS</sub> le distanze osservatore-lente, osservatore-sorgente e lente-sorgente. Le soluzioni sono due, θ<sub>±</sub> = ½ (β ± √(β² + 4θ<sub>E</sub>²)):</p>
+    <ul>
+      <li>l'<b>immagine primaria</b>, dallo stesso lato della sorgente e fuori dall'anello di raggio θ<sub>E</sub>;</li>
+      <li>l'<b>immagine secondaria</b>, dal lato opposto e dentro l'anello, più debole;</li>
+      <li>quando sorgente, lente e osservatore sono allineati (β = 0) le due immagini si fondono nell'<b>anello di Einstein</b>.</li>
+    </ul>
+    <p>Vicino al buco nero l'approssimazione non basta più e compaiono infinite altre immagini: i raggi che fanno uno, due, tre giri attorno alla sfera dei fotoni. Ognuna è circa e<sup>−2π</sup> ≈ 1/535 volte più debole della precedente, e tutte si accalcano sul bordo dell'ombra, a b ≈ b<sub>c</sub>. È l'<b>anello di fotoni</b>, il bordo sottile e luminoso che si vede attorno all'ombra. Nel laboratorio, scheda "Sorgente e osservatore", puoi spostare la sorgente e vedere questi percorsi.</p>
+
+    <h3 id="t4">4. Perché il disco sembra piegato sopra e sotto</h3>
+    <p>Il disco di gas sta nel piano equatoriale, ma noi non lo vediamo piatto:</p>
+    <ul>
+      <li>la parte <b>davanti</b> al buco nero manda luce quasi dritta e appare come una fascia normale;</li>
+      <li>la luce della parte <b>dietro</b> che sale sopra il buco nero viene curvata verso di noi: vediamo il retro del disco come un arco sopra l'ombra;</li>
+      <li>altra luce dello stesso retro passa <b>sotto</b> il buco nero e mostra la faccia inferiore del disco: è l'arco sotto l'ombra;</li>
+      <li>i raggi che girano attorno alla sfera dei fotoni formano copie sempre più sottili del disco, schiacciate sul bordo dell'ombra.</li>
+    </ul>
+    <p>Prova nell'Osservatorio: spegni la lente gravitazionale e gli archi spariscono, resta solo un disco piatto davanti a una sfera nera.</p>
+
+    <h3 id="t5">5. Colori e luminosità</h3>
+    <p>Il gas ruota con la velocità angolare di Keplero, Ω = √(GM/r³). La luce che riceviamo ha una frequenza diversa da quella emessa, di un fattore:</p>
+    <p class="eq">g = ν<sub>oss</sub> / ν<sub>em</sub> = √(1 − 3r<sub>s</sub>/(2r)) / (1 − Ω L<sub>z</sub>/E)</p>
+    <p>Il numeratore unisce il redshift gravitazionale e la dilatazione del tempo del gas in orbita; il denominatore è l'effetto Doppler, dove L<sub>z</sub>/E è il momento angolare del raggio lungo l'asse del disco. Poiché I<sub>ν</sub>/ν³ si conserva lungo il raggio, l'intensità totale cambia come <span class="eqi">I<sub>oss</sub> = g⁴ I<sub>em</sub></span> e la temperatura apparente come T<sub>oss</sub> = g·T<sub>em</sub>. Il lato che viene verso di noi è quindi più luminoso e più bianco-azzurro, l'altro più scuro e rosso.</p>
+    <p>La temperatura del disco segue il profilo di Novikov e Thorne, qui in forma semplificata: il flusso emesso è F(r) ∝ r⁻³ (1 − √(r<sub>ISCO</sub>/r)) e la temperatura T ∝ F<sup>1/4</sup>, con il massimo a circa 4,1 r<sub>s</sub>. Il colore è quello di un corpo nero alla temperatura apparente.</p>
+
+    <h3 id="t6">6. La fisica delle missioni</h3>
+    <ul>
+      <li><b>Tempo che rallenta (Orbita).</b> Un orologio fermo a distanza r batte più piano di uno lontano, di un fattore dt/dτ = 1/√(1 − r<sub>s</sub>/r). Il moltiplicatore dei punti è il cubo di questo fattore: ×1,2 a 8 r<sub>s</sub>, ×1,8 a 3 r<sub>s</sub>, ×2,8 a 2 r<sub>s</sub>, ×5,2 a 1,5 r<sub>s</sub>.</li>
+      <li><b>Sonde e detriti (Orbita, Fionda, Sentinella).</b> Per i corpi con massa il gioco usa il potenziale di Paczyński-Wiita, Φ = −GM/(r − r<sub>s</sub>), con velocità circolare v = √(GMr)/(r − r<sub>s</sub>). È un'approssimazione newtoniana che riproduce l'ISCO a 3 r<sub>s</sub> e la cattura sotto 2 r<sub>s</sub>, ma non la precessione esatta delle orbite.</li>
+      <li><b>Raggi (Tiro curvo, Sentinella).</b> Seguono la geodetica esatta, come l'immagine. In Sentinella il laser parte nella direzione in cui vedi il detrito: per la <b>reversibilità dei cammini della luce</b> ripercorre all'indietro lo stesso raggio e lo colpisce, anche quando miri a un'immagine secondaria.</li>
+    </ul>
+
+    <h3 id="t7">7. Come il computer disegna l'immagine</h3>
+    <ol>
+      <li><b>Ray tracing all'indietro.</b> Per ogni pixel parte un raggio dalla camera verso la scena: è il percorso che la luce ha fatto, al contrario.</li>
+      <li><b>Una forza equivalente.</b> Al posto dell'equazione in φ si integra il moto in 3D con una forza centrale fittizia, <span class="eqi">a = −(3/2) r<sub>s</sub> h² r̂ / r⁴</span>, dove h = |r × v| si conserva. Per la formula di Binet una forza centrale F(r) dà d²u/dφ² + u = −F/(h²u²), che qui vale esattamente (3/2) r<sub>s</sub>u²: è la stessa geodetica.</li>
+      <li><b>Runge-Kutta 4</b> con passo proporzionale a r²: piccolo vicino al buco nero, grande lontano.</li>
+      <li><b>Fine del raggio.</b> Se scende sotto r<sub>s</sub> il pixel resta nero. Se attraversa il piano equatoriale tra l'ISCO e il bordo esterno raccoglie la luce del disco, che è in parte trasparente, quindi il raggio continua e può raccogliere altre immagini. Se si allontana, prende il colore del cielo nella sua direzione finale, già deformata.</li>
+      <li><b>Oggetti di gioco.</b> Sonde, bersagli e detriti sono piccole sfere luminose integrate lungo il raggio curvo: per questo anche loro appaiono doppie e piegate.</li>
+      <li><b>Velocità.</b> La scheda grafica calcola tutti i pixel in parallelo. La risoluzione si adatta per restare fluida e un bagliore finale imita la diffusione della luce nell'occhio e negli obiettivi.</li>
+    </ol>
+    <p class="mut">Unità del gioco: G = c = 1, r<sub>s</sub> = 1, M = ½. Gli esiti delle missioni sono inventati; le leggi della luce sono quelle vere.</p>
+    <div class="row"><button class="btn" id="tClose2">Torna al gioco</button></div>
+  </div>
+</section>
+<div id="obs" class="obs" hidden>
+  <button class="btn sec" id="obsT" aria-expanded="true">Opzioni</button>
+  <div class="obsb">
+    <div class="orow"><label for="oLens">Lente gravitazionale</label><input type="checkbox" id="oLens"></div>
+    <div class="orow"><label for="oDisk">Disco di accrescimento</label><input type="checkbox" id="oDisk"></div>
+    <div class="orow"><label for="oDop">Doppler e redshift</label><input type="checkbox" id="oDop"></div>
+    <div class="orow"><label for="oAuto">Orbita automatica</label><input type="checkbox" id="oAuto"></div>
+    <div class="orow"><label for="oSky">Cielo</label><select id="oSky"><option value="0">Stelle</option><option value="1">Griglia</option></select></div>
+    <div class="orow"><label for="oFov">Campo visivo</label><input type="range" id="oFov" min="30" max="100" value="60"></div>
+    <div class="orow"><label for="oExp">Esposizione</label><input type="range" id="oExp" min="-2" max="2" step="0.1" value="0"></div>
+    <button class="btn sec wide" id="oTeo">Come funziona</button>
+  </div>
+</div>
 <div id="err"><p>Questo dispositivo non supporta WebGL2, necessario per Orizzonte.</p></div>
 
 <script>
@@ -156,7 +301,7 @@ in vec2 aP;out vec2 vUv;void main(){vUv=aP*.5+.5;gl_Position=vec4(aP,0.,1.);}`;
 precision highp float;
 in vec2 vUv;out vec4 frag;
 uniform vec2 uRes;uniform vec3 uCam;uniform mat3 uBasis;uniform float uTan,uTime,uPix;
-uniform vec3 uDisk;uniform int uHDR,uN;uniform vec4 uO[16];uniform vec3 uOC[16];
+uniform vec3 uDisk;uniform vec2 uOff;uniform float uLens,uExp;uniform int uDop,uSky;uniform int uHDR,uN;uniform vec4 uO[16];uniform vec3 uOC[16];
 float h13(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
 float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
@@ -169,6 +314,9 @@ vec3 bb(float t){t=clamp(t,1000.,40000.)/100.;
  float b=t>=66.?1.:(t<=19.?0.:clamp(.5432068*log(t-10.)-1.196254,0.,1.));
  return pow(vec3(r,g,b),vec3(2.2));}
 vec3 sky(vec3 d){
+ if(uSky==1){float ph=atan(d.z,d.x),th=asin(clamp(d.y,-1.,1.));vec2 q=vec2(ph/6.2831853*24.,th/3.14159265*12.);
+  float ch=mod(floor(q.x)+floor(q.y),2.);vec2 fq=abs(fract(q)-.5);float ln=smoothstep(.47,.5,max(fq.x,fq.y));
+  vec3 c=mix(vec3(.05,.07,.12),vec3(.12,.16,.26),ch);return mix(c,d.y>0.?vec3(.2,.55,1.):vec3(1.,.45,.2),ln*.9)*.6;}
  vec3 col=vec3(0);vec3 gn=normalize(vec3(.3,1.,.45));
  float band=exp(-pow(dot(d,gn)/.22,2.));
  col+=band*(.35+.65*fbm(d*3.5+3.))*vec3(.05,.045,.06)+pow(fbm(d*2.2),3.)*vec3(.03,.02,.05);
@@ -176,7 +324,7 @@ vec3 sky(vec3 d){
   float dist=length(p-(c+.25+.5*h));float sz=.06+.05*h.y;
   col+=bb(3000.+h.z*9000.)*1.6*pow(h.x,40.)*(1.+band*4.)*exp(-dist*dist/(sz*sz))*6.;}
  return col;}
-vec3 acc(vec3 p,float h2){float r2=dot(p,p);return -1.5*h2*p/(r2*r2*sqrt(r2));}
+vec3 acc(vec3 p,float h2){float r2=dot(p,p);return -1.5*uLens*h2*p/(r2*r2*sqrt(r2));}
 vec4 disk(vec3 p,float Ly){
  float r=length(p.xz);if(r<uDisk.x||r>uDisk.y)return vec4(0);
  float Om=sqrt(.5/(r*r*r)),phi=atan(p.z,p.x);
@@ -185,7 +333,7 @@ vec4 disk(vec3 p,float Ly){
  float n=mix(fbm(vec3(cos(a2)*2.2+9.,sin(a2)*2.2,r*2.4+5.)),fbm(vec3(cos(a1)*2.2,sin(a1)*2.2,r*2.4)),w1);
  float dens=clamp(.25+1.4*pow(n,1.6),0.,1.6);
  float fn=pow(r,-3.)*(1.-sqrt(3./r))/.00586;
- float g=sqrt(1.-1.5/r)/(1.-Om*Ly);
+ float g=uDop==1?sqrt(1.-1.5/r)/(1.-Om*Ly):1.;
  float edge=(1.-smoothstep(uDisk.y-3.,uDisk.y,r))*smoothstep(uDisk.x,uDisk.x+.25,r);
  vec3 c=bb(5200.*pow(max(fn,0.),.25)*g)*fn*pow(g,4.)*dens*edge*2.2*uDisk.z;
  return vec4(c,clamp(dens*edge*.9*min(1.,uDisk.z+.3),0.,.97));}
@@ -201,7 +349,7 @@ vec3 glow(vec3 a,vec3 b,float trav,float A){
  return c*(1.-A);}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){
- vec2 uv=(vUv*2.-1.)*uRes/min(uRes.x,uRes.y);
+ vec2 uv=(vUv*2.-1.)*uRes/min(uRes.x,uRes.y)-uOff;
  vec3 v=normalize(uBasis*vec3(uv*uTan,1.)),p=uCam;
  vec3 hv=cross(p,v);float h2=dot(hv,hv),Ly=-hv.y;
  vec3 col=vec3(0);float A=0.,trav=0.;bool hole=false,esc=false;
@@ -218,6 +366,7 @@ void main(){
   if(uDisk.z>0.&&p.y*np.y<0.){vec4 e=disk(mix(p,np,p.y/(p.y-np.y)),Ly);col+=(1.-A)*e.rgb;A+=(1.-A)*e.a;if(A>.985)break;}
   trav+=length(np-p);p=np;v=nv;}
  if(!hole&&A<.985)col+=(1.-A)*sky(esc?normalize(v):normalize(p));
+ col*=exp2(uExp);
  frag=uHDR==1?vec4(col,1.):vec4(pow(aces(col),vec3(1./2.2)),1.);}`;
   const FC=`#version 300 es
 precision highp float;
@@ -257,7 +406,7 @@ void main(){vec3 c=textureLod(uT,vUv,0.).rgb;
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   };
   const O=new Float32Array(64),OC=new Float32Array(48);
-  const E={hdr,objs:[],disk:[3,10,1],fov:60,warn:0,flash:[0,0,0,0],scale:.6,ft:16,adj:0,
+  const E={hdr,objs:[],disk:[3,10,1],fov:60,off:[0,0],lens:1,dop:1,sky:0,exp:0,warn:0,flash:[0,0,0,0],scale:.6,ft:16,adj:0,
     cam:{pos:[0,2,20],f:[0,0,-1],r:[1,0,0],u:[0,1,0]},W:innerWidth,H:innerHeight};
   E.look=(pos,tg,up=[0,1,0])=>{
     const f=V.norm(V.sub(tg,pos));let r=V.cross(f,up);if(V.len(r)<1e-4)r=V.cross(f,[1,0,0]);r=V.norm(r);
@@ -266,9 +415,9 @@ void main(){vec3 c=textureLod(uT,vUv,0.).rgb;
   const tn=()=>Math.tan(E.fov*D2R/2);
   E.project=p=>{const c=E.cam,d=V.sub(p,c.pos),z=V.dot(d,c.f);const m=Math.min(E.W,E.H)/2;
     if(z<0.05)return {x:0,y:0,vis:false,z};
-    return {x:E.W/2+V.dot(d,c.r)/(z*tn())*m,y:E.H/2-V.dot(d,c.u)/(z*tn())*m,vis:true,z};};
+    return {x:E.W/2+(V.dot(d,c.r)/(z*tn())+E.off[0])*m,y:E.H/2-(V.dot(d,c.u)/(z*tn())+E.off[1])*m,vis:true,z};};
   E.ray=(x,y)=>{const c=E.cam,m=Math.min(E.W,E.H)/2,t=tn();
-    return V.norm(V.add(c.f,V.add(V.mul(c.r,(x-E.W/2)/m*t),V.mul(c.u,-(y-E.H/2)/m*t))));};
+    return V.norm(V.add(c.f,V.add(V.mul(c.r,((x-E.W/2)/m-E.off[0])*t),V.mul(c.u,(-(y-E.H/2)/m-E.off[1])*t))));};
   E.render=(dt,time)=>{
     E.ft=E.ft*.92+dt*1000*.08;
     const now=performance.now();
@@ -285,7 +434,7 @@ void main(){vec3 c=textureLod(uT,vUv,0.).rgb;
     gl.uniform2f(S.u.uRes,w,h);gl.uniform3f(S.u.uCam,...c.pos);
     gl.uniformMatrix3fv(S.u.uBasis,false,[...c.r,...c.u,...c.f]);
     gl.uniform1f(S.u.uTan,tn());gl.uniform1f(S.u.uTime,time);gl.uniform1f(S.u.uPix,2*tn()/Math.min(w,h));
-    gl.uniform3f(S.u.uDisk,...E.disk);gl.uniform1i(S.u.uHDR,hdr?1:0);
+    gl.uniform3f(S.u.uDisk,...E.disk);gl.uniform2f(S.u.uOff,...E.off);gl.uniform1f(S.u.uLens,E.lens);gl.uniform1f(S.u.uExp,E.exp);gl.uniform1i(S.u.uDop,E.dop);gl.uniform1i(S.u.uSky,E.sky);gl.uniform1i(S.u.uHDR,hdr?1:0);
     const n=Math.min(16,E.objs.length);O.fill(0);OC.fill(0);
     for(let i=0;i<n;i++){const o=E.objs[i];O.set([o.p[0],o.p[1],o.p[2],o.s],i*4);OC.set(o.c,i*3);}
     gl.uniform1i(S.u.uN,n);gl.uniform4fv(S.u.uO,O);gl.uniform3fv(S.u.uOC,OC);
@@ -338,7 +487,7 @@ const fmt=(x,d=0)=>x.toFixed(d).replace('.',',');
 
 // ---------- input ----------
 const keys=new Set(),pressed=new Set();
-const KM={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',arrowdown:'down',s:'down',' ':'fire',enter:'fire',shift:'fine',v:'view',p:'pause',escape:'pause',m:'mute'};
+const KM={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',arrowdown:'down',s:'down',' ':'fire',enter:'fire',shift:'fine',v:'view',p:'pause',escape:'pause',m:'mute','+':'zin','=':'zin','-':'zout'};
 addEventListener('keydown',e=>{const k=KM[e.key.toLowerCase()];if(!k)return;
   if(G.state==='play'||k==='pause'){e.preventDefault();}
   if(!e.repeat)pressed.add(k);keys.add(k);});
@@ -354,13 +503,16 @@ function setControls(L,R){
   mk(L,$('ctlL'));mk(R,$('ctlR'));
 }
 // trascinamento e tocchi sulla scena
-let drag=null;
-cv.addEventListener('pointerdown',e=>{SFX.ctx();cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:performance.now(),moved:0};
+let drag=null,pinchD=0;const ptrs=new Map();
+const pdist=()=>{const [a,b]=[...ptrs.values()];return Math.hypot(a.x-b.x,a.y-b.y);};
+cv.addEventListener('pointerdown',e=>{SFX.ctx();cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===2){pinchD=pdist();drag=null;return;}drag={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:performance.now(),moved:0};
   M&&M.pointer&&G.state==='play'&&M.pointer('down',e,drag);});
-cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);
+cv.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2){const d=pdist();if(pinchD&&M&&M.pinch&&G.state==='play')M.pinch(d/pinchD);pinchD=d;return;}
+  if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);
   M&&M.pointer&&G.state==='play'&&M.pointer('move',e,drag,dx,dy);drag.x=e.clientX;drag.y=e.clientY;});
-const pend=e=>{if(!drag)return;M&&M.pointer&&G.state==='play'&&M.pointer('up',e,drag);drag=null;};
-cv.addEventListener('pointerup',pend);cv.addEventListener('pointercancel',()=>{drag=null;});
+const pend=e=>{ptrs.delete(e.pointerId);pinchD=0;if(!drag)return;M&&M.pointer&&G.state==='play'&&M.pointer('up',e,drag);drag=null;};
+cv.addEventListener('pointerup',pend);cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pinchD=0;drag=null;});
 cv.addEventListener('wheel',e=>{e.preventDefault();M&&M.wheel&&G.state==='play'&&M.wheel(e.deltaY);},{passive:false});
 
 // ---------- modalità ----------
@@ -661,19 +813,130 @@ MODES.sentinella={
     if(type==='up'&&d.moved<10&&performance.now()-d.t<350)this.shoot(E.ray(e.clientX,e.clientY));}
 };
 
+// 5. OSSERVATORIO: il simulatore libero
+MODES.osservatorio={
+  name:'Osservatorio',free:true,desc:'Il simulatore libero: gira intorno al buco nero, avvicinati e accendi o spegni lente, disco e Doppler per vedere che cosa fa ciascun effetto.',
+  icon:'<circle cx="26" cy="26" r="9" fill="#000" stroke="#ffb35c" stroke-width="2"/><ellipse cx="26" cy="27" rx="23" ry="6" fill="none" stroke="#ffb35c" stroke-width="2"/><path d="M14 20 A13 13 0 0 1 38 20" fill="none" stroke="#ffd9a0" stroke-width="2"/>',
+  disk:[3,14,1],levels:[],controls:[[],[]],
+  help:'Trascina per girare intorno al buco nero, rotella o pizzico per avvicinarti, doppio tocco per ripartire. Tastiera: frecce o WASD, + e −.',
+  start(){const o=Object.assign({lens:true,disk:true,dop:true,auto:true,sky:0,fov:60,exp:0},SAVE.obs||{});SAVE.obs=o;
+    this.s={yaw:.6,pit:.12,dist:22,ty:.6,tp:.12,td:22,tap:0};this.sync();},
+  sync(){const o=SAVE.obs;$('oLens').checked=o.lens;$('oDisk').checked=o.disk;$('oDop').checked=o.dop;$('oAuto').checked=o.auto;
+    $('oSky').value=o.sky;$('oFov').value=o.fov;$('oExp').value=o.exp;},
+  reset(){Object.assign(this.s,{ty:.6,tp:.12,td:22});},
+  update(dt){const s=this.s,o=SAVE.obs,kr=1.6*dt;
+    if(keys.has('left')){s.ty+=kr;o.auto=false;}if(keys.has('right')){s.ty-=kr;o.auto=false;}
+    if(keys.has('up'))s.tp+=kr;if(keys.has('down'))s.tp-=kr;
+    if(keys.has('zin'))s.td*=1-dt;if(keys.has('zout'))s.td*=1+dt;
+    if(o.auto)s.ty+=dt*.08;$('oAuto').checked=o.auto;
+    s.tp=Math.max(-1.5,Math.min(1.5,s.tp));s.td=Math.max(2.6,Math.min(80,s.td));
+    const k=1-Math.exp(-dt*8);s.yaw+=(s.ty-s.yaw)*k;s.pit+=(s.tp-s.pit)*k;s.dist+=(s.td-s.dist)*k;
+    E.lens=o.lens?1:0;E.dop=o.dop?1:0;E.sky=+o.sky;E.exp=+o.exp;E.fov=+o.fov;E.disk=[3,14,o.disk?1:0];
+    return null;},
+  camera(){const s=this.s,cp=Math.cos(s.pit);E.look([s.dist*cp*Math.sin(s.yaw),s.dist*Math.sin(s.pit),s.dist*cp*Math.cos(s.yaw)],[0,0,0]);},
+  objects(){return [];},
+  hud(){const s=this.s;return [['Distanza',fmt(s.dist,1)+' rₛ'],['Inclinazione',Math.round(s.pit/D2R)+'°'],['Fotogrammi',G.fps+' fps']];},
+  draw2d(){},
+  pointer(type,e,d,dx,dy){const s=this.s;
+    if(type==='down'){const n=performance.now();if(n-s.tap<300)this.reset();s.tap=n;}
+    if(type==='move'){const k=2.6/Math.min(innerWidth,innerHeight);s.ty-=dx*k;s.tp+=dy*k;SAVE.obs.auto=false;}},
+  wheel(dy){this.s.td*=Math.exp(dy*.0012);},
+  pinch(f){this.s.td/=f;}
+};
+for(const [id,k] of [['oLens','lens'],['oDisk','disk'],['oDop','dop'],['oAuto','auto']])$(id).onchange=e=>{SAVE.obs[k]=e.target.checked;store();};
+for(const [id,k] of [['oSky','sky'],['oFov','fov'],['oExp','exp']])$(id).oninput=e=>{SAVE.obs[k]=+e.target.value;store();};
+$('obsT').onclick=()=>{const m=$('obs').classList.toggle('min');$('obsT').setAttribute('aria-expanded',!m);};
+$('oTeo').onclick=()=>openTheory();
+
+// ---------- "Come funziona": laboratorio dei raggi ----------
+const BC=1.5*Math.sqrt(3);
+const DG={t:0,v:[3,3.2,1.2],pend:false};
+const dgc=$('dg');
+function turned(pts){let a=0;for(let i=2;i<pts.length;i++){const u=V.sub(pts[i-1],pts[i-2]),w=V.sub(pts[i],pts[i-1]);
+  a+=Math.atan2(u[0]*w[2]-u[2]*w[0],u[0]*w[0]+u[2]*w[2]);}return a;}
+function dgSetup(){const t=DG.t,S=$('dgS');
+  const cfg=[["Parametro d'impatto evidenziato",0,8,.005],["Parametro d'impatto b",0,8,.005],['Posizione della sorgente',-4,4,.02]][t];
+  $('dgL').textContent=cfg[0];S.min=cfg[1];S.max=cfg[2];S.step=cfg[3];S.value=DG.v[t];
+  for(const b of document.querySelectorAll('.tab')){const on=+b.dataset.t===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on);}
+  dgQueue();}
+function dgQueue(){if(DG.pend)return;DG.pend=true;requestAnimationFrame(()=>{DG.pend=false;dgDraw();});}
+function dgDraw(){
+  const dpr=Math.min(devicePixelRatio||1,2),W=dgc.clientWidth,H=dgc.clientHeight;if(!W||!H)return;
+  dgc.width=Math.round(W*dpr);dgc.height=Math.round(H*dpr);const g=dgc.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+  g.fillStyle='#07080c';g.fillRect(0,0,W,H);
+  const t=DG.t,val=+$('dgS').value;DG.v[t]=val;
+  const R=t===2?12.5:10,sc=Math.min(W/(2*R),H/(2*R*.75)),X=p=>W/2+p[0]*sc,Y=p=>H/2-p[2]*sc;
+  const path=(pts,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(X(p),Y(p)):g.moveTo(X(p),Y(p)));g.stroke();};
+  const text=(s,x,y,c='#a3abb8',al='left')=>{g.fillStyle=c;g.font='13px Inter,system-ui,sans-serif';g.textAlign=al;g.fillText(s,x,y);};
+  // buco nero e sfera dei fotoni
+  const hole=()=>{g.fillStyle='#000';g.strokeStyle='#ffb35c';g.lineWidth=1.5;g.beginPath();g.arc(W/2,H/2,sc,0,7);g.fill();g.stroke();
+    g.setLineDash([4,4]);g.strokeStyle='rgba(255,179,92,.6)';g.beginPath();g.arc(W/2,H/2,1.5*sc,0,7);g.stroke();g.setLineDash([]);};
+  let info='';
+  if(t===0||t===1){
+    g.setLineDash([3,6]);g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=1;
+    for(const s of [1,-1]){g.beginPath();g.moveTo(0,Y([0,0,s*BC]));g.lineTo(W,Y([0,0,s*BC]));g.stroke();}g.setLineDash([]);
+    text('b = b꜀',6,Y([0,0,BC])-5);
+    const ray=b=>P.photon([-R-3,0,b],[1,0,0],120,R*1.8);
+    const list=t===0?[]:[];
+    if(t===0){for(let b=-7;b<=7.001;b+=.5)list.push(b);for(const s of [1,-1])for(const d of [.03,.006,.001])list.push(s*(BC+d));}
+    else for(let b=0;b<=7.001;b+=1)list.push(b);
+    for(const b of list){const tr=ray(b),cap=tr.out==='orizzonte',near=Math.abs(Math.abs(b)-BC)<.05;
+      const col=cap?'rgba(255,107,90,.55)':near?'rgba(255,231,168,.9)':`hsla(${200-Math.min(1,Math.abs(b)/7)*140},80%,65%,${t===1?.25:.75})`;
+      path(tr.pts,col,near?1.6:1.1);}
+    hole();
+    const tr=ray(val),cap=tr.out==='orizzonte';path(tr.pts,'#fff',2.4);
+    const rmin=Math.min(...tr.pts.map(V.len)),al=Math.abs(turned(tr.pts))/D2R,weak=2/Math.max(val,1e-6)/D2R;
+    $('dgV').textContent='b = '+fmt(val,3)+' rₛ';
+    info=cap?`<b>Catturato.</b> Con b = ${fmt(val,3)} r<sub>s</sub> &lt; b<sub>c</sub> = 2,598 r<sub>s</sub> il raggio entra nella sfera dei fotoni e cade nell'orizzonte.`
+      :`<b>Deviato di ${fmt(al,1)}°</b>${al>360?` (${fmt(al/360,2)} giri)`:''}. Distanza minima r<sub>min</sub> = ${fmt(rmin,3)} r<sub>s</sub>. Formula del campo debole 2r<sub>s</sub>/b = ${fmt(weak,1)}°: ${val>8?'quasi uguale':al>weak*1.3?'sottostima la deviazione, perché il raggio passa troppo vicino':'ancora vicina'}.`;
+    if(t===0)info=`Raggi paralleli che arrivano da sinistra con parametri d'impatto diversi. I rossi hanno b &lt; b<sub>c</sub> e cadono; i gialli, vicinissimi a b<sub>c</sub>, girano attorno alla sfera dei fotoni; gli altri escono deviati, tanto di più quanto più passano vicini. In bianco il raggio scelto con il cursore. `+info;
+  }else{
+    const O=[-10,0,0],Sp=[9,0,val];$('dgV').textContent='β = '+fmt(val,2)+' rₛ';
+    const sample=[];for(let a=-.7;a<=.7;a+=.004)sample.push(a);
+    const tc=Math.asin(BC/10);for(const s of [1,-1])for(let k=0;k<500;k++)sample.push(s*(tc-.0005+k*.000014));
+    sample.sort((a,b)=>a-b);
+    const res=sample.map(a=>{const tr=P.photon(O,[Math.cos(a),0,Math.sin(a)],90,30);let d=1e9;
+      for(let i=0;i<tr.pts.length-1;i++)d=Math.min(d,P.segD(tr.pts[i],tr.pts[i+1],Sp));return {a,tr,d};});
+    res.forEach((r,i)=>{if(i%8===0)path(r.tr.pts,r.tr.out==='orizzonte'?'rgba(255,107,90,.22)':'rgba(140,190,255,.22)',1);});
+    const imgs=[];for(let i=1;i<res.length-1;i++){const r=res[i];if(r.d<.35&&r.d<=res[i-1].d&&r.d<=res[i+1].d)imgs.push(r);}
+    imgs.forEach(r=>{let k=0;const tr=r.tr;for(let i=0;i<tr.pts.length-1;i++)if(P.segD(tr.pts[i],tr.pts[i+1],Sp)<=r.d+1e-9){k=i+1;break;}r.pts=tr.pts.slice(0,k+1);r.turn=Math.abs(turned(r.pts))/D2R;});
+    imgs.sort((a,b)=>a.turn-b.turn);
+    const cols=['#ffd36b','#6fd3ff','#d48cff','#ff8fb8'];
+    hole();
+    imgs.forEach((r,i)=>{path(r.pts,cols[i%4],2.2);g.setLineDash([5,5]);g.strokeStyle=cols[i%4];g.lineWidth=1.2;g.beginPath();
+      g.moveTo(X(O),Y(O));g.lineTo(X([O[0]+Math.cos(r.a)*-4,0,O[2]+Math.sin(r.a)*-4]),Y([O[0]+Math.cos(r.a)*-4,0,O[2]+Math.sin(r.a)*-4]));g.stroke();g.setLineDash([]);});
+    g.fillStyle='#ffe28a';g.beginPath();g.arc(X(Sp),Y(Sp),6,0,7);g.fill();text('S',X(Sp)+9,Y(Sp)+4,'#ffe28a');
+    g.fillStyle='#6fd3ff';g.beginPath();g.arc(X(O),Y(O),6,0,7);g.fill();text('O',X(O)-18,Y(O)+4,'#6fd3ff');
+    const names=['primaria','secondaria','di terzo ordine','di quarto ordine'];
+    info=`Raggi lanciati all'indietro dall'osservatore O, come fa il gioco per ogni pixel. Quelli che passano per la sorgente S sono le sue <b>immagini</b>: le linee tratteggiate dietro O indicano dove O vede ciascuna immagine.<br>`+
+      (imgs.length?imgs.map((r,i)=>`<span style="color:${cols[i%4]}">●</span> Immagine ${names[i]||(i+1)+'ª'}: vista a ${fmt(r.a/D2R,2)}°, raggio curvato di ${fmt(r.turn,1)}°`).join('<br>'):'Nessuna immagine trovata.')+
+      (Math.abs(val)<.05?'<br>Sorgente allineata: le immagini diventano un <b>anello di Einstein</b> attorno al buco nero.':'');
+  }
+  $('dgInfo').innerHTML=info;
+}
+for(const b of document.querySelectorAll('.tab'))b.onclick=()=>{DG.t=+b.dataset.t;dgSetup();};
+$('dgS').oninput=dgQueue;
+const dgRO=new ResizeObserver(()=>{if(!$('teoria').hidden)dgQueue();});dgRO.observe(dgc);
+function openTheory(){G.theory=true;$('teoria').hidden=false;$('teoria').scrollTop=0;dgSetup();$('tClose').focus();}
+function closeTheory(){G.theory=false;$('teoria').hidden=true;}
+$('tClose').onclick=closeTheory;$('tClose2').onclick=closeTheory;
+
 // ---------- gestione del gioco ----------
 let M=null,L=null;
-const G={state:'menu',mode:null,lv:0,t:0,shake:0,flashT:0,
+const G={state:'menu',mode:null,lv:0,t:0,shake:0,flashT:0,fps:0,theory:false,
   hit(){this.shake=.4;this.flashT=.35;SFX.boom(.5,.3);}};
 const stArr=id=>SAVE.st[id]||(SAVE.st[id]=[]);
 function show(id){for(const x of ['menu','levels','ov'])$(x).hidden=x!==id;}
 function renderMenu(){
   let tot=0,max=0;
-  $('modes').innerHTML=Object.entries(MODES).map(([id,m])=>{const st=stArr(id).reduce((a,b)=>a+(b||0),0);tot+=st;max+=m.levels.length*3;
-    return `<button class="mode" data-m="${id}"><svg viewBox="0 0 52 52" aria-hidden="true">${m.icon}</svg><b>${m.name}</b><span>${m.desc}</span><i>★ ${st} / ${m.levels.length*3}</i></button>`;}).join('');
+  $('modes').innerHTML=Object.entries(MODES).filter(([,m])=>!m.free).map(([id,m])=>{const st=stArr(id).reduce((a,b)=>a+(b||0),0);tot+=st;max+=m.levels.length*3;
+    return `<button class="mode" data-m="${id}"><svg viewBox="0 0 52 52" aria-hidden="true">${m.icon}</svg><b>${m.name}</b><span>${m.desc}</span><i>★ ${st} / ${m.levels.length*3}</i></button>`;}).join('')+
+    `<button class="mode extra" data-m="osservatorio"><svg viewBox="0 0 52 52" aria-hidden="true">${MODES.osservatorio.icon}</svg><b>Osservatorio</b><span>${MODES.osservatorio.desc}</span><i>Simulatore libero</i></button>`+
+    `<button class="mode extra" data-m="teoria"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="6" fill="#000" stroke="#ffb35c" stroke-width="2"/><path d="M2 14 C22 14 30 34 50 30 M2 38 C22 38 30 20 50 22 M2 26 C14 26 18 26 20 26" fill="none" stroke="#9fd8ff" stroke-width="2"/></svg><b>Come funziona</b><span>La matematica della luce che curva, con un laboratorio per seguire i raggi uno per uno.</span><i>Spiegazioni</i></button>`;
   $('total').textContent=`Stelle totali: ${tot} su ${max}. La partita resta su questo dispositivo.`;
-  for(const b of $('modes').querySelectorAll('.mode'))b.onclick=()=>{SFX.ctx();openLevels(b.dataset.m);};
-  show('menu');$('hud').hidden=true;$('ctl').hidden=true;G.state='menu';M=null;E.warn=0;SFX.drone(0,50);
+  for(const b of $('modes').querySelectorAll('.mode'))b.onclick=()=>{SFX.ctx();const id=b.dataset.m;
+    if(id==='teoria')openTheory();else if(id==='osservatorio'){G.mode=id;L={};start();}else openLevels(id);};
+  show('menu');$('hud').hidden=true;$('ctl').hidden=true;$('obs').hidden=true;G.state='menu';M=null;E.warn=0;SFX.drone(0,50);
 }
 function openLevels(id){
   G.mode=id;const m=MODES[id],st=stArr(id);
@@ -681,7 +944,7 @@ function openLevels(id){
   $('lvGrid').innerHTML=m.levels.map((l,i)=>{const open=i===0||(st[i-1]||0)>0;const best=(SAVE.best[id]||[])[i];
     return `<button class="lv" data-i="${i}" ${open?'':'disabled'}><b>${i+1}. ${l.n}</b>${starsHtml(st[i]||0)}<small>${open?(best?'Record '+best:'Da giocare'):'Bloccato'}</small></button>`;}).join('');
   for(const b of $('lvGrid').querySelectorAll('.lv'))b.onclick=()=>brief(+b.dataset.i);
-  show('levels');$('hud').hidden=true;$('ctl').hidden=true;G.state='menu';
+  show('levels');$('hud').hidden=true;$('ctl').hidden=true;$('obs').hidden=true;G.state='menu';
 }
 function brief(i){
   const m=MODES[G.mode];G.lv=i;L=m.levels[i];
@@ -690,16 +953,17 @@ function brief(i){
   show('ov');$('go').onclick=start;$('back').onclick=()=>openLevels(G.mode);$('go').focus();
 }
 function start(){
-  M=MODES[G.mode];M.start(L);E.disk=M.disk;E.fov=M.fov||60;E.warn=0;
+  M=MODES[G.mode];E.lens=1;E.dop=1;E.sky=0;E.exp=0;M.start(L);E.disk=M.disk;E.fov=M.fov||60;E.warn=0;
+  $('obs').hidden=!M.free;if(M.free&&innerWidth<=700)$('obs').classList.add('min');
   setControls(...M.controls);$('bView').hidden=!M.view;
   show(null);$('hud').hidden=false;$('ctl').hidden=false;G.state='play';keys.clear();pressed.clear();
 }
 function pause(on){
   if(G.state!=='play'&&G.state!=='pause')return;
   if(on){G.state='pause';SFX.drone(0,50);
-    $('ovCard').innerHTML=`<h2>Pausa</h2><p class="mut">${M.help}</p><div class="row"><button class="btn" id="res">Riprendi</button><button class="btn sec" id="rst">Ricomincia</button><button class="btn sec" id="lvs">Livelli</button></div>`;
-    show('ov');$('res').onclick=()=>pause(false);$('rst').onclick=start;$('lvs').onclick=()=>openLevels(G.mode);$('res').focus();}
-  else{show(null);G.state='play';}
+    $('ovCard').innerHTML=`<h2>Pausa</h2><p class="mut">${M.help}</p><div class="row"><button class="btn" id="res">Riprendi</button>${M.free?'':'<button class="btn sec" id="rst">Ricomincia</button>'}<button class="btn sec" id="lvs">${M.free?'Menu':'Livelli'}</button><button class="btn sec" id="teo">Come funziona</button></div>`;
+    show('ov');$('obs').hidden=true;$('res').onclick=()=>pause(false);if($('rst'))$('rst').onclick=start;$('lvs').onclick=()=>M.free?renderMenu():openLevels(G.mode);$('teo').onclick=openTheory;$('res').focus();}
+  else{show(null);G.state='play';$('obs').hidden=!M.free;}
 }
 function finish(res){
   G.state='end';E.warn=0;SFX.drone(0,50);
@@ -711,7 +975,7 @@ function finish(res){
       <div class="row">${G.lv+1<n?'<button class="btn" id="nx">Livello successivo</button>':''}<button class="btn ${G.lv+1<n?'sec':''}" id="rt">Rigioca</button><button class="btn sec" id="lvs">Livelli</button></div>
       ${G.lv+1>=n?'<p class="mut">Hai finito tutti i livelli di questa modalità. Prova le altre dal menu.</p>':''}`;}
   else html=`<p class="mut">${m.name} · livello ${G.lv+1}</p><h2>Missione fallita</h2><p>${res.msg}</p><div class="row"><button class="btn" id="rt">Riprova</button><button class="btn sec" id="lvs">Livelli</button></div>`;
-  $('ovCard').innerHTML=html;show('ov');$('hud').hidden=true;$('ctl').hidden=true;
+  $('ovCard').innerHTML=html;show('ov');$('hud').hidden=true;$('ctl').hidden=true;$('obs').hidden=true;
   if($('nx'))$('nx').onclick=()=>brief(G.lv+1);$('rt').onclick=start;$('lvs').onclick=()=>openLevels(G.mode);
   ($('nx')||$('rt')).focus();
 }
@@ -724,15 +988,22 @@ $('lvBack').onclick=renderMenu;
 // ---------- ciclo principale ----------
 let prev=performance.now(),hudT=0;
 function loop(now){
-  const dt=Math.min(.05,(now-prev)/1000);prev=now;G.t+=dt;
+  const dt=Math.min(.05,(now-prev)/1000);prev=now;
+  G.fc=(G.fc||0)+1;G.ft=(G.ft||0)+dt;if(G.ft>.5){G.fps=Math.round(G.fc/G.ft);G.fc=0;G.ft=0;}
+  if(G.theory){pressed.clear();requestAnimationFrame(loop);return;}
+  G.t+=dt;
   if(pressed.has('pause'))pause(G.state==='play');
   if(pressed.has('mute'))$('bMute').click();
   if(G.state==='play'){const r=M.update(dt,L);if(r)finish(r);}
   if(M&&G.state!=='menu')M.camera(dt,L);
-  else{const a=G.t*.05;E.look([22*Math.sin(a),2.6,22*Math.cos(a)],[0,0,0]);E.disk=[3,10,1];E.fov=60;}
+  else{const a=G.t*.05;E.look([22*Math.sin(a),2.6,22*Math.cos(a)],[0,0,0]);E.disk=[3,10,1];E.fov=60;E.lens=1;E.dop=1;E.sky=0;E.exp=0;}
   if(G.shake>0){G.shake-=dt;const k=G.shake*.15;E.cam.pos=V.add(E.cam.pos,[(Math.random()-.5)*k,(Math.random()-.5)*k,(Math.random()-.5)*k]);}
   G.flashT=Math.max(0,G.flashT-dt);E.flash=[1,.25,.15,G.flashT*1.2];
   E.objs=M&&G.state!=='menu'?M.objects(G.t,L):[];
+  {const W=innerWidth,H=innerHeight,m=Math.min(W,H)/2;let o=[0,0];
+   const pan=['menu','levels','ov'].map($).find(x=>!x.hidden);
+   if(pan){if(W>700)o=[Math.min(460,W)/2/m,0];else{const h=pan.firstElementChild.getBoundingClientRect().height+10;o=[0,Math.min(h,H*.62)/2/m];}}
+   const k=1-Math.exp(-dt*6);E.off=[E.off[0]+(o[0]-E.off[0])*k,E.off[1]+(o[1]-E.off[1])*k];}
   E.render(dt,G.t);
   const dpr=Math.min(devicePixelRatio||1,2),W=innerWidth,H=innerHeight;
   if(fx.width!==Math.round(W*dpr)||fx.height!==Math.round(H*dpr)){fx.width=Math.round(W*dpr);fx.height=Math.round(H*dpr);}
@@ -747,7 +1018,7 @@ function loop(now){
 renderMenu();
 requestAnimationFrame(loop);
 // accesso per le prove automatiche
-window.__oz={MODES,P,V,G,get M(){return M;},get L(){return L;},start(m,i){G.mode=m;G.lv=i;L=MODES[m].levels[i];start();}};
+window.__oz={MODES,P,V,G,openTheory,DG,get M(){return M;},get L(){return L;},start(m,i){G.mode=m;G.lv=i;L=MODES[m].levels[i];start();}};
 }
 </script>
 </body>
