@@ -4,6 +4,12 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Orizzonte · versione 0.1.0
+
+[Gioca a Orizzonte](https://frengo1972.github.io/sala-zero-playtest/orizzonte/), inviata il 7 dicembre 2026 (lab `3a0f075`, playtest `aee1764`). Arcade per tutti (10+) attorno a un buco nero, con la luce calcolata sulle geodetiche di Schwarzschild in WebGL2. Quattro modalità a livelli: Orbita (6), Tiro curvo (8), Fionda (6), Sentinella (6). Pubblicati solo `orizzonte/index.html` e l’aggiornamento dell’indice. Salvataggio dedicato `orizzonte-v1-playtest`.
+
+Su decisione del proprietario del 7 dicembre 2026 la stessa versione è pubblicata anche nel [catalogo](https://frengo1972.github.io/sala-zero/orizzonte/) prima dell’esito della prova; le correzioni che emergono qui passeranno al catalogo con una nuova versione. Verifica tecnica locale con Chromium/Playwright su desktop e telefono senza errori JavaScript; tutti i livelli di Tiro curvo e Fionda risultano risolvibili con una ricerca automatica. Da provare: fluidità sui telefoni (la risoluzione si adatta da sola), chiarezza delle manovre in Orbita, difficoltà degli ultimi due livelli di Tiro curvo, comprensione del “colpo di lente” in Sentinella.
+
 ### Bella Pizza · versione 0.1.0
 
 [Gioca a Bella Pizza](https://frengo1972.github.io/sala-zero-playtest/bella-pizza/), inviata il 28 novembre 2026 (lab `3486253`, playtest `bd57330`). Pizzeria in tempo reale per tutti (10+), quattro ricette, mance, miglioramenti serali e musica originale gratuita. Pubblicati solo `bella-pizza/index.html` e l’aggiornamento dell’indice. Salvataggio dedicato `bella-pizza-v1-playtest`, tra un turno e l’altro.
