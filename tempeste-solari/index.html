@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="game-version" content="0.1.0">
+<meta name="description" content="Osservatorio solare interattivo con rotazione differenziale, macchie, brillamenti e pioggia coronale.">
+<title>Tempeste solari · Sala Zero</title>
+<style>
+:root{color-scheme:dark;--space:#080609;--panel:#171018;--line:#46313c;--text:#fff3e1;--muted:#c7afad;--hot:#ffad75;--cool:#b9dbe5;font:15px/1.45 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;color:var(--text);background:var(--space)}button,select{font:inherit;color:inherit;background:#211722;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:.4rem .72rem;cursor:pointer}button:hover,select:hover{border-color:var(--hot)}[aria-pressed=true]{background:#673923;border-color:var(--hot)}[hidden]{display:none!important}:focus-visible{outline:2px solid var(--cool);outline-offset:3px}a{color:var(--cool);text-underline-offset:.2em}
+header{padding:1rem clamp(.8rem,3vw,2.2rem);display:flex;align-items:center;justify-content:space-between;gap:.8rem;border-bottom:1px solid var(--line)}header a{color:var(--muted);font-size:.87rem}h1{font:normal clamp(1.7rem,4vw,2.8rem)/1 Georgia,serif;letter-spacing:-.04em;margin:.2rem 0 0}h2{font:normal 1.65rem/1.1 Georgia,serif;margin:0 0 .85rem}h3{margin:1.1rem 0 .35rem;font-size:1rem}p{margin:.5rem 0 1rem}.muted{color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,320px);min-height:calc(100dvh - 95px)}.instrument{min-width:0;align-self:start}.view{height:clamp(470px, calc(100dvh - 170px), 960px);position:relative;background:#050306;isolation:isolate}canvas{position:absolute;width:100%;height:100%;inset:0}#fx{pointer-events:none}#sun{touch-action:none;cursor:grab}#sun:active{cursor:grabbing}.readout{position:absolute;top:1rem;left:1rem;pointer-events:none;font-size:.81rem;color:var(--muted);background:#10090ddd;padding:.42rem .65rem;border-left:2px solid var(--hot)}.readout strong{display:block;color:var(--text);font-variant-numeric:tabular-nums}.zoom{position:absolute;right:1rem;bottom:1rem;display:flex;gap:.3rem}.zoom button{background:#1b121bdd;min-width:44px}.legend{pointer-events:none;position:absolute;bottom:.95rem;left:1rem;margin:0;color:var(--cool);font-size:.76rem;text-shadow:0 1px 5px #000;max-width:45%}.notice{position:absolute;inset:auto 10% 12%;text-align:center;background:var(--panel);padding:1rem;border:1px solid var(--line);pointer-events:none}.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;padding:.65rem 1rem;border-block:1px solid var(--line)}.toolbar label,.row label{color:var(--muted);font-size:.83rem}.toolbar .spacer{flex:1}.toolbar button,.toolbar select{font-size:.86rem}
+aside{border-left:1px solid var(--line);background:var(--panel);padding:1.15rem;min-width:0}.tabs,.buttons{display:flex;gap:.35rem;flex-wrap:wrap}.tabs{margin-bottom:1.25rem}.tabs button{flex:1;font-size:.87rem}.row{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin:.5rem 0}.row select{max-width:72%;font-size:.85rem}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:.2rem .7rem;margin:1.15rem 0;padding:.75rem 0;border-block:1px solid var(--line)}.metrics dt{color:var(--muted);font-size:.76rem}.metrics dd{margin:0 0 .5rem;font-variant-numeric:tabular-nums}.buttons button{font-size:.84rem;flex:1 0 40%}.event{min-height:3em;font-size:.87rem;color:var(--hot);margin:.7rem 0}.mission{padding:.75rem 0;border-bottom:1px solid var(--line)}.mission h3{margin:0}.mission p{font-size:.85rem;margin:.35rem 0}.done{color:#a7e4c4}.model{font-size:.88rem}.model a{display:inline-block;margin:.1rem 0}summary{cursor:pointer;color:var(--cool)}
+@media(max-width:790px){.layout{grid-template-columns:1fr}.view{height:clamp(330px,59dvh,650px)}aside{border-left:0}.toolbar{padding-inline:.65rem}.toolbar .spacer{display:none}}
+@media(max-width:390px){.zoom{right:.45rem;bottom:.5rem}.readout,.legend{left:.45rem}.readout{top:.45rem}header{padding:.75rem}.tabs button{padding-inline:.43rem}}
+</style>
+</head>
+<body>
+<header><div><a href="../">Sala Zero Playtest</a><h1>Tempeste solari</h1></div><small class="muted">v0.1.0</small></header>
+<main class="layout">
+  <section class="instrument" aria-label="Telescopio solare">
+    <div class="view" id="view">
+      <canvas id="sun" tabindex="0" aria-label="Disco solare interattivo. Usa le frecce per orbitare, più e meno per lo zoom."></canvas><canvas id="fx" aria-hidden="true"></canvas>
+      <div class="readout"><strong id="clock">Giorno 0,00</strong><span id="wavelength">Vista composita</span></div>
+      <p class="legend" id="hint">Trascina per orbitare · scorri per ingrandire</p>
+      <div class="zoom"><button id="minus" type="button" aria-label="Riduci ingrandimento">−</button><button id="plus" type="button" aria-label="Aumenta ingrandimento">+</button><button id="center" type="button">Ricentra</button></div>
+      <p class="notice" id="error" hidden>Il rendering solare richiede WebGL 2. Apri la pagina in un browser con accelerazione grafica attiva.</p>
+    </div>
+    <div class="toolbar" aria-label="Comandi telescopio">
+      <button id="pause" type="button" aria-pressed="false">Pausa</button>
+      <label for="speed">Tempo</label><select id="speed"><option value="60">1 min/s</option><option value="600" selected>10 min/s</option><option value="3600">1 h/s</option><option value="43200">12 h/s</option></select>
+      <span class="spacer"></span>
+      <label for="filter">Vista</label><select id="filter"><option value="0">Composito</option><option value="1">Fotosfera</option><option value="2">EUV 304 Å</option><option value="3">EUV 171 Å</option><option value="4">Magnetogramma</option><option value="5">Flussi convettivi</option></select>
+      <button id="grid" type="button" aria-pressed="false">Reticolo</button>
+    </div>
+  </section>
+  <aside>
+    <nav class="tabs" aria-label="Pannelli"><button type="button" data-tab="observe" aria-controls="observe" aria-pressed="true">Osservatorio</button><button type="button" data-tab="journal" aria-controls="journal" aria-pressed="false">Missioni</button><button type="button" data-tab="model" aria-controls="model" aria-pressed="false">Modello</button></nav>
+    <section id="observe">
+      <h2>Osservatorio</h2>
+      <div class="row"><label for="cycle">Ciclo solare</label><select id="cycle"><option value="0.18">Verso il minimo</option><option value="0.35">In crescita</option><option value="0.50" selected>Massimo</option><option value="0.78">In discesa</option></select></div>
+      <div class="row"><label for="region">Regione attiva</label><select id="region"></select></div>
+      <button type="button" id="focus">Inquadra regione</button>
+      <dl class="metrics" id="metrics"><div><dt>Latitudine</dt><dd id="latitude">—</dd></div><div><dt>Rotazione siderale</dt><dd id="period">—</dd></div><div><dt>Campo di picco</dt><dd id="field">—</dd></div><div><dt>Plasma in caduta</dt><dd id="rainSpeed">—</dd></div></dl>
+      <h3>Esperimenti</h3>
+      <div class="buttons"><button type="button" id="stress">Carica il campo</button><button type="button" id="cool">Avvia condensazione</button><button type="button" id="reset">Nuova sessione</button></div>
+      <p id="status" class="event" role="status">Seleziona una regione attiva per seguirne l’evoluzione.</p>
+    </section>
+    <section id="journal" hidden>
+      <h2>Diario di osservazione</h2><p id="progress" class="muted" aria-live="polite"></p>
+      <div class="mission"><h3>Le impronte magnetiche</h3><p>Inquadra una regione attiva nel magnetogramma e individua le due polarità.</p><button id="scan" type="button">Registra le polarità</button></div>
+      <div class="mission"><h3>Un Sole a velocità diverse</h3><p>Misura il periodo siderale all’equatore e a 60° di latitudine.</p><button id="measure" type="button">Confronta le latitudini</button><p id="comparison"></p></div>
+      <div class="mission"><h3>Una cascata di plasma</h3><p>Avvia la condensazione e osserva le gocce scendere lungo un arco in EUV 304 Å.</p></div>
+      <div class="mission"><h3>Energia in fuga</h3><p>In EUV 171 Å carica il campo fino al brillamento e osserva l’espansione del plasma.</p></div>
+      <p><a href="../">Torna al catalogo del playtest</a></p>
+    </section>
+    <section id="model" class="model" hidden>
+      <h2>Come funziona</h2>
+      <h3>Rotazione e convezione</h3><p>La fotosfera e le regioni seguono Ω(λ) = 14,713 − 2,396 sin²λ − 1,787 sin⁴λ, in gradi per giorno. Il flusso superficiale verso i poli usa un picco di 12 m/s. La trama multiscala rappresenta centri convettivi in risalita e corsie discendenti. I granuli sono dell’ordine di 1.000 km e 10 minuti. Le supergranule sono dell’ordine di 30.000 km e 18 ore.</p>
+      <h3>Macchie e campo</h3><p>Due concentrazioni di flusso opposto formano ogni regione attiva. Le mappe di intensità simulano la soppressione locale della convezione e distinguono umbra, penombra e facole. Il selettore del ciclo comprime in quattro scenari la variazione di latitudine e frequenza delle regioni. Il magnetogramma mostra il campo radiale sintetico.</p>
+      <h3>Corona e pioggia</h3><p>Gli archi sono tubi magnetici prescritti. Durante il raffreddamento la temperatura rilassa esponenzialmente verso 50.000 K e sotto 100.000 K compaiono le condensazioni. La caduta integra la gravità g(r) = 274 (R☉/r)² m/s² lungo l’arco, con un termine di resistenza efficace. La soglia di stress magnetico innesca un brillamento e, nello scenario eruttivo, un’espulsione di massa.</p>
+      <h3>Limiti</h3><p>Modello didattico parametrico con geometria 3D, convezione procedurale e dinamica 1D della pioggia. La riconnessione, l’espulsione e l’emissione EUV sono approssimate. Contrasto dei granuli, corona e bagliore sono accentuati nella vista composita.</p>
+      <details><summary>Studi e riferimenti</summary>
+        <a href="https://ui.adsabs.harvard.edu/abs/1990ApJ...351..309S/abstract">Snodgrass e Ulrich · rotazione differenziale</a><br>
+        <a href="https://doi.org/10.3847/1538-4357/abcbfa">Hathaway e Upton · moti fotosferici</a><br>
+        <a href="https://doi.org/10.1088/0004-637X/806/1/81">Antolin et al. · pioggia coronale</a><br>
+        <a href="https://doi.org/10.1088/0004-637X/736/2/121">Antolin e Verwichte · caduta lungo gli archi</a><br>
+        <a href="https://sdo.gsfc.nasa.gov/data/channels.php">NASA SDO · bande fotosferiche ed EUV</a><br>
+        <a href="https://science.nasa.gov/sun/facts/">NASA · macchie, brillamenti e prominenze</a>
+      </details>
+    </section>
+  </aside>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const TAU = 2 * Math.PI, DEG = Math.PI / 180, DAY = 86400, RSUN = 695700;
+const SAVE_KEY = 'tempeste-solari-v1-playtest';
+const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
+const omega = lat => { const s = Math.sin(lat) ** 2; return 14.713 - 2.396 * s - 1.787 * s * s; };
+const period = lat => 360 / omega(lat);
+const sphere = (lon, lat) => [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
+const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const magnitude = a => Math.hypot(...a);
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const unit = a => a.map(x => x / magnitude(a));
+const number = (x, digits=0) => x.toLocaleString('it-IT', {minimumFractionDigits:digits, maximumFractionDigits:digits});
+const mix = (a,b,t) => a+(b-a)*t;
+const vertex = `#version 300 es
+void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); gl_Position=vec4(p*2.-1.,0.,1.); }`;
+const fragment = `#version 300 es
+precision highp float;
+out vec4 outColor;
+uniform vec2 size;
+uniform float radius, day, fleck, cycle;
+uniform int mode, count, gridded;
+uniform mat3 camera;
+uniform vec4 poles[16];
+uniform vec2 bursts[8];
+vec3 hash3(vec3 p){
+  p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33);
+  return fract((p.xxy+p.yxx)*p.zyx);
+}
+float noise3(vec3 p){
+  vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  vec2 e=vec2(0.,1.);
+  return mix(mix(mix(hash3(i).x,hash3(i+e.yxx).x,f.x),mix(hash3(i+e.xyx).x,hash3(i+e.yyx).x,f.x),f.y),
+             mix(mix(hash3(i+e.xxy).x,hash3(i+e.yxy).x,f.x),mix(hash3(i+e.xyy).x,hash3(i+1.).x,f.x),f.y),f.z);
+}
+float cell(vec3 p){
+  vec3 i=floor(p), f=fract(p), near=step(.5,f)*2.-1.;
+  float first=9., second=9.;
+  for(int j=0;j<8;j++){
+    vec3 n=vec3(float(j&1),float((j>>1)&1),float((j>>2)&1))*near;
+    vec3 delta=n+.2+.6*hash3(i+n)-f;
+    float d=dot(delta,delta);
+    second=min(second,max(first,d)); first=min(first,d);
+  }
+  return smoothstep(.015,.39,second-first);
+}
+vec3 palette(vec3 dark,vec3 amber,vec3 bright,float x){return mix(mix(dark,amber,smoothstep(0.,.65,x)),bright,smoothstep(.57,1.14,x));}
+void main(){
+  vec2 q=(gl_FragCoord.xy-size*.5)/radius;
+  float r=length(q), angle=atan(q.y,q.x);
+  vec3 bg=vec3(.018,.009,.017);
+  if(r>1.){
+    float star=smoothstep(.9982,.9998,hash3(vec3(floor(gl_FragCoord.xy/2.),41.)).z);
+    bg+=star*.16*vec3(1.,.87,.8);
+    if(mode==0||mode==2||mode==3){
+      vec3 rim=camera*vec3(q/max(r,.01),0.);
+      float rays=noise3(rim*28.+vec3(.0,.0,day*.06));
+      float wisp=noise3(rim*vec3(66.)+vec3(r*12.));
+      float glow=.34*exp(-(r-1.)*33.)+.068*exp(-(r-1.)*5.5)*pow(rays,2.1);
+      glow*=.58+.95*rays+.65*wisp;
+      vec3 color=mode==3?vec3(.94,.49,.11):vec3(1.,.2,.045);
+      bg+=color*glow;
+    }
+    outColor=vec4(bg,1.);return;
+  }
+  float mu=sqrt(max(0.,1.-r*r));
+  vec3 n=camera*vec3(q,mu);
+  float lat=asin(clamp(n.y,-1.,1.)), lon=atan(n.x,n.z);
+  float s2=n.y*n.y;
+  float coLat=lat-day*.00149*sin(2.*lat);
+  float coLon=lon-radians(mod(day*(14.713-2.396*s2-1.787*s2*s2),360.));
+  vec3 p=vec3(cos(coLat)*sin(coLon),sin(coLat),cos(coLat)*cos(coLon));
+  float m=noise3(p*12.5);
+  vec3 warp=vec3(noise3(p*23.),noise3(p*23.+17.3),noise3(p*23.-29.7));
+  float phase=day*1.33333;
+  float mesh=mix(cell(p*45.+warp*.48),cell(p*45.+warp*.48+vec3(19.2,5.1,3.8)),.5-.5*cos(phase*3.14159));
+  float network=1.-mesh;
+  float detail=noise3(p*175.+warp*2.7);
+  float texture=noise3(p*320.+warp*1.1);
+  float granuleLod=smoothstep(320.,2200.,radius*max(mu,.12));
+  float granules=.5;
+  if(granuleLod>.001){
+    float a=cell(p*695.+vec3(fleck*.31,0.,0.));
+    float b=cell(p*695.+vec3(46.,fleck*.31,0.));
+    granules=mix(a,b,.5+.5*sin(fleck*3.14159));
+  }
+  float bulk=.53+.30*(detail-.5)+.22*(texture-.5)+.20*(m-.5)+.15*(mesh-.5);
+  bulk+=granuleLod*.31*(granules-.54);
+  float signedField=0., facula=0., spot=0., glow=0., filament=0.;
+  for(int i=0;i<16;i++){
+    if(i>=count)break;
+    vec4 pole=poles[i]; float strength=abs(pole.w);
+    float dist=length(n-pole.xyz);
+    float core=dist/(.012+.019*strength);
+    float ragged=core*(.91+.22*texture);
+    float field=pole.w*exp(-core*core*.75);
+    signedField+=field;
+    float localSpot=(1.-smoothstep(.42,.76,ragged))*.74+(1.-smoothstep(.76,1.44,ragged))*(.21+.18*detail);
+    spot=max(spot,localSpot*smoothstep(.17,.55,strength));
+    facula+=exp(-core*core*.09)*(.2+.8*network)*strength;
+    glow+=bursts[i/2].x*exp(-core*core*.18);
+    filament+=bursts[i/2].y*exp(-core*core*.035)*(.4+.6*network);
+  }
+  float limb=.42+.58*pow(mu,.52);
+  float hot=bulk-spot*.60+facula*(.23+.16*(1.-mu))+glow*.42;
+  vec3 col;
+  if(mode==4){
+    signedField+=.067*cos(lat)*(.5+cycle)*sin(lat)+(.28*detail-.14)*network;
+    col=mix(vec3(.135,.12,.17),signedField<0.?vec3(.11,.52,.86):vec3(1.,.52,.23),smoothstep(.015,.65,abs(signedField)));
+  }else if(mode==5){
+    float flow=mix(mesh,granules,granuleLod);
+    col=mix(vec3(.12,.25,.49),vec3(1.,.62,.24),flow)*(.72+.28*mu)*(1.-spot*.32);
+  }else if(mode==2){
+    float euv=.23+.37*bulk+.28*network+facula*.49+glow*.55-filament*.15;
+    col=palette(vec3(.13,.01,.035),vec3(.80,.19,.075),vec3(1.,.83,.48),euv)*(.72+.28*mu);
+  }else if(mode==3){
+    float euv=.18+.27*bulk+.31*network+facula*.47+glow*.67;
+    col=palette(vec3(.09,.045,.02),vec3(.68,.42,.13),vec3(1.,.95,.64),euv)*(.62+.38*mu);
+  }else if(mode==1){
+    col=palette(vec3(.13,.06,.04),vec3(.93,.65,.38),vec3(1.,.97,.83),hot)*limb;
+  }else{
+    col=palette(vec3(.12,.012,.016),vec3(.92,.24,.048),vec3(1.,.91,.54),hot)*limb;
+    col+=vec3(.40,.078,.018)*exp(-mu*21.)*(.44+network);
+  }
+  if(gridded==1){
+    vec2 g=vec2(lon,lat)*3.8197186;
+    vec2 d=abs(fract(g+.5)-.5)/max(fwidth(g),vec2(.0001));
+    col=mix(col,vec3(.72,.87,.91),.49*(1.-smoothstep(.2,1.5,min(d.x,d.y)))*smoothstep(.015,.14,mu));
+  }
+  outColor=vec4(clamp(col,0.,1.),1.);
+}`;
+
+const templates = [
+  {lon:-32, sign:1, drift:4, flux:1, height:.096}, {lon:49, sign:-1, drift:-5, flux:.79, height:.133},
+  {lon:144, sign:1, drift:14, flux:.86, height:.12}, {lon:-115, sign:-1, drift:9, flux:.65, height:.08},
+  {lon:87, sign:1, drift:-10, flux:.78, height:.063}, {lon:-68, sign:-1, drift:15, flux:.58, height:.071},
+  {lon:179, sign:-1, drift:-8, flux:.72, height:.095}, {lon:9, sign:1, drift:16, flux:.52, height:.061}
+];
+const viewNames = ['Vista composita','Fotosfera · continuo','EUV 304 Å · cromosfera e transizione','EUV 171 Å · corona quieta','Campo magnetico · polarità relative','Convezione · risalita calda, discesa blu'];
+const missionKeys = ['polarity','rotation','rain','eruption'];
+const stage = $('view'), canvas = $('sun'), fx = $('fx'), ink = fx.getContext('2d');
+const state = {day:0, speed:600, paused:matchMedia('(prefers-reduced-motion: reduce)').matches, mode:0, cycle:.5, grid:false,
+  selected:0, lon:0, lat:.10, zoom:1, track:false, journal:{}, regions:[]};
+try {
+  const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+  state.journal = Object.fromEntries(missionKeys.filter(key=>saved[key]===true).map(key=>[key,true]));
+} catch {}
+
+function rebuildRegions() {
+  const count = state.cycle === .18 ? 3 : state.cycle === .5 ? 8 : 5;
+  const belt = state.cycle === .18 ? 30 : mix(34,8,state.cycle);
+  state.regions = templates.slice(0,count).map((seed,index)=>({
+    ...seed, index, baseLat:seed.sign*(belt+seed.drift)*DEG, twist:index===0?.34:.12, heat:null, rain:null, eruption:null,
+    drops:[], fallSpeed:0, nextDrop:0
+  }));
+  state.selected=clamp(state.selected,0,count-1);
+  $('region').replaceChildren(...state.regions.map(region=>new Option(`RS ${String(region.index+1).padStart(2,'0')}`, region.index)));
+  $('region').value=state.selected;
+}
+
+function coordinates(region) {
+  const start=region.baseLat;
+  const lat=Math.atan(Math.tan(start)*Math.exp(.00298*state.day));
+  const mid=(lat+start)*.5;
+  const lon=region.lon*DEG+(omega(start)+4*omega(mid)+omega(lat))*state.day*DEG/6;
+  return {lat, lon};
+}
+
+function geometry(region, strand=0) {
+  const {lon,lat}=coordinates(region), p=sphere(lon,lat);
+  const east=[Math.cos(lon),0,-Math.sin(lon)], north=cross(p,east);
+  const tilt=lat*.52+strand*.12;
+  const along=east.map((x,i)=>x*Math.cos(tilt)+north[i]*Math.sin(tilt));
+  return {p, along, crosswise:cross(p,along), half:.041+.02*region.flux, height:region.height*(1+strand*.12), strand, lat};
+}
+
+function arch(g, t) {
+  const offset=(2*t-1)*g.half, crest=Math.sin(Math.PI*t), r=1+g.height*crest;
+  const skew=g.strand*.009*crest;
+  const dir=unit(g.p.map((x,i)=>x*Math.cos(offset)+g.along[i]*Math.sin(offset)+g.crosswise[i]*skew));
+  return dir.map(x=>x*r);
+}
+
+function gravityStep(drop, geom, dt) {
+  const h=.00015;
+  const before=arch(geom,drop.u-h);
+  const length=magnitude(arch(geom,drop.u+h).map((x,i)=>x-before[i]));
+  const metersPerU=Math.max(1,length*RSUN*1000/(2*h));
+  const crest=Math.sin(Math.PI*drop.u);
+  const heightSlope=RSUN*1000*geom.height*Math.PI*Math.cos(Math.PI*drop.u);
+  const gravity=274/(1+geom.height*crest)**2;
+  drop.velocity+=(-gravity*heightSlope/metersPerU-drop.velocity/440)*dt;
+  drop.u+=drop.velocity*dt/metersPerU;
+}
+function startCooling(region) {
+  region.heat=0; region.rain=null; region.nextDrop=0; region.drops.length=0; region.fallSpeed=0;
+}
+
+function advance(seconds) {
+  const steps=Math.max(1,Math.ceil(seconds/18)), dt=seconds/steps;
+  for(let i=0;i<steps;i++){
+    state.day+=dt/DAY;
+    for(const region of state.regions){
+      const shear=Math.abs(omega(region.baseLat-.024)-omega(region.baseLat+.024));
+      region.twist+=shear*DEG*dt/DAY;
+      if(region.twist>=1){region.twist=.23;region.eruption=0;}
+      if(region.eruption!==null){
+        region.eruption+=dt;
+        if(region.eruption>4300)region.eruption=null;
+      }
+      if(region.heat!==null){
+        region.heat+=dt;
+        const temperature=50000+750000*Math.exp(-region.heat/140);
+        if(temperature<100000 && region.rain===null)region.rain=0;
+      }
+      if(region.rain===null)continue;
+      region.rain+=dt;
+      if(region.rain<2400 && region.rain>=region.nextDrop){
+        const n=Math.round(region.nextDrop/34), side=n%2===0?1:-1;
+        region.drops.push({u:.5+side*(.037+(n%7)*.026), velocity:side*(2000+(n%5)*1700), strand:(n%7)-3});
+        region.nextDrop+=34;
+      }
+      if(region.drops.length){
+        const paths=Array.from({length:7},(_,i)=>geometry(region,i-3));
+        for(const drop of region.drops){
+          const geom=paths[drop.strand+3];
+          gravityStep(drop,geom,dt);
+        }
+        region.drops=region.drops.filter(drop=>drop.u>.015 && drop.u<.985);
+        region.fallSpeed=region.drops.reduce((peak,drop)=>Math.max(peak,Math.abs(drop.velocity)/1000),0);
+      }else region.fallSpeed=0;
+      if(region.rain>2400 && !region.drops.length){region.heat=null;region.rain=null;}
+    }
+  }
+}
+const gl=canvas.getContext('webgl2',{alpha:false, antialias:false});
+let program, uniforms;
+function compile(type, source) {
+  const shader=gl.createShader(type);
+  gl.shaderSource(shader,source);gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader));
+  return shader;
+}
+try {
+  if(!gl)throw new Error('WebGL 2 non disponibile');
+  program=gl.createProgram();
+  gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));
+  gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const names=['size','radius','day','fleck','cycle','mode','count','gridded','camera','poles[0]','bursts[0]'];
+  uniforms=Object.fromEntries(names.map(name=>[name,gl.getUniformLocation(program,name)]));
+} catch (error) {
+  console.warn(error.message);$('error').hidden=false;
+}
+
+const lens={w:0,h:0,dpr:1,radius:1,forward:[0,0,1],right:[1,0,0],up:[0,1,0]};
+let dirty=true, lastUI=0, frameMS=16, budget=1, resizeNeeded=true;
+new ResizeObserver(()=>{resizeNeeded=true;dirty=true;}).observe(stage);
+function updateCamera(){
+  if(state.track){
+    const target=coordinates(state.regions[state.selected]);
+    state.lon=target.lon+(state.track==='limb'?.98:0);state.lat=target.lat;
+  }
+  lens.forward=sphere(state.lon,state.lat);
+  lens.right=[Math.cos(state.lon),0,-Math.sin(state.lon)];
+  lens.up=cross(lens.forward,lens.right);
+  lens.radius=Math.min(lens.w,lens.h)*.381*state.zoom;
+}
+
+function resize(){
+  const bounds=stage.getBoundingClientRect();
+  lens.w=bounds.width;lens.h=bounds.height;
+  lens.dpr=Math.min(devicePixelRatio||1,1.8);
+  for(const [surface,scale] of [[canvas,lens.dpr*budget],[fx,lens.dpr]]){
+    const w=Math.max(1,Math.round(lens.w*scale)),h=Math.max(1,Math.round(lens.h*scale));
+    if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h;}
+  }
+  resizeNeeded=false;
+}
+
+function project(p){
+  const x=dot(p,lens.right),y=dot(p,lens.up),z=dot(p,lens.forward);
+  return {x:lens.w/2+lens.radius*x,y:lens.h/2-lens.radius*y,visible:z>=0||x*x+y*y>1};
+}
+
+function trace(points,color,width){
+  ink.beginPath();let drawing=false;
+  for(const point of points){
+    const screen=project(point);
+    if(!screen.visible){drawing=false;continue;}
+    if(drawing)ink.lineTo(screen.x,screen.y);
+    else ink.moveTo(screen.x,screen.y);
+    drawing=true;
+  }
+  ink.strokeStyle=color;ink.lineWidth=width;ink.stroke();
+}
+
+function surfaceStrength(region){
+  const phase=state.day/(8+region.index*2)+region.index*.37;
+  return region.flux*(.53+.47*(.5+.5*Math.cos(TAU*phase)));
+}
+
+function paint(){
+  if(resizeNeeded)resize();
+  updateCamera();
+  const poles=new Float32Array(64), bursts=new Float32Array(16);
+  for(const region of state.regions){
+    const g=geometry(region), flux=surfaceStrength(region), age=region.eruption;
+    const polarity=region.sign;
+    poles.set([...arch(g,0),flux*polarity],region.index*8);
+    poles.set([...arch(g,1),-flux*.74*polarity],region.index*8+4);
+    bursts.set([age===null?0:Math.exp(-age/680)*1.3,region.rain===null?0:.7],region.index*2);
+  }
+  if(program){
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.uniform2f(uniforms.size,canvas.width,canvas.height);
+    gl.uniform1f(uniforms.radius,lens.radius*canvas.width/Math.max(1,lens.w));
+    gl.uniform1f(uniforms.day,state.day);
+    gl.uniform1f(uniforms.fleck,state.day*DAY/600);
+    gl.uniform1f(uniforms.cycle,state.cycle);
+    gl.uniform1i(uniforms.mode,state.mode);gl.uniform1i(uniforms.gridded,Number(state.grid));gl.uniform1i(uniforms.count,state.regions.length*2);
+    gl.uniformMatrix3fv(uniforms.camera,false,[...lens.right,...lens.up,...lens.forward]);
+    gl.uniform4fv(uniforms['poles[0]'],poles);gl.uniform2fv(uniforms['bursts[0]'],bursts);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+  if(!ink)return;
+  ink.setTransform(lens.dpr,0,0,lens.dpr,0,0);ink.clearRect(0,0,lens.w,lens.h);
+  if(!program || ![0,2,3].includes(state.mode))return;
+  ink.globalCompositeOperation='lighter';ink.lineCap='round';
+  const rgb=state.mode===3?'255,183,67':state.mode===2?'255,112,54':'255,107,35';
+  for(const region of state.regions){
+    const strength=surfaceStrength(region);
+    const g=geometry(region);
+    if(dot(g.p,lens.forward)<-.56)continue;
+    const onLimb=1-clamp(dot(g.p,lens.forward),0,1)*.86;
+    const glow=region.eruption===null?0:Math.exp(-region.eruption/500);
+    for(let i=-3;i<=3;i++){
+      const strand=geometry(region,i);
+      const points=Array.from({length:31},(_,j)=>arch(strand,j/30));
+      const alpha=clamp(strength*(onLimb*(state.mode===0?.36:.50)+glow*.52),.02,.92);
+      trace(points,`rgba(${rgb},${alpha*.18})`,3.6);
+      trace(points,`rgba(${rgb},${alpha})`,i===0?1.13:.64);
+    }
+    if(region.eruption!==null)paintEruption(region,g,rgb);
+    if(state.mode!==3)for(const drop of region.drops){
+      const strand=geometry(region,drop.strand), tail=drop.u-Math.sign(drop.velocity)*.025;
+      const points=Array.from({length:5},(_,i)=>arch(strand,clamp(mix(tail,drop.u,i/4),0,1)));
+      trace(points,'rgba(255,66,21,.19)',5.5);
+      trace(points,'rgba(255,178,101,.66)',1.55);
+      const head=project(points[4]);
+      if(head.visible){ink.fillStyle='rgba(255,233,193,.87)';ink.beginPath();ink.arc(head.x,head.y,1.33,0,TAU);ink.fill();}
+    }
+  }
+  ink.globalCompositeOperation='source-over';
+}
+
+function paintEruption(region,g,rgb){
+  const age=region.eruption;
+  const apex=project(arch(g,.5));
+  if(apex.visible&&age<1100){
+    const radius=clamp(lens.radius*.139,18,180), intensity=.7*Math.exp(-age/320);
+    const flare=ink.createRadialGradient(apex.x,apex.y,0,apex.x,apex.y,radius);
+    flare.addColorStop(0,`rgba(255,245,206,${intensity})`);
+    flare.addColorStop(.24,`rgba(255,142,36,${intensity*.39})`);
+    flare.addColorStop(1,'rgba(255,100,14,0)');
+    ink.fillStyle=flare;ink.fillRect(apex.x-radius,apex.y-radius,2*radius,2*radius);
+  }
+  const lift=age*310/RSUN, fade=Math.exp(-age/1690);
+  for(let strand=-5;strand<=5;strand++){
+    const points=Array.from({length:31},(_,i)=>{
+      const u=i/30, f=Math.sin(Math.PI*u), side=(2*u-1)*(.082+lift*.21);
+      const radius=1+f*(.109+lift)*(.94+strand*.037);
+      const dir=unit(g.p.map((x,j)=>x+side*g.along[j]+g.crosswise[j]*strand*.015*f));
+      return dir.map(x=>x*radius);
+    });
+    trace(points,`rgba(${rgb},${fade*.50})`,strand===0?1.5:.85);
+  }
+}
+
+function announce(message){$('status').textContent=message;}
+function current(){return state.regions[state.selected];}
+function mark(key){
+  if(state.journal[key])return;
+  state.journal[key]=true;
+  try {localStorage.setItem(SAVE_KEY,JSON.stringify(state.journal));} catch {}
+  refreshJournal();
+}
+function refreshJournal(){
+  const n=missionKeys.filter(key=>state.journal[key]).length;
+  $('progress').textContent=n===4?'Diario completo · 4 osservazioni registrate':`${n} di 4 osservazioni registrate`;
+  document.querySelectorAll('.mission h3').forEach((title,i)=>{
+    title.classList.toggle('done',!!state.journal[missionKeys[i]]);
+    if(!title.dataset.label)title.dataset.label=title.textContent;
+    title.textContent=(state.journal[missionKeys[i]]?'✓ ':'')+title.dataset.label;
+  });
+}
+function refreshReadout(){
+  const region=current(), {lat}=coordinates(region), geo=geometry(region);
+  $('clock').textContent=`Giorno ${number(state.day,2)} · ${number(state.zoom,1)}×`;
+  $('wavelength').textContent=viewNames[state.mode];
+  $('latitude').textContent=`${number(Math.abs(lat/DEG),1)}° ${lat<0?'S':'N'}`;
+  $('period').textContent=`${number(period(lat),2)} giorni`;
+  $('field').textContent=`~${number(surfaceStrength(region)*2900)} G`;
+  $('rainSpeed').textContent=region.fallSpeed?`${number(region.fallSpeed)} km/s`:'—';
+  const rainSeen=region.drops.some(drop=>{
+    const screen=project(arch(geometry(region,drop.strand),drop.u));
+    return screen.visible&&screen.x>0&&screen.x<lens.w&&screen.y>0&&screen.y<lens.h;
+  });
+  const center=project(arch(geo,.5));
+  if(program&&state.mode===2&&region.fallSpeed>20&&rainSeen)mark('rain');
+  if(program&&state.mode===3&&region.eruption>85&&region.eruption<2300&&center.visible&&center.x>0&&center.x<lens.w&&center.y>0&&center.y<lens.h)mark('eruption');
+}
+
+function setPause(paused){
+  state.paused=paused;$('pause').textContent=paused?'Riprendi':'Pausa';$('pause').setAttribute('aria-pressed',String(paused));
+  dirty=true;
+}
+function setMode(mode){state.mode=mode;$('filter').value=mode;dirty=true;}
+function experimentView(mode,tracking){
+  state.track=tracking;state.zoom=tracking==='limb'?1.13:1.55;
+  setMode(mode);
+  if(state.speed<600||state.speed>3600){state.speed=600;$('speed').value='600';}
+  setPause(false);
+}
+function zoom(factor){state.zoom=clamp(state.zoom*factor,.65,28);dirty=true;}
+function orbit(dx,dy){state.track=false;state.lon+=dx;state.lat=clamp(state.lat+dy,-1.47,1.47);dirty=true;}
+function recenter(){state.track=false;state.lon=0;state.lat=.10;state.zoom=1;dirty=true;}
+
+rebuildRegions();refreshJournal();setPause(state.paused);
+$('pause').onclick=()=>setPause(!state.paused);
+$('speed').onchange=event=>{state.speed=Number(event.target.value);dirty=true;};
+$('filter').onchange=event=>setMode(Number(event.target.value));
+$('grid').onclick=()=>{state.grid=!state.grid;$('grid').setAttribute('aria-pressed',String(state.grid));dirty=true;};
+$('plus').onclick=()=>zoom(1.42);$('minus').onclick=()=>zoom(1/1.42);$('center').onclick=recenter;
+$('region').onchange=event=>{state.selected=Number(event.target.value);dirty=true;};
+$('focus').onclick=()=>{state.track=true;state.zoom=Math.max(state.zoom,2.1);dirty=true;};
+$('cycle').onchange=event=>{state.cycle=Number(event.target.value);rebuildRegions();announce(`${state.regions.length} regioni attive nello scenario selezionato.`);dirty=true;};
+$('stress').onclick=()=>{
+  const region=current();
+  if(region.eruption!==null){announce('Espulsione in corso. Segui il plasma mentre si allontana.');return;}
+  region.twist+=.24;
+  if(region.twist>=1){region.twist=.22;region.eruption=0;experimentView(3,'limb');announce('Brillamento ed espulsione coronale in corso.');}
+  else announce(`Stress magnetico ${number(region.twist*100)}% della soglia. Puoi caricare ancora il campo.`);
+};
+$('cool').onclick=()=>{startCooling(current());experimentView(2,'limb');announce('Raffreddamento avviato. Quando il plasma condensa, segui la caduta lungo l’arco.');};
+$('reset').onclick=()=>{
+  state.day=0;state.selected=0;state.cycle=.5;state.speed=600;state.grid=false;
+  $('cycle').value='0.5';$('speed').value='600';$('grid').setAttribute('aria-pressed','false');
+  rebuildRegions();recenter();setMode(0);setPause(matchMedia('(prefers-reduced-motion: reduce)').matches);announce('Nuova sessione. Le osservazioni registrate sono nel diario.');
+};
+$('scan').onclick=()=>{
+  updateCamera();const g=geometry(current());
+  const inFrame=[arch(g,0),arch(g,1)].every(p=>{
+    const point=project(p);return point.visible&&point.x>0&&point.x<lens.w&&point.y>0&&point.y<lens.h;
+  });
+  const button=$('scan');
+  if(!program||state.mode!==4||!inFrame||state.zoom<1.6){
+    button.textContent='Inquadra nel magnetogramma';setMode(4);state.track=true;state.zoom=2.2;dirty=true;return;
+  }
+  mark('polarity');button.textContent='Polarità registrate';
+};
+$('measure').onclick=()=>{
+  $('comparison').textContent=`Equatore ${number(period(0),2)} giorni · 60° ${number(period(60*DEG),2)} giorni.`;mark('rotation');
+};
+document.querySelectorAll('[data-tab]').forEach(button=>button.onclick=()=>{
+  document.querySelectorAll('[data-tab]').forEach(tab=>{
+    const active=tab===button;tab.setAttribute('aria-pressed',String(active));$(tab.dataset.tab).hidden=!active;
+  });
+});
+
+canvas.addEventListener('keydown',event=>{
+  const actions={ArrowLeft:()=>orbit(-.10,0),ArrowRight:()=>orbit(.10,0),ArrowUp:()=>orbit(0,.10),ArrowDown:()=>orbit(0,-.10),'+':()=>zoom(1.3),'=':()=>zoom(1.3),'-':()=>zoom(1/1.3),Home:recenter,' ':()=>setPause(!state.paused)};
+  if(actions[event.key]){event.preventDefault();actions[event.key]();}
+});
+canvas.addEventListener('wheel',event=>{event.preventDefault();zoom(Math.exp(clamp(-event.deltaY*.0012,-.5,.5)));},{passive:false});
+const pointers=new Map();
+canvas.addEventListener('pointerdown',event=>{canvas.setPointerCapture(event.pointerId);pointers.set(event.pointerId,[event.clientX,event.clientY]);});
+canvas.addEventListener('pointermove',event=>{
+  const previous=pointers.get(event.pointerId);if(!previous)return;
+  const point=[event.clientX,event.clientY];pointers.set(event.pointerId,point);
+  if(pointers.size===1){const scale=Math.max(130,lens.radius);orbit((previous[0]-point[0])/scale,(point[1]-previous[1])/scale);}
+  if(pointers.size===2){
+    const other=[...pointers].find(([id])=>id!==event.pointerId)[1];
+    const before=Math.hypot(previous[0]-other[0],previous[1]-other[1]);
+    const after=Math.hypot(point[0]-other[0],point[1]-other[1]);
+    if(before>8)zoom(after/before);
+  }
+});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,event=>pointers.delete(event.pointerId));
+
+let lastFrame=performance.now(), lastBudget=lastFrame;
+function tick(now){
+  const elapsed=Math.max(0,now-lastFrame);lastFrame=now;
+  if(!state.paused&&!document.hidden){
+    advance(Math.min(.15,elapsed/1000)*state.speed);dirty=true;
+    if(elapsed<120)frameMS=mix(frameMS,elapsed,.045);
+    if(now-lastBudget>1700){
+      if(frameMS>25&&budget>.55){budget=Math.max(.55,budget*.83);resizeNeeded=true;}
+      else if(frameMS<16.5&&budget<1){budget=Math.min(1,budget+.08);resizeNeeded=true;}
+      lastBudget=now;
+    }
+  }
+  if(dirty){paint();dirty=false;}
+  if(now-lastUI>115){refreshReadout();lastUI=now;}
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
