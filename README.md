@@ -4,13 +4,14 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Tempeste di Giove · versione 0.1.2
+### Tempeste di Giove · versione 0.1.3
 
-[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/), aggiornata il 9 dicembre 2026 (lab `5744759`, playtest `a7e908d`). Il tracciante rosso del nucleo si rinnova finché il vortice è coerente. L’Osservatorio segue la Grande Macchia Rossa e permette di ricentrarla anche in vista libera. La misura usa la scala della griglia attiva e il rilevatore torna a cercare il vortice dopo un’interruzione del segnale. La 0.1.1 era lab `96934d3`, playtest `c0e523b`. La 0.1.0 era lab `81c1160`, playtest `9e562af`. Le stelle restano compatibili con la chiave `tempeste-di-giove-v1-playtest`.
+[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/), aggiornata il 9 dicembre 2026 (lab `92567f2`, playtest `1762af6`). Il dominio simulato si estende per 120° in longitudine e 25° in latitudine. Le nubi si raccordano gradualmente alle bande esterne e l’Osservatorio permette di confrontare l’ipotesi di apporto in quota al tracciante rosso. L’Osservatorio segue la Grande Macchia Rossa e permette di ricentrarla anche in vista libera. La misura usa la scala della griglia attiva e il rilevatore torna a cercare il vortice dopo un’interruzione del segnale. La 0.1.2 era lab `5744759`, playtest `a7e908d`. La 0.1.1 era lab `96934d3`, playtest `c0e523b`. La 0.1.0 era lab `81c1160`, playtest `9e562af`. Le stelle restano compatibili con la chiave `tempeste-di-giove-v1-playtest`.
 
 Verificati desktop e formato telefono sul sito pubblicato. Le prove di regressione coprono le quattro scale della griglia, il passaggio al bordo periodico e il recupero del segnale. Da provare su dispositivi diversi:
 
 - visibilità della Macchia nel primo minuto e praticità dei comandi **Segui la Macchia** e **Ricentra**;
+- continuità delle bande a zoom largo e resa del colore con il comando **Apporto in quota**;
 - fluidità e livello di definizione raggiunti da **Auto**;
 - confronto della struttura della scia nella vista **Vorticità** con il riferimento di Bardet et al. (2024), citato in **Come funziona**;
 - chiarezza delle missioni e leggibilità di **Come funziona**.
