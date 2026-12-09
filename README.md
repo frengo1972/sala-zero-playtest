@@ -4,11 +4,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Tempeste di Giove · versione 0.2.1
+### Tempeste di Giove · versione 0.2.2
 
-[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=0.2.1) (lab `1ce32a0`, ramo di prova `6bf860c`). La banda scura del getto verso ovest entra da est attorno a 20° S. Una sorgente parametrizzata preleva pigmento dal bordo della Macchia e lo immette nel flusso verso est attorno a 25°–26° S. Il preset Hubble, la mappa a 360° e la sezione verticale introdotti nella 0.2.0 restano disponibili. Salvataggio delle stelle compatibile.
-
-Verificati desktop e viewport da 390 px con Chromium. Nel sito pubblicato sono visibili la banda scura e il filamento rossastro. Verificato anche il caricamento dell’immagine Hubble nella guida. Il percorso e la durata del rilascio del pigmento restano una rappresentazione semplificata dei fenomeni osservati.
+[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=0.2.2) (lab `281d642`, playtest `7059d9c`). Il preset A–E centra la Macchia a 22,4° S in una fascia planetografica periodica a 360° tra 12,4° e 32,4° S. La guida confronta i tratti visibili nei due ritagli osservativi e indica l'incertezza su camino e uncino. L'overlay misura la velocità meridionale RMS tra il getto in ingresso e la scia. Verificati la versione pubblicata, il preset e il diagnostico.
 
 ### Orizzonte · versione 0.2.0
 
