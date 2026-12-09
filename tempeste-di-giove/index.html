@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jupiter Storms</title>
-<meta name="game-version" content="0.2.0">
+<meta name="game-version" content="0.2.1">
 <meta name="description" content="Explore Jupiter and the Great Red Spot in an interactive atmospheric simulation.">
 <style>
 /* VOICE: laboratorio di planetologia: il pianeta è il protagonista, l'interfaccia è vetro fumé con i numeri veri.
@@ -279,7 +279,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
       <button class="mode" id="mDoc"><span class="ic">∂</span><b data-jove-en="How it works">Come funziona</b><span data-jove-en="Explore the equations, physical parameters and the shear instability lab.">Le equazioni, i numeri di Giove, perché la viscosità vera non serve, il laboratorio dell'instabilità di taglio.</span></button>
     </div>
     <p class="mut" id="total"></p>
-    <p class="mut" data-jove-en="Version 0.2.0 · Progress is saved on this device.">Versione 0.2.0 · Gioco per tutti, i progressi restano su questo dispositivo.</p>
+    <p class="mut" data-jove-en="Version 0.2.1 · Progress is saved on this device.">Versione 0.2.1 · Gioco per tutti, i progressi restano su questo dispositivo.</p>
   </div>
 </section>
 
@@ -366,6 +366,9 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
 
     <h3 id="t5" data-jove-en="5. How the clouds are drawn">5. Da dove vengono le nubi che vedi</h3>
     <p data-jove-en="The &lt;b&gt;computed wind carries the cloud colours&lt;/b&gt;. A semi-Lagrangian MacCormack scheme moves three tracers: bright high clouds, brown belt material and red pigment. In the model, red pigment is generated where the layer remains thick. The optional upper-level supply uses core thickness and horizontal convergence as proxies for rising material that could provide pigment precursors. It affects tracer production only. Fine cloud filaments come from procedural noise stretched by the wind. Lighting gives the clouds an apparent relief and represents limb darkening and Jupiter’s oblateness.">Il colore non è dipinto sopra il vortice: è <b>trasportato dal vento calcolato</b>. Tre traccianti seguono il flusso con uno schema semi-lagrangiano di MacCormack: nubi alte e chiare (ammoniaca), materiale bruno delle bande e materiale rosso. Nel modello il colore rosso viene prodotto dove lo strato rimane abbastanza spesso. L’opzione «Apporto in quota» rappresenta l’ipotesi che materiale risalito possa alimentare i pigmenti. Il gioco usa come indicatori lo spessore del nucleo e la convergenza del vento orizzontale. Il tracciante così prodotto segue il vento calcolato. Il comando interviene soltanto sul colore delle nubi. Nel modello manca una velocità verticale esplicita e il tasso di rinnovo è qualitativo. Le ovali molto forti e durature possono arrossarsi da sole, come l'Ovale BA nel 2006. I dettagli più fini sono una trama di rumore trasportata dallo stesso campo di vento, che viene stirata in filamenti dal taglio dei getti. La luce simula il rilievo delle nubi alte e, nella vista del pianeta, l'oscuramento verso il bordo e lo schiacciamento ai poli di Giove (6,5%).</p>
+
+    <p data-jove-en="The dark incoming lane at about 20° S follows the westward South Equatorial Belt jet. East is to the right in the close-up. At about 25°–26° S, the tracer model transfers some red pigment from the vortex rim to the eastward flow. This represents occasional shedding into the clouds and subsequent transport, rather than a permanent deposit or a prediction of each observed flake.">La banda scura in ingresso, attorno ai 20° S, segue verso ovest il getto al bordo sud della Fascia Equatoriale Sud. Nel primo piano l’est è a destra. Attorno ai 25°–26° S il modello trasferisce parte del tracciante rosso dal bordo della Macchia alla corrente verso est. Rappresenta un rilascio episodico nelle nubi e il successivo trasporto del materiale.</p>
+    <p><a href="https://doi.org/10.1029/2020JE006686">Sánchez-Lavega et al. (2021)</a> · <a href="https://mathphys.uva.es/files/2021/12/JGRPlanets-2021-Anguiano%E2%80%90Arteaga.pdf">Anguiano-Arteaga et al. (2021)</a></p>
 
     <h3 id="t6" data-jove-en="6. Shear instability lab: Gutishvili and Osmanov">6. Laboratorio: l'instabilità di taglio di Gutishvili e Osmanov</h3>
     <p data-jove-en="Gutishvili and Osmanov (2018, arXiv:1812.07541) describe disturbances of the Great Red Spot by linearizing the fluid and continuity equations about the mean flow. They estimate that viscosity matters below about 1.4 × 10&lt;sup&gt;−4&lt;/sup&gt; cm. At distance L from the centre, wind speed v(r) defines this shear matrix.">Gutishvili e Osmanov (2018, arXiv:1812.07541) studiano i disturbi nel flusso della Macchia con le equazioni di Navier–Stokes e di continuità, linearizzate attorno al moto medio. La viscosità vera, calcolano, conta solo sotto 1,4·10⁻⁴ cm: per tutto il resto si può trascurare (è lo stesso argomento della sezione 3). In un punto a distanza L dal centro il vento v(r) gira attorno alla Macchia e la matrice di taglio è</p>
@@ -539,6 +542,9 @@ vec3 clim(float lat){
  b+=.95*edgeB(lat,7.,17.5,1.3); b+=.55*edgeB(lat,24.5,31.,1.2); b+=.40*edgeB(lat,35.,40.5,1.2); b+=.3*edgeB(lat,44.,49.,1.5);
  b+=.85*edgeB(lat,-19.5,-7.5,1.3); b+=.50*edgeB(lat,-32.,-27.,1.2); b+=.38*edgeB(lat,-42.,-36.,1.2); b+=.3*edgeB(lat,-50.,-45.,1.5);
  b+=.18*edgeB(lat,-5.,5.,2.);
+ // Dark cloud lane at the southern edge of the South Equatorial Belt.
+ float lane=(lat+19.7)/.79;
+ b=min(1.,b+.59*exp(-.5*lane*lane));
  float pol=smoothstep(42.,64.,abs(lat));
  return vec3(b,(1.-b)*(1.-.5*pol),pol);
 }
@@ -647,7 +653,7 @@ vec2 dep(vec2 uv,float t){vec2 m=uv-.5*t*vel(uv);return uv-t*vel(m);}
 const FS_T1=TRPRE+`uniform sampler2D T;void main(){o=texture(T,dep(vu,dt));}`;
 const FS_T2=TRPRE+`uniform sampler2D T;void main(){o=texture(T,dep(vu,-dt));}`;
 const FS_T3=TRPRE+`
-uniform sampler2D T,T1,T2,E; uniform ivec2 TN; uniform vec4 TAU,GRS; uniform float RED,GRS_PEAK;
+uniform sampler2D T,T1,T2,E; uniform ivec2 TN; uniform vec4 TAU,GRS; uniform float RED,GRS_PEAK,UPLIFT;
 vec4 tf(ivec2 p){p.x=p.x<0?p.x+TN.x:(p.x>=TN.x?p.x-TN.x:p.x);p.y=clamp(p.y,0,TN.y-1);return texelFetch(T,p,0);}
 void main(){vec2 xd=dep(vu,dt);
  vec4 ph=texture(T1,vu), r=ph+.5*(texture(T,vu)-texture(T2,vu));
@@ -677,7 +683,22 @@ void main(){vec2 xd=dep(vu,dt);
       (north*cos(latf(jj+1))-state.y*cos(latf(jj)))/DPHI)/area;
    float uplift=core*smoothstep(.22,.62,han/GRS_PEAK);
    float supply=uplift*(1.+.65*smoothstep(0.,2.e-5,convergence));
-   r.y+=(1.15-r.y)*(1.-exp(-dt*supply/(7.*86400.)));
+   r.y+=(1.15-r.y)*(1.-exp(-dt*UPLIFT*supply/(7.*86400.)));
+
+   // Material is fed into the southern eastbound flow from the red rim.
+   // The transfer is a tracer parametrization and never drives the winds.
+   float along=offset.x/GRS.z;
+   float down=(lat+25.35)/.48;
+   float exitX=(along-1.10)/.32;
+   if(abs(exitX)<3.4&&abs(down)<3.4){
+     float outlet=exp(-.5*(exitX*exitX+down*down));
+     vec2 rim=GRS.xy+GRS.zw*vec2(.52,-.65);
+     float pigment=texture(T,vec2(fract(rim.x),rim.y)).y;
+     float eastward=.5*(state.x+east);
+     float transfer=outlet*smoothstep(0.,24.,eastward);
+     float target=.62*pigment;
+     r.y+=max(target-r.y,0.)*(1.-exp(-dt*transfer/(.7*86400.)));
+   }
  }
  r.w*=exp(-dt*TAU.w);
  o=clamp(r,0.,1.5);}`;
@@ -938,8 +959,9 @@ function advectTracers(dt){
   gl.uniform1f(pr.u.dt,dt);gl.uniform2i(pr.u.TN,G.TX,G.TY);
   gl.uniform4f(pr.u.TAU,1/(150*DAY),1/(150*DAY),1/(500*DAY),1/(5*DAY));gl.uniform1f(pr.u.RED,1/(120*DAY));
   /* Rinnovo del tracciante rosso nella Macchia coerente, senza forzare il vento. */
-  gl.uniform1f(pr.u.GRS_PEAK,sim.uplift&&grs?.alive?grs.peak??0:0);
-  if(sim.uplift&&grs?.alive&&grs.peak){
+  gl.uniform1f(pr.u.UPLIFT,sim.uplift?1:0);
+  gl.uniform1f(pr.u.GRS_PEAK,grs?.alive?grs.peak??0:0);
+  if(grs?.alive&&grs.peak){
     gl.uniform4f(pr.u.GRS,grs.lam/G.LSPAN,(grs.lat-G.LAT0)/(G.LAT1-G.LAT0),
       grs.width/(2*J.R*Math.cos(grs.lat)*G.LSPAN),grs.height/(2*J.R*(G.LAT1-G.LAT0)));
   }
