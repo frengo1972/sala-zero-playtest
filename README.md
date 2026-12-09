@@ -4,9 +4,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Tempeste di Giove · versione 0.1.1
+### Tempeste di Giove · versione 0.1.2
 
-[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/), aggiornata il 9 dicembre 2026 (lab `96934d3`, playtest `c0e523b`). L’Osservatorio segue la Grande Macchia Rossa e permette di ricentrarla anche in vista libera. La misura usa la scala della griglia attiva e il rilevatore torna a cercare il vortice dopo un’interruzione del segnale. La 0.1.0 era lab `81c1160`, playtest `9e562af`. Le stelle restano compatibili con la chiave `tempeste-di-giove-v1-playtest`.
+[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/), aggiornata il 9 dicembre 2026 (lab `5744759`, playtest `a7e908d`). Il tracciante rosso del nucleo si rinnova finché il vortice è coerente. L’Osservatorio segue la Grande Macchia Rossa e permette di ricentrarla anche in vista libera. La misura usa la scala della griglia attiva e il rilevatore torna a cercare il vortice dopo un’interruzione del segnale. La 0.1.1 era lab `96934d3`, playtest `c0e523b`. La 0.1.0 era lab `81c1160`, playtest `9e562af`. Le stelle restano compatibili con la chiave `tempeste-di-giove-v1-playtest`.
 
 Verificati desktop e formato telefono sul sito pubblicato. Le prove di regressione coprono le quattro scale della griglia, il passaggio al bordo periodico e il recupero del segnale. Da provare su dispositivi diversi:
 
