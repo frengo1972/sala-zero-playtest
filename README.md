@@ -39,6 +39,10 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 ## Esiti
 
+### Tempeste di Giove 0.1.3
+
+Provata il 9 dicembre 2026 (lab `92567f2`, ramo di prova `1762af6`). La suite su Chromium desktop e viewport iPhone 13 ha verificato l’avvio, il ricentramento e il cambio vista. Sul sito di prova sono stati verificati il raccordo delle nubi nel primo piano e sul disco intero e il comando Apporto in quota, senza errori di console. Nella replica numerica il vortice è rimasto misurabile a 90 giorni su griglia 256 × 54. I progressi del playtest restano nella chiave `tempeste-di-giove-v1-playtest`. Nessuna segnalazione bloccante aperta. La scia a nord-ovest e il meccanismo della pigmentazione restano oggetto di confronto scientifico. Rilascio richiesto dal proprietario.
+
 ### Pettea 0.3.0 · rilasciata il 22 novembre 2026
 
 Provata dal 22 novembre 2026 (laboratorio `32696b0`, ramo `playtest` `569c2cc`). Nessuna segnalazione aperta; rilascio approvato dal proprietario. Pubblicata nel [catalogo](https://frengo1972.github.io/sala-zero/pettea/) con il commit `961053f` di `sala-zero`, con la chiave di salvataggio definitiva `pettea-v1`. Resta provabile qui fino al prossimo aggiornamento del ramo `playtest`.
