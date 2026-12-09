@@ -4,11 +4,11 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Tempeste di Giove · versione 0.2.0
+### Tempeste di Giove · versione 0.2.1
 
-[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=0.2.0) (lab `8ed1299`, ramo di prova `9396240`). Solutore a 360° nella fascia 32,3°–12,3° S. Laboratorio dei venti con mappa, profilo nord–sud e sonde con contatori dei giri e degli incontri. Sezione atmosferica con confronto fra i venti orizzontali calcolati e una visualizzazione della profondità. Geometria iniziale dalla misura Hubble del 10 dicembre 2023, con sequenza incorporata e attribuita. Inglese predefinito e italiano selezionabile. Salvataggio delle stelle compatibile.
+[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=0.2.1) (lab `1ce32a0`, ramo di prova `6bf860c`). La banda scura del getto verso ovest entra da est attorno a 20° S. Una sorgente parametrizzata preleva pigmento dal bordo della Macchia e lo immette nel flusso verso est attorno a 25°–26° S. Il preset Hubble, la mappa a 360° e la sezione verticale introdotti nella 0.2.0 restano disponibili. Salvataggio delle stelle compatibile.
 
-Verificati il passaggio 0°/360° e il conteggio degli incontri con un campo di prova, la sezione su desktop e viewport di 390 px, e la tenuta numerica del vortice a 90 giorni su 512 × 32. Da provare la leggibilità dei grafici, le missioni complete, la resa del ritorno di perturbazioni nel flusso reale del gioco e la scia a nord-ovest.
+Verificati desktop e viewport da 390 px con Chromium. Nel sito pubblicato sono visibili la banda scura e il filamento rossastro. Verificato anche il caricamento dell’immagine Hubble nella guida. Il percorso e la durata del rilascio del pigmento restano una rappresentazione semplificata dei fenomeni osservati.
 
 ### Orizzonte · versione 0.2.0
 
