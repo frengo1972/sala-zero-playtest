@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tempeste di Giove</title>
-<meta name="game-version" content="0.1.2">
+<meta name="game-version" content="0.1.3">
 <meta name="description" content="Simulatore e gioco di esperimenti sull'atmosfera di Giove: la Grande Macchia Rossa, le ovali bianche e i getti calcolati in tempo reale con le equazioni dei fluidi in rotazione e i parametri veri del pianeta.">
 <style>
 /* VOICE: laboratorio di planetologia: il pianeta è il protagonista, l'interfaccia è vetro fumé con i numeri veri.
@@ -139,7 +139,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
       <button class="mode" id="mDoc"><span class="ic">∂</span><b>Come funziona</b><span>Le equazioni, i numeri di Giove, perché la viscosità vera non serve, il laboratorio dell'instabilità di taglio.</span></button>
     </div>
     <p class="mut" id="total"></p>
-    <p class="mut">Versione 0.1.2 · Gioco per tutti, i progressi restano su questo dispositivo.</p>
+    <p class="mut">Versione 0.1.3 · Gioco per tutti, i progressi restano su questo dispositivo.</p>
   </div>
 </section>
 
@@ -176,6 +176,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
       <div class="orow"><label for="rAl">Getti profondi (Juno)</label><input type="range" id="rAl" min="0" max="100" step="25" value="100"><output id="oAl"></output></div>
       <div class="orow"><label for="rTau">Raffreddamento radiativo</label><input type="range" id="rTau" min="0" max="6" step="1" value="3"><output id="oTau"></output></div>
       <div class="orow"><label for="cConv">Temporali convettivi</label><input type="checkbox" id="cConv" checked></div>
+      <div class="orow"><label for="cUplift" title="Sorgente ipotetica del tracciante rosso">Apporto in quota (ipotesi)</label><input type="checkbox" id="cUplift" checked></div>
       <div class="orow"><label for="cRot">Rotazione (Coriolis)</label><input type="checkbox" id="cRot" checked></div>
     </div>
     <button class="btn sec" id="bReset">Ricomincia</button>
@@ -202,7 +203,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
       <li>D è la dissipazione alle scale più piccole della griglia (iperviscosità, sezione 3).</li>
     </ul>
     <p>Sotto lo strato attivo l'atmosfera profonda non è ferma: le misure di gravità della sonda Juno (2018) mostrano che i getti continuano fino a circa 3000 km di profondità. Nel modello lo strato profondo scorre con i getti visibili più la velocità delle onde di Rossby lunghe, βL<sub>d</sub>² ≈ 18 m/s: è una taratura, come quella di Dowling e Ingersoll, che porta la deriva della Macchia verso ovest a pochi decimi di grado al giorno, vicino a quella osservata. Il comando "Getti profondi" regola questa velocità (predefinito 100%). Questo stabilizza la Macchia, come avevano trovato Dowling e Ingersoll (1989). Con lo strato profondo fermo (α = 0) la Macchia si inclina, si allunga e genera cicloni attorno: prova a vederlo nell'Osservatorio.</p>
-    <p>Il calcolo gira sulla scheda grafica e copre 90° di longitudine tra 40° e 10° sud, la fascia della Macchia. Lo schema è quello di Arakawa C, con integrazione Runge–Kutta del terzo ordine. La <b>definizione è progressiva</b>: si parte da una bozza di 192 × 64 celle (circa 520 km, passo di quasi 9 minuti), che va fluida anche su un telefono, e la griglia raddoppia (384 × 128, 768 × 256, fino a 1536 × 512 celle da 65 km) finché il dispositivo regge la velocità scelta. Lo stato calcolato passa da una griglia all'altra senza ricominciare. A ogni raddoppio il passo di tempo si dimezza e il lavoro si moltiplica per otto: per questo con il tempo più lento si arriva più in alto.</p>
+    <p>Il calcolo gira sulla scheda grafica e copre 120° di longitudine tra 39° e 14° sud, la fascia della Macchia e dei getti vicini. Lo schema è quello di Arakawa C, con integrazione Runge–Kutta del terzo ordine. La <b>definizione è progressiva</b>: si parte da una bozza di 256 × 54 celle (circa 530 km, passo di quasi 9 minuti), che va fluida anche su un telefono, e la griglia raddoppia (512 × 108, 1024 × 216, fino a 2048 × 432 celle da 65 km) finché il dispositivo regge la velocità scelta. Lo stato calcolato passa da una griglia all'altra senza ricominciare. A ogni raddoppio il passo di tempo si dimezza e il lavoro si moltiplica per otto: per questo con il tempo più lento si arriva più in alto.</p>
 
     <h3 id="t2">2. I numeri di Giove usati dal solutore</h3>
     <div class="scroll"><table>
@@ -223,7 +224,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
     <p>In Osservatorio usa <b>Segui la Macchia</b> o <b>Ricentra</b> per ritrovare il vortice. Il rilevatore cerca insieme un nucleo coerente e una circolazione antioraria al bordo. Se il segnale si perde, il gioco continua a cercare vicino all’ultima posizione conosciuta. La larghezza misurata segue l’anomalia di spessore e può differire dalla larghezza dell’ovale rosso.</p>
 
     <h3 id="t5">5. Da dove vengono le nubi che vedi</h3>
-    <p>Il colore non è dipinto sopra il vortice: è <b>trasportato dal vento calcolato</b>. Tre traccianti seguono il flusso con uno schema semi-lagrangiano di MacCormack: nubi alte e chiare (ammoniaca), materiale bruno delle bande e materiale rosso. Nel modello il colore rosso viene prodotto dove lo strato rimane abbastanza spesso. Nel nucleo della Grande Macchia Rossa il tracciante viene rifornito finché il rilevatore trova un vortice coerente. Il vento calcolato continua a stirare e trasportare il colore. Questo rinnovo rappresenta il colore in modo qualitativo, senza simulare la chimica delle nubi. Le ovali molto forti e durature possono arrossarsi da sole, come l'Ovale BA nel 2006. I dettagli più fini sono una trama di rumore trasportata dallo stesso campo di vento, che viene stirata in filamenti dal taglio dei getti. La luce simula il rilievo delle nubi alte e, nella vista del pianeta, l'oscuramento verso il bordo e lo schiacciamento ai poli di Giove (6,5%).</p>
+    <p>Il colore non è dipinto sopra il vortice: è <b>trasportato dal vento calcolato</b>. Tre traccianti seguono il flusso con uno schema semi-lagrangiano di MacCormack: nubi alte e chiare (ammoniaca), materiale bruno delle bande e materiale rosso. Nel modello il colore rosso viene prodotto dove lo strato rimane abbastanza spesso. L’opzione «Apporto in quota» rappresenta l’ipotesi che materiale risalito possa alimentare i pigmenti. Il gioco usa come indicatori lo spessore del nucleo e la convergenza del vento orizzontale. Il tracciante così prodotto segue il vento calcolato. Il comando interviene soltanto sul colore delle nubi. Nel modello manca una velocità verticale esplicita e il tasso di rinnovo è qualitativo. Le ovali molto forti e durature possono arrossarsi da sole, come l'Ovale BA nel 2006. I dettagli più fini sono una trama di rumore trasportata dallo stesso campo di vento, che viene stirata in filamenti dal taglio dei getti. La luce simula il rilievo delle nubi alte e, nella vista del pianeta, l'oscuramento verso il bordo e lo schiacciamento ai poli di Giove (6,5%).</p>
 
     <h3 id="t6">6. Laboratorio: l'instabilità di taglio di Gutishvili e Osmanov</h3>
     <p>Gutishvili e Osmanov (2018, arXiv:1812.07541) studiano i disturbi nel flusso della Macchia con le equazioni di Navier–Stokes e di continuità, linearizzate attorno al moto medio. La viscosità vera, calcolano, conta solo sotto 1,4·10⁻⁴ cm: per tutto il resto si può trascurare (è lo stesso argomento della sezione 3). In un punto a distanza L dal centro il vento v(r) gira attorno alla Macchia e la matrice di taglio è</p>
@@ -245,7 +246,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
 
     <h3 id="t7">7. Che cosa il modello non fa</h3>
     <ul>
-      <li>Simula 90° di longitudine e 30° di latitudine, non tutto il pianeta: il resto del disco nella vista "Pianeta" è disegnato con le bande e i venti medi, senza calcolo.</li>
+      <li>Il solutore copre 120° di longitudine e 25° di latitudine. Le bande esterne sono visualizzate con i venti medi e sfumate con la regione simulata. I livelli Vorticità, Vento e Pressione mostrano l’estensione della regione calcolata.</li>
       <li>Il modello a uno strato e mezzo rappresenta il moto orizzontale. Juno colloca il vortice nei primi 200–500 km sotto le nubi e i getti zonali fino a circa 3000 km. Rilievo e colore delle nubi sono rappresentazioni qualitative.</li>
       <li>Il raggio di deformazione e il raffreddamento radiativo sono noti solo in modo approssimato: per questo sono regolabili.</li>
       <li>I tempi e le dimensioni sono quelli veri, ma il modello non è una previsione del futuro della Macchia.</li>
@@ -257,6 +258,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
       <li>NASA Goddard / Hubble, osservazioni della Grande Macchia Rossa su 90 giorni (2023–2024), svs.gsfc.nasa.gov/14702. Il gioco non usa immagini né musiche NASA.</li>
       <li>Simon et al. (2024), <a href="https://doi.org/10.3847/PSJ/ad71d1">forma e deriva della Macchia su un ciclo di 90 giorni</a>.</li>
       <li>Parisi et al. (2021), <a href="https://doi.org/10.1126/science.abf1396">profondità della Macchia misurata da Juno</a>.</li>
+      <li>Carlson et al. (2016), <a href="https://doi.org/10.1016/j.icarus.2016.03.008">un’ipotesi fotochimica per il colore della Macchia</a>.</li>
       <li>Bardet et al. (2024), <a href="https://doi.org/10.1029/2023JE007902">getti e scia a nord-ovest della Macchia</a>.</li>
       <li>Modelli a uno strato e mezzo dei vortici di Giove: Dowling e Ingersoll (1989), Marcus (1993), Showman (2007) per la convezione a impulsi. Profondità dei getti: Kaspi e altri (2018), dati di gravità di Juno.</li>
       <li>Parametri del pianeta: NASA Jupiter Fact Sheet. Profilo dei getti semplificato dalle misure di Voyager, Cassini e Hubble.</li>
@@ -280,9 +282,9 @@ const shortest=(value,period)=>value-period*Math.round(value/period);
 
 /* ---------- Giove ---------- */
 const J={R:69911e3, OM:1.75853e-4, g:24.79, flat:0.06487};
-const G={NX:768, NY:256, LAT0:-40*DEG, LAT1:-10*DEG, LSPAN:90*DEG, H0:1e4, TX:1536, TY:512};
+const G={LAT0:-39*DEG, LAT1:-14*DEG, LSPAN:120*DEG, H0:1e4};
 /* livelli di definizione: si parte dal piu' grossolano e si affina se il dispositivo tiene il passo */
-const LEVELS=[{nx:192,ny:64,tx:768,ty:256,name:'Bozza'},{nx:384,ny:128,tx:1152,ty:384,name:'Media'},{nx:768,ny:256,tx:1536,ty:512,name:'Alta'},{nx:1536,ny:512,tx:2304,ty:768,name:'Massima'}];
+const LEVELS=[{nx:256,ny:54,tx:896,ty:192,name:'Bozza'},{nx:512,ny:108,tx:1344,ty:288,name:'Media'},{nx:1024,ny:216,tx:1792,ty:384,name:'Alta'},{nx:2048,ny:432,tx:2688,ty:576,name:'Massima'}];
 function setGrid(L){const l=LEVELS[L];G.NX=l.nx;G.NY=l.ny;G.TX=l.tx;G.TY=l.ty;G.DPHI=(G.LAT1-G.LAT0)/G.NY;G.DLAM=G.LSPAN/G.NX;G.DY=J.R*G.DPHI;}
 setGrid(0);
 G.L0=5*DEG; // longitudine del bordo ovest della finestra simulata (riferimento del gioco)
@@ -464,8 +466,16 @@ void main(){vec2 xd=dep(vu,dt);
    vec2 offset=vu-GRS.xy;
    offset.x-=floor(offset.x+.5);
    float core=1.-smoothstep(.65,1.05,length(offset/GRS.zw));
-   float source=core*smoothstep(.22,.62,han/GRS_PEAK);
-   r.y+=(1.15-r.y)*(1.-exp(-dt*source/(7.*86400.)));
+   ivec2 c=ivec2(int(vu.x*float(N.x)),jj);
+   vec4 state=F(c.x,c.y);
+   float latitude=latc(jj), area=R*cos(latitude);
+   float east=F(c.x+1,c.y).x;
+   float north=jj+1<N.y?F(c.x,c.y+1).y:0.;
+   float convergence=-((east-state.x)/DLAM+
+      (north*cos(latf(jj+1))-state.y*cos(latf(jj)))/DPHI)/area;
+   float uplift=core*smoothstep(.22,.62,han/GRS_PEAK);
+   float supply=uplift*(1.+.65*smoothstep(0.,2.e-5,convergence));
+   r.y+=(1.15-r.y)*(1.-exp(-dt*supply/(7.*86400.)));
  }
  r.w*=exp(-dt*TAU.w);
  o=clamp(r,0.,1.5);}`;
@@ -524,7 +534,7 @@ void surf(float lat,float lon,out vec3 col,out float hgt,out float simw,out vec4
  simw=0.;
  if(rel<=1.&&y>=0.&&y<=1.){
    float ex=min(rel,1.-rel)*LSPAN/PI*180., ey=min(y,1.-y)*(LAT1-LAT0)/PI*180.;
-   simw=smoothstep(.5,4.5,ex)*smoothstep(.3,2.2,ey);}
+   simw=smoothstep(0.,17.,ex)*smoothstep(0.,5.8,ey);}
  /* procedurale: bande medie stirate dai getti */
  float u=jet(latd); float om=u/(R*max(cos(lat),.05));
  float ph1=fract(TIME/PP), ph2=fract(TIME/PP+.5);
@@ -541,13 +551,18 @@ void surf(float lat,float lon,out vec3 col,out float hgt,out float simw,out vec4
    vec4 t=texture(T,uv); vec4 d=texture(D,uv);
    vec2 l1=uv-d.xy, l2=uv-d.zw;
    float la1=LAT0+l1.y*(LAT1-LAT0), la2=LAT0+l2.y*(LAT1-LAT0);
-   float s1=fbmL(sph(la1,L0+l1.x*LSPAN)*vec3(1.,2.2,1.),60.,LIM), s2=fbmL(sph(la2,L0+l2.x*LSPAN)*vec3(1.,2.2,1.),60.,LIM);
+   float s1=fbmL(sph(la1,lon-d.x*LSPAN)*vec3(1.,2.2,1.),60.,LIM), s2=fbmL(sph(la2,lon-d.z*LSPAN)*vec3(1.,2.2,1.),60.,LIM);
    float sd=mix(s2,s1,DW1);
-   belt=mix(belt,t.z,simw); white=mix(white,t.x,simw); red=t.y*simw; fresh=t.w*simw; detail=mix(detail,sd,simw);
-   /* grandezze fisiche per i livelli */
+   /* La stessa trama di fondo prosegue nel dominio. Il flusso locale la deforma soprattutto dove si discosta dai getti medi. */
    ivec2 c=ivec2(int(x*float(N.x)),int(y*float(N.y)));c=clamp(c,ivec2(0),N-1);
    vec4 s=texelFetch(S,c,0), se=texelFetch(S,ivec2(wx(c.x+1),c.y),0), sn=texelFetch(S,ivec2(c.x,min(c.y+1,N.y-1)),0);
    float uc=.5*(s.x+se.x), vc=.5*(s.y+(c.y+1>=N.y?0.:sn.y));
+   float disturbed=smoothstep(5.,40.,length(vec2(uc-u,vc)));
+   float activity=max(disturbed,clamp(max(t.y,t.w),0.,1.));
+   float cloudWeight=simw*mix(.17,1.,activity);
+   belt=mix(belt,t.z,cloudWeight); white=mix(white,t.x,cloudWeight);
+   red=t.y*simw; fresh=t.w*simw;
+   detail=mix(detail,sd,simw*mix(.28,1.,activity));
    float z=.25*(texelFetch(A,c,0).x+texelFetch(A,ivec2(wx(c.x+1),c.y),0).x+texelFetch(A,ivec2(c.x,min(c.y+1,N.y-1)),0).x+texelFetch(A,ivec2(wx(c.x+1),min(c.y+1,N.y-1)),0).x);
    float f=2.*1.75853e-4*sin(lat);
    lay=vec4(z/abs(f)*sign(f),length(vec2(uc,vc)),(s.z-texelFetch(E,ivec2(c.y,0),0).y)/H0,simw);
@@ -609,7 +624,7 @@ void main(){
 }`;
 
 /* ---------- stato della simulazione ---------- */
-const sim={t:0,dt:150,Ld:2000e3,alpha:1,level:0,quality:'auto',tauY:3,conv:true,rot:true,run:true,speedIx:2,gp:0,frameSteps:8,hypEvery:2,step:0,trAcc:0,flowAcc:0,ph:[0,0],layer:0,view:0,preset:'oggi'};
+const sim={t:0,dt:150,Ld:2000e3,alpha:1,level:0,quality:'auto',tauY:3,conv:true,rot:true,uplift:true,run:true,speedIx:2,gp:0,frameSteps:8,hypEvery:2,step:0,trAcc:0,flowAcc:0,ph:[0,0],layer:0,view:0,preset:'oggi'};
 const SPEEDS=[0.25,1,3,8,20,50]; // giorni al secondo (obiettivo)
 const TAUS=[0.5,1,2,4,8,16,Infinity]; // anni
 let S0,S1,S2,AUX,LAPT,EQ,TR,TR1,TR2,TRN,FLW,FLWN,PW;
@@ -724,8 +739,8 @@ function advectTracers(dt){
   gl.uniform1f(pr.u.dt,dt);gl.uniform2i(pr.u.TN,G.TX,G.TY);
   gl.uniform4f(pr.u.TAU,1/(150*DAY),1/(150*DAY),1/(500*DAY),1/(5*DAY));gl.uniform1f(pr.u.RED,1/(120*DAY));
   /* Rinnovo del tracciante rosso nella Macchia coerente, senza forzare il vento. */
-  gl.uniform1f(pr.u.GRS_PEAK,grs?.alive?grs.peak??0:0);
-  if(grs?.alive&&grs.peak){
+  gl.uniform1f(pr.u.GRS_PEAK,sim.uplift&&grs?.alive?grs.peak??0:0);
+  if(sim.uplift&&grs?.alive&&grs.peak){
     gl.uniform4f(pr.u.GRS,grs.lam/G.LSPAN,(grs.lat-G.LAT0)/(G.LAT1-G.LAT0),
       grs.width/(2*J.R*Math.cos(grs.lat)*G.LSPAN),grs.height/(2*J.R*(G.LAT1-G.LAT0)));
   }
@@ -754,7 +769,7 @@ function addSpot(lamDom,lat,width,height,vmax,sign,kind){
 }
 function storm(){
   /* temporale: impulso di massa nelle bande scure (convezione umida) */
-  const bands=[[-19,-11],[-31.5,-27.5]];const bd=bands[Math.random()<.65?0:1];
+  const bands=[[-19,-16],[-31.5,-27.5]];const bd=bands[Math.random()<.65?0:1];
   const lat=(bd[0]+Math.random()*(bd[1]-bd[0]))*DEG, lam=Math.random()*G.LSPAN;
   const r=Math.max(450e3,1.6*J.R*G.DPHI);addVortex(lam,lat,r,r,.18*G.H0*Math.pow(450e3/r,2),0,0,2);
 }
@@ -1037,6 +1052,7 @@ $('rTau').oninput=e=>{sim.tauY=+e.target.value;physUi();};
 $('rAl').oninput=e=>{$('oAl').textContent=e.target.value+'%';};
 $('rAl').onchange=e=>{sim.alpha=+e.target.value/100;physUi();loadPreset(sim.preset);centerOnGrs();toast(sim.alpha>0?'Strato profondo che si muove con i getti: '+fmt(sim.alpha*100)+'%':'Strato profondo fermo: guarda che cosa succede alla Macchia');};
 $('cConv').onchange=e=>{sim.conv=e.target.checked;sim.nextStorm=sim.t;};
+$('cUplift').onchange=e=>{sim.uplift=e.target.checked;};
 $('cRot').onchange=e=>{sim.rot=e.target.checked;loadPreset(sim.preset);toast(sim.rot?'Rotazione accesa':'Senza rotazione: niente Coriolis, niente getti in equilibrio');};
 $('bReset').onclick=()=>{if(mission)startMission(mission.ix);else{loadPreset(sim.preset);centerOnGrs();}};
 $('sMin').onclick=()=>{$('side').classList.toggle('min');$('sMin').textContent=$('side').classList.contains('min')?'+':'–';};
@@ -1165,7 +1181,7 @@ function briefMission(i){const m=MISSIONS[i];hideAll();$('ovl').hidden=false;
   $('ovCard').innerHTML=`<h2>${m.name}</h2><p class="lead">${m.brief}</p><ul class="obj">${m.goals.map(g=>`<li>☆ ${g}</li>`).join('')}</ul><p class="mut">Tempo a disposizione: ${m.days} giorni di Giove simulati.</p><div class="row"><button class="btn" id="go">Inizia</button><button class="btn sec" id="bk">Indietro</button></div>`;
   $('go').onclick=()=>startMission(i);$('bk').onclick=showLevels;}
 function startMission(i){const m=MISSIONS[i];mission=Object.assign({},m,{ix:i,done:false,got:[false,false,false]});
-  sim.tauY=3;sim.conv=true;sim.rot=true;sim.Ld=2000e3;sim.alpha=1;$('rAl').value=100;$('cConv').checked=true;$('cRot').checked=true;$('rLd').value=2000;$('rTau').value=3;
+  sim.tauY=3;sim.conv=true;sim.rot=true;sim.uplift=true;$('cUplift').checked=true;sim.Ld=2000e3;sim.alpha=1;$('rAl').value=100;$('cConv').checked=true;$('cRot').checked=true;$('rLd').value=2000;$('rTau').value=3;
   loadPreset(m.preset);centerOnGrs();sim.view=0;$('bView').textContent='Pianeta';
   if(m.key==='nuova'){cam.s=Math.min(60*DEG/W,32*DEG/H);}
   tool=m.tools[0];enterPlay();}
@@ -1253,7 +1269,7 @@ function docInit(){
    ['Macchia oggi (scenario)','14 000 × 10 500 km, vento 140 m/s','Condizione iniziale'],
    ['Numero di Rossby della Macchia','≈ 0,2','Vortice quasi geostrofico'],
    ['Numero di Reynolds reale','≈ 10¹³','Impossibile da risolvere direttamente: si usa l\'iperviscosità'],
-   ['Griglia del solutore',`${G.NX} × ${G.NY} celle adesso, ~${fmt(J.R*Math.cos(22*DEG)*G.DLAM/1000)} km (da 192 × 64 a 1536 × 512)`,'Definizione progressiva, scelta in base al dispositivo'],
+   ['Griglia del solutore',`${G.NX} × ${G.NY} celle adesso, ~${fmt(J.R*Math.cos(22*DEG)*G.DLAM/1000)} km (da 256 × 54 a 2048 × 432)`,'Definizione progressiva, scelta in base al dispositivo'],
    ['Getti profondi',`${fmt(sim.alpha*100)}% dei getti visibili`,'Strato profondo in movimento, come indicano le misure di gravità di Juno'],
    ['Passo di tempo',fmt(sim.dt)+' s','Runge–Kutta del 3° ordine, stabile per onde e vento']];
   $('numTable').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td>${r[2]}</td></tr>`).join('');
