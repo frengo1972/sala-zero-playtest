@@ -6,7 +6,7 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ### Tempeste di Giove · versione 0.2.3
 
-[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=0.2.3) il 10 dicembre 2026 (lab `2b3337b`, playtest `6f2160b`). In Osservatorio aprire «Foto e simulazione» per vedere la simulazione accanto al ritaglio Hubble del 10 dicembre 2023 con centri allineati e scala approssimativamente uguale. Nel preset A–E sono stati ricalibrati la corsia scura d’ingresso, la scia e il pigmento. Da osservare al giorno zero e dopo qualche giorno simulato la compattezza del nucleo, il tratto in uscita e la leggibilità delle pieghe. Salvataggi compatibili.
+[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=0.2.3) il 10 dicembre 2026 (lab `1c0c71e`, playtest `78c0d6b`). In Osservatorio aprire «Foto e simulazione» per vedere la simulazione accanto al ritaglio Hubble del 10 dicembre 2023 con centri allineati e scala approssimativamente uguale. Nel preset A–E sono stati ricalibrati la corsia scura d’ingresso, la scia e il pigmento. Da osservare al giorno zero e dopo qualche giorno simulato la compattezza del nucleo, il tratto in uscita e la leggibilità delle pieghe. Finestra affiancata verificata a 1280 e 390 px. Salvataggi compatibili.
 
 ### Orizzonte · versione 0.2.0
 
