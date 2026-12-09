@@ -4,6 +4,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Tempeste di Giove · versione 0.2.3
+
+[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=0.2.3) il 10 dicembre 2026 (lab `2b3337b`, playtest `6f2160b`). In Osservatorio aprire «Foto e simulazione» per vedere la simulazione accanto al ritaglio Hubble del 10 dicembre 2023 con centri allineati e scala approssimativamente uguale. Nel preset A–E sono stati ricalibrati la corsia scura d’ingresso, la scia e il pigmento. Da osservare al giorno zero e dopo qualche giorno simulato la compattezza del nucleo, il tratto in uscita e la leggibilità delle pieghe. Salvataggi compatibili.
+
 ### Orizzonte · versione 0.2.0
 
 [Gioca a Orizzonte](https://frengo1972.github.io/sala-zero-playtest/orizzonte/), aggiornata il 7 dicembre 2026 (lab `5ae8369`, playtest `d9fb295`; la 0.1.0 era lab `3a0f075`, playtest `aee1764`). Novità della 0.2.0: Osservatorio con il simulatore libero, menu di lato che lasciano visibile il buco nero, sezione “Come funziona” con matematica e laboratorio interattivo dei raggi. Salvataggi della 0.1.0 compatibili. Arcade per tutti (10+) attorno a un buco nero, con la luce calcolata sulle geodetiche di Schwarzschild in WebGL2. Quattro modalità a livelli: Orbita (6), Tiro curvo (8), Fionda (6), Sentinella (6). Pubblicati solo `orizzonte/index.html` e l’aggiornamento dell’indice. Salvataggio dedicato `orizzonte-v1-playtest`.
