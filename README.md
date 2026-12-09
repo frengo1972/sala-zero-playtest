@@ -4,6 +4,16 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Tempeste di Giove · versione 0.1.0
+
+[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/), inviata il 9 dicembre 2026 (lab `81c1160`, playtest `9e562af`). Simulazione per tutti (10+) della Grande Macchia Rossa. Il calcolo usa un modello ad acque basse sulla sfera in WebGL2, con i parametri di Giove: raggio, rotazione, gravità, raggio di deformazione e getti zonali. Contiene un Osservatorio libero, quattro missioni (La giostra rossa, Pasto per la Macchia, Nasce un'ovale, Una macchia nuova) e la sezione "Come funziona". La simulazione parte da una griglia di 192×64 celle e la raddoppia finché il dispositivo regge. Pubblicati solo `tempeste-di-giove/index.html` e l'aggiornamento dell'indice. Salvataggio dedicato `tempeste-di-giove-v1-playtest`.
+
+Verifica tecnica locale con Chromium/Playwright su computer e iPhone 13, senza errori JavaScript. La Macchia resta stabile per 90 giorni simulati, con una larghezza che oscilla tra 13.000 e 15.000 km. Le missioni Pasto, Nasce un'ovale e Una macchia nuova sono risolvibili. Da provare:
+- fluidità e livello raggiunto da "Auto" su telefoni diversi;
+- chiarezza delle missioni;
+- leggibilità di "Come funziona" su telefono;
+- realismo della resa delle nubi, anche secondo un appassionato di astronomia.
+
 ### Orizzonte · versione 0.2.0
 
 [Gioca a Orizzonte](https://frengo1972.github.io/sala-zero-playtest/orizzonte/), aggiornata il 7 dicembre 2026 (lab `5ae8369`, playtest `d9fb295`; la 0.1.0 era lab `3a0f075`, playtest `aee1764`). Novità della 0.2.0: Osservatorio con il simulatore libero, menu di lato che lasciano visibile il buco nero, sezione “Come funziona” con matematica e laboratorio interattivo dei raggi. Salvataggi della 0.1.0 compatibili. Arcade per tutti (10+) attorno a un buco nero, con la luce calcolata sulle geodetiche di Schwarzschild in WebGL2. Quattro modalità a livelli: Orbita (6), Tiro curvo (8), Fionda (6), Sentinella (6). Pubblicati solo `orizzonte/index.html` e l’aggiornamento dell’indice. Salvataggio dedicato `orizzonte-v1-playtest`.
