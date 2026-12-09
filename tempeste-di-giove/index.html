@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tempeste di Giove</title>
+<meta name="description" content="Simulatore e gioco di esperimenti sull'atmosfera di Giove: la Grande Macchia Rossa, le ovali bianche e i getti calcolati in tempo reale con le equazioni dei fluidi in rotazione e i parametri veri del pianeta.">
+<style>
+/* VOICE: laboratorio di planetologia: il pianeta è il protagonista, l'interfaccia è vetro fumé con i numeri veri.
+   IDEA: la consolle di un osservatorio che non solo guarda Giove ma lo calcola.
+   PICTURE: le nubi di Giove a pieno schermo, mosse dal solutore fluidodinamico.
+   COLOUR and TYPE: nero spazio, arancio della Macchia (#ff9a62) per l'azione, azzurro (#8fd3ff) per sonde e strumenti; Inter di sistema.
+   LAYOUT: menu e pannelli di lato (in basso su telefono) per lasciare libera la vista. */
+:root{color-scheme:dark;--ink:#eef0f4;--mut:#a7aebb;--acc:#ff9a62;--cy:#8fd3ff;--glass:rgba(10,12,18,.78);--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#c{touch-action:none}
+#fx{pointer-events:none}
+button,select,input{font:inherit;color:var(--ink);-webkit-tap-highlight-color:transparent}
+button{cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+.hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:4px 10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip small{display:block;color:var(--mut);font-size:12px;line-height:1.2}
+.chip b{font-size:17px;line-height:1.2}
+.tb{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+.ib{min-width:44px;height:44px;border-radius:12px;background:var(--glass);border:1px solid var(--line);font-size:15px;font-weight:700;padding:0 10px}
+.ib.on{background:rgba(255,154,98,.35);border-color:rgba(255,154,98,.8)}
+.ov{position:fixed;top:0;bottom:0;left:0;width:min(470px,100%);display:grid;align-content:safe center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(90deg,rgba(0,0,0,.6),rgba(0,0,0,0));z-index:5;overflow:auto}
+.card{background:var(--glass);width:100%;max-width:470px;padding:22px;border-radius:18px;border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+h1{font-size:42px;line-height:1.05;margin:0;letter-spacing:-.01em}
+h2{font-size:25px;line-height:1.1;margin:0}
+.lead{color:#cfd5de;margin:8px 0 16px;max-width:60ch}
+.card p{margin:8px 0}
+.mut{color:var(--mut);font-size:13px}
+.btn{font-weight:650;color:#1d1007;background:var(--acc);border:0;border-radius:12px;min-height:48px;padding:0 20px}
+.btn.sec{background:rgba(255,255,255,.1);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.35;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.modes{display:grid;gap:8px}
+.mode{text-align:left;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:48px minmax(0,1fr);gap:2px 12px;align-items:start;min-height:44px}
+.mode:hover{background:rgba(255,255,255,.11)}
+.mode .ic{grid-row:span 2;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:rgba(255,154,98,.14)}
+.mode b{font-size:18px}
+.mode span{color:var(--mut);font-size:13px;line-height:1.35}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:14px}
+.lv{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;min-height:72px}
+.lv small{color:var(--mut);display:block;line-height:1.3;margin-top:2px}
+.st{color:var(--acc);letter-spacing:2px;font-size:16px}
+.st .o{color:rgba(255,255,255,.2)}
+.big3{font-size:40px;letter-spacing:6px;color:var(--acc);margin:6px 0}
+kbd{background:rgba(255,255,255,.12);border-radius:5px;padding:0 5px;font:inherit;font-size:13px}
+#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%);background:var(--glass);border:1px solid var(--line);padding:10px 18px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none;z-index:6;text-align:center;max-width:90vw}
+#toast.on{opacity:1}
+#err{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;z-index:9;background:#000}
+/* pannello laterale (Osservatorio ed esperimenti) */
+.side{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 62px);width:290px;max-height:calc(100dvh - 90px);overflow:auto;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:8px 12px 12px;z-index:3;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.side h3{margin:6px 0 4px;font-size:16px}
+.side .sec{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:12px 0 4px}
+.side.min .sb{display:none}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;min-height:44px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid var(--line);padding:0 10px;font-size:14px}
+.seg button.on{background:rgba(255,154,98,.3);border-color:rgba(255,154,98,.8)}
+.orow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-top:1px solid var(--line);font-size:14px}
+.orow label{flex:1}
+.orow output{font-variant-numeric:tabular-nums;color:var(--acc);white-space:nowrap;font-size:13px}
+.orow input[type=range]{width:120px;accent-color:var(--acc);height:36px}
+.orow input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.side .btn{min-height:44px;width:100%;margin-top:8px}
+.obj{font-size:14px;line-height:1.45;background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px;margin:6px 0}
+.obj li{margin:2px 0}
+.obj .ok{color:#9be28f}
+#legend{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12px;z-index:2;pointer-events:none;min-width:200px}
+#legend .bar{height:10px;border-radius:5px;margin:4px 0}
+#legend .lab{display:flex;justify-content:space-between;color:var(--mut)}
+@media(max-width:760px){
+ .ov{top:auto;width:100%;max-height:62dvh;align-content:start;padding:0 10px max(10px,env(safe-area-inset-bottom));background:none}
+ .ov .card{max-height:62dvh;overflow:auto}h1{font-size:32px}.lead{margin:4px 0 10px;font-size:14px}.card{padding:16px}.mode span{display:none}
+ .chip{padding:3px 8px}.chip b{font-size:15px}.chip small{font-size:11px}
+ .side{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:8px;right:8px;width:auto;max-height:44dvh}
+ #legend{bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 100px);min-width:150px}
+}
+/* Come funziona */
+.doc{position:fixed;inset:0;z-index:8;overflow:auto;background:#05060a;scroll-padding-top:76px;-webkit-overflow-scrolling:touch;user-select:text;-webkit-user-select:text}
+.docw{max-width:800px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 18px 60px}
+.dtop{position:sticky;top:0;background:#05060a;padding:10px 0;z-index:1}
+.doc h3{font-size:22px;line-height:1.2;margin:34px 0 8px;color:var(--acc)}
+.doc p,.doc li{font-size:16px;line-height:1.6;color:#dfe3ea;max-width:72ch}
+.doc li{margin:6px 0}
+.eq{font:17px/1.6 "Cambria Math","STIX Two Math","Times New Roman",serif;background:rgba(255,255,255,.05);border-left:3px solid var(--acc);padding:10px 14px;border-radius:6px;overflow-x:auto;white-space:nowrap;color:#fff}
+.toc{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.toc a{flex:none;color:var(--ink);text-decoration:none;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:20px;padding:8px 12px;font-size:14px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
+.fig{position:relative;height:min(60vw,380px);min-height:260px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#090b10}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.dgc{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0}
+.dgc label{min-width:170px}
+.dgc input{flex:1;min-width:150px;accent-color:var(--acc);height:44px}
+.dgc output{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--acc);font-weight:600;min-width:110px}
+.dgi{font-size:15px;line-height:1.6;color:#dfe3ea;background:rgba(255,255,255,.04);border-radius:10px;padding:10px 14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tab{min-height:44px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:14px}
+.tab.on{background:rgba(255,154,98,.25);border-color:rgba(255,154,98,.7)}
+.note{border:1px solid rgba(255,154,98,.4);background:rgba(255,154,98,.07);border-radius:10px;padding:10px 14px}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Nubi di Giove simulate"></canvas>
+<canvas id="fx"></canvas>
+<div id="err" hidden><div><h2>Serve WebGL2 con i calcoli in virgola mobile</h2><p class="mut">Questo browser o questa scheda grafica non li offre. Prova con una versione recente di Chrome, Edge, Firefox o Safari.</p></div></div>
+
+<div id="hud" class="hud" hidden>
+  <div class="chips" id="chips"></div>
+  <div class="tb">
+    <button class="ib" id="bView" title="Cambia vista (V)">Pianeta</button>
+    <button class="ib" id="bPause" title="Pausa (spazio)">II</button>
+    <button class="ib" id="bMenu" title="Menu (Esc)">☰</button>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+<div id="legend" hidden></div>
+
+<section id="menu" class="ov">
+  <div class="card">
+    <h1>Tempeste di Giove</h1>
+    <p class="lead">Un pezzo dell'atmosfera di Giove calcolato in tempo reale: la Grande Macchia Rossa, i getti e le ovali bianche seguono le equazioni dei fluidi in rotazione, con la gravità, la rotazione e la stratificazione del pianeta vero.</p>
+    <div class="modes">
+      <button class="mode" id="mObs"><span class="ic">🔭</span><b>Osservatorio</b><span>Guarda, misura e disturba Giove: sonde, nuove ovali, tempeste, parametri fisici.</span></button>
+      <button class="mode" id="mMis"><span class="ic">⭐</span><b>Esperimenti</b><span>Quattro esperimenti con obiettivi e stelle. Il risultato lo decide la fisica.</span></button>
+      <button class="mode" id="mDoc"><span class="ic">∂</span><b>Come funziona</b><span>Le equazioni, i numeri di Giove, perché la viscosità vera non serve, il laboratorio dell'instabilità di taglio.</span></button>
+    </div>
+    <p class="mut" id="total"></p>
+    <p class="mut">Nessuna foto: le nubi sono calcolate. Gioco per tutti, i progressi restano su questo dispositivo.</p>
+  </div>
+</section>
+
+<section id="levels" class="ov" hidden>
+  <div class="card">
+    <div class="hd"><h2>Esperimenti</h2><button class="btn sec" id="lvBack">Indietro</button></div>
+    <p class="lead">Ogni esperimento parte da un Giove simulato. Tu scegli dove e come intervenire, poi il solutore calcola cosa succede.</p>
+    <div class="grid" id="lvGrid"></div>
+  </div>
+</section>
+<section id="ovl" class="ov" hidden><div class="card" id="ovCard"></div></section>
+
+<aside id="side" class="side" hidden>
+  <div class="hd"><h3 id="sTitle">Osservatorio</h3><button class="ib" id="sMin" title="Riduci il pannello" aria-label="Riduci il pannello">–</button></div>
+  <div class="sb">
+    <div id="sObj"></div>
+    <div class="sec">Strumento</div>
+    <div class="seg" id="tools"></div>
+    <div id="toolOpts"></div>
+    <div class="sec">Mostra</div>
+    <div class="seg" id="layers"></div>
+    <div class="orow"><label for="rSpeed">Velocità del tempo</label><input type="range" id="rSpeed" min="0" max="5" step="1" value="2"><output id="oSpeed"></output></div>
+    <div class="sec">Definizione del calcolo <span id="qName" style="text-transform:none;color:var(--acc)"></span></div>
+    <div class="seg" id="quals"></div>
+    <p class="mut">Automatica: parte da una bozza veloce e raddoppia la griglia finché il dispositivo regge. Con il tempo più lento si arriva più in alto.</p>
+    <div id="physBox">
+      <div class="sec">Scenario</div>
+      <div class="seg" id="presets"></div>
+      <div class="sec">Fisica</div>
+      <div class="orow"><label for="rLd">Raggio di deformazione L<sub>d</sub></label><input type="range" id="rLd" min="800" max="3200" step="100" value="2000"><output id="oLd"></output></div>
+      <div class="orow"><label for="rAl">Getti profondi (Juno)</label><input type="range" id="rAl" min="0" max="100" step="25" value="100"><output id="oAl"></output></div>
+      <div class="orow"><label for="rTau">Raffreddamento radiativo</label><input type="range" id="rTau" min="0" max="6" step="1" value="3"><output id="oTau"></output></div>
+      <div class="orow"><label for="cConv">Temporali convettivi</label><input type="checkbox" id="cConv" checked></div>
+      <div class="orow"><label for="cRot">Rotazione (Coriolis)</label><input type="checkbox" id="cRot" checked></div>
+    </div>
+    <button class="btn sec" id="bReset">Ricomincia</button>
+  </div>
+</aside>
+
+<section id="teoria" class="doc" hidden aria-labelledby="tTitle">
+  <div class="docw">
+    <div class="hd dtop"><h2 id="tTitle">Come funziona</h2><button class="btn sec" id="tClose">Chiudi</button></div>
+    <p class="lead">Tempeste di Giove non anima un'immagine: risolve in ogni istante le equazioni del moto di uno strato di atmosfera su un pianeta che ruota. Qui ci sono le equazioni, i numeri usati e il motivo per cui funzionano.</p>
+    <nav class="toc" aria-label="Sezioni">
+      <a href="#t1">Il modello</a><a href="#t2">I numeri di Giove</a><a href="#t3">Viscosità</a><a href="#t4">La Macchia</a><a href="#t5">Le nubi</a><a href="#t6">Instabilità di taglio</a><a href="#t7">Limiti</a><a href="#t8">Fonti</a>
+    </nav>
+
+    <h3 id="t1">1. Il modello: Navier–Stokes su un pianeta che ruota</h3>
+    <p>L'aria di Giove obbedisce alle equazioni di <b>Navier–Stokes</b> con la conservazione della massa, scritte in un sistema che ruota con il pianeta. Risolverle in tre dimensioni e con tutte le scale è impossibile per qualunque computer (vedi la sezione 3). Per i vortici giganti però conta soprattutto uno strato sottile e stratificato di atmosfera sopra un interno profondo che si muove molto meno. È il modello a <b>uno strato e mezzo</b> (acqua bassa con gravità ridotta), lo stesso usato nella letteratura scientifica per la Grande Macchia Rossa e per le ovali bianche:</p>
+    <p class="eq">∂<b>u</b>/∂t + (f + ζ) <b>k</b>×<b>u</b> = −∇( g′h + |<b>u</b>|²/2 ) + D(<b>u</b>)</p>
+    <p class="eq">∂h/∂t + ∇·( h <b>u</b> ) = (h<sub>eq</sub> − h)/τ<sub>rad</sub> + Q<sub>conv</sub></p>
+    <ul>
+      <li><b>u</b> = (u, v) è il vento orizzontale, h lo spessore dello strato attivo, g′ la gravità ridotta dalla stratificazione.</li>
+      <li>f = 2Ω sin φ è il parametro di Coriolis, che cambia con la latitudine φ; ζ la vorticità relativa. Le equazioni sono scritte sulla sfera, con le distanze vere in longitudine (R cos φ Δλ) e latitudine (R Δφ).</li>
+      <li>h<sub>eq</sub> è lo spessore in equilibrio con i getti zonali osservati: il raffreddamento radiativo con tempo τ<sub>rad</sub> riporta lentamente l'atmosfera verso quei getti.</li>
+      <li>Q<sub>conv</sub> sono i temporali: impulsi di massa casuali nelle bande scure, come la convezione umida che su Giove alimenta getti e vortici.</li>
+      <li>D è la dissipazione alle scale più piccole della griglia (iperviscosità, sezione 3).</li>
+    </ul>
+    <p>Sotto lo strato attivo l'atmosfera profonda non è ferma: le misure di gravità della sonda Juno (2018) mostrano che i getti continuano fino a circa 3000 km di profondità. Nel modello lo strato profondo scorre con i getti visibili più la velocità delle onde di Rossby lunghe, βL<sub>d</sub>² ≈ 18 m/s: è una taratura, come quella di Dowling e Ingersoll, che porta la deriva della Macchia verso ovest a pochi decimi di grado al giorno, vicino a quella osservata. Il comando "Getti profondi" regola questa velocità (predefinito 100%). Questo stabilizza la Macchia, come avevano trovato Dowling e Ingersoll (1989). Con lo strato profondo fermo (α = 0) la Macchia si inclina, si allunga e genera cicloni attorno: prova a vederlo nell'Osservatorio.</p>
+    <p>Il calcolo gira sulla scheda grafica e copre 90° di longitudine tra 40° e 10° sud, la fascia della Macchia. Lo schema è quello di Arakawa C, con integrazione Runge–Kutta del terzo ordine. La <b>definizione è progressiva</b>: si parte da una bozza di 192 × 64 celle (circa 520 km, passo di quasi 9 minuti), che va fluida anche su un telefono, e la griglia raddoppia (384 × 128, 768 × 256, fino a 1536 × 512 celle da 65 km) finché il dispositivo regge la velocità scelta. Lo stato calcolato passa da una griglia all'altra senza ricominciare. A ogni raddoppio il passo di tempo si dimezza e il lavoro si moltiplica per otto: per questo con il tempo più lento si arriva più in alto.</p>
+
+    <h3 id="t2">2. I numeri di Giove usati dal solutore</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Grandezza</th><th>Valore</th><th>Che cosa fa</th></tr></thead>
+      <tbody id="numTable"></tbody>
+    </table></div>
+    <p>La regola che conta non è copiare la viscosità dell'aria, ma rispettare i <b>numeri adimensionali</b>. Il <b>numero di Rossby</b> Ro = U/(fL) misura quanto la rotazione domina: per la Macchia vale circa 0,2, quindi il vortice è quasi in equilibrio tra Coriolis e pressione (equilibrio geostrofico). Il rapporto tra la dimensione del vortice e il <b>raggio di deformazione</b> L<sub>d</sub> decide se un vortice resta compatto o si disperde in onde di Rossby. Il <b>parametro β</b> = df/dy spinge i vortici verso ovest e li deforma. Sono questi numeri, non la viscosità, a rendere Giove diverso dalla Terra.</p>
+
+    <h3 id="t3">3. Perché la viscosità "vera" non si usa (e non serve)</h3>
+    <p>La viscosità cinematica dell'idrogeno alla quota delle nubi è di circa 10<sup>−5</sup> m²/s. Con venti di 150 m/s su 10 000 km il <b>numero di Reynolds</b> è Re = UL/ν ≈ 10<sup>13</sup>. Per rappresentare tutte le scale servirebbe una griglia di circa (Re<sup>3/4</sup>)² ≈ 10<sup>19</sup> celle solo in orizzontale: nessun computer al mondo ci arriva. Lo stesso vale per i modelli meteo della Terra.</p>
+    <p>Tutti i modelli atmosferici, terrestri e planetari, fanno la stessa cosa: risolvono bene le scale grandi e trattano l'effetto delle scale piccole con una <b>dissipazione efficace</b>. Qui è un'iperviscosità ν₄∇⁴, che toglie energia quasi solo alle scale vicine alla cella (smorzamento in circa 3 ore alla scala di 130 km) e lascia quasi intatti i vortici grandi: per la Macchia il tempo di smorzamento sarebbe di migliaia di anni. In due dimensioni l'energia sale verso le scale grandi (cascata inversa): per questo i vortici giganti di Giove si formano e sopravvivono, ed è quello che il modello riproduce.</p>
+    <p class="note">La preoccupazione giusta è questa: i parametri non sono quelli della Terra. Gravità (24,8 m/s²), rotazione (9 h 55 min), raggio del pianeta, profilo dei getti e raggio di deformazione sono quelli di Giove, e cambiano davvero il risultato. Prova nell'Osservatorio a togliere la rotazione o ad abbassare L<sub>d</sub>: la Macchia si comporta in modo diverso.</p>
+
+    <h3 id="t4">4. La Grande Macchia Rossa</h3>
+    <p>La Macchia è un <b>anticiclone</b>: nell'emisfero sud gira in senso antiorario, con un nucleo quasi fermo e un "collare" dove il vento arriva a 120–150 m/s. Si trova a circa 22° sud, stretta tra un getto verso ovest a nord (circa 19,5° S) e uno verso est a sud (circa 26,5° S): il taglio dei getti ha lo stesso verso di rotazione della Macchia e la nutre. Nel 1879 era larga circa 39 000 km; nel 1979, al passaggio delle Voyager, circa 23 000 km; oggi poco più di 14 000 km, ancora più larga della Terra (12 742 km).</p>
+    <p>Le osservazioni del telescopio Hubble tra fine 2023 e inizio 2024, raccolte per 90 giorni, mostrano che la Macchia <b>oscilla</b>: la sua posizione in longitudine va avanti e indietro con un periodo di circa 90 giorni, e intanto cambiano forma e dimensioni. Gli autori prevedono che continuerà a restringersi e poi si stabilizzerà su una forma meno allungata. Nel simulatore puoi misurare larghezza, vento e deriva in ogni momento: anche i vortici simulati cambiano forma, ruotano su sé stessi come ellissi e "respirano" quando interagiscono con i getti e con i vortici più piccoli.</p>
+
+    <h3 id="t5">5. Da dove vengono le nubi che vedi</h3>
+    <p>Il colore non è dipinto sopra il vortice: è <b>trasportato dal vento calcolato</b>. Tre traccianti seguono il flusso con uno schema semi-lagrangiano di MacCormack: nubi alte e chiare (ammoniaca), materiale bruno delle bande e materiale rosso. Il rosso nasce dove lo strato si ispessisce molto e a lungo, cioè nei grandi anticicloni, dove il gas sale ed è esposto alla luce ultravioletta: per questo resta intrappolato nella Macchia. Le ovali molto forti e durature possono arrossarsi da sole, come l'Ovale BA nel 2006. I dettagli più fini sono una trama di rumore trasportata dallo stesso campo di vento, che viene stirata in filamenti dal taglio dei getti. La luce simula il rilievo delle nubi alte e, nella vista del pianeta, l'oscuramento verso il bordo e lo schiacciamento ai poli di Giove (6,5%).</p>
+
+    <h3 id="t6">6. Laboratorio: l'instabilità di taglio di Gutishvili e Osmanov</h3>
+    <p>Gutishvili e Osmanov (2018, arXiv:1812.07541) studiano i disturbi nel flusso della Macchia con le equazioni di Navier–Stokes e di continuità, linearizzate attorno al moto medio. La viscosità vera, calcolano, conta solo sotto 1,4·10⁻⁴ cm: per tutto il resto si può trascurare (è lo stesso argomento della sezione 3). In un punto a distanza L dal centro il vento v(r) gira attorno alla Macchia e la matrice di taglio è</p>
+    <p class="eq">S = ( 0 , −ω ; r ∂ω/∂r + ω , 0 ) = ( 0 , −v/L ; ∂v/∂r , 0 ),  ω = v/r</p>
+    <p>Con le grandezze adimensionali <b>u</b> = <b>V</b>′/C<sub>s</sub>, d = −iρ′/ρ₀, <b>k</b> = <b>K</b>/K<sub>x</sub>(0), <b>s</b> = S/(K<sub>x</sub>(0) C<sub>s</sub>) e il tempo misurato in 1/(K<sub>x</sub>(0) C<sub>s</sub>), le loro equazioni (12)–(14) sono:</p>
+    <p class="eq">d<b>u</b>/dt + <b>s</b>·<b>u</b> = <b>k</b> d,   dd/dt + <b>k</b>·<b>u</b> = 0,   d<b>k</b>/dt + <b>s</b><sup>T</sup>·<b>k</b> = 0</p>
+    <p>Il numero d'onda cambia nel tempo: k″ + Γ²k = 0 con Γ² = −a₁a₂ (la diagonale di S è nulla). Se Γ² &lt; 0, al bordo esterno della Macchia dove il vento cala con la distanza, <b>k</b> cresce in modo esponenziale e il disturbo si accorcia; se Γ² &gt; 0, all'interno, oscilla. Qui sotto le equazioni sono integrate esattamente come nell'articolo, con un Runge–Kutta di quarto ordine a passo adattato alla frequenza del suono. Energia E = |<b>u</b>|²/2 + d²/2.</p>
+    <div class="tabs" id="kPre" role="group" aria-label="Casi dell'articolo"></div>
+    <div class="fig"><canvas id="kg" aria-label="Grafico dell'energia del disturbo e della densità nel tempo"></canvas></div>
+    <div class="dgc"><label for="kL">Distanza dal centro L</label><input type="range" id="kL" min="2000" max="12000" step="500" value="9000"><output id="kLo"></output></div>
+    <div class="dgc"><label for="kV">Vento v</label><input type="range" id="kV" min="40" max="180" step="5" value="140"><output id="kVo"></output></div>
+    <div class="dgc"><label for="kS">Gradiente ∂v/∂r</label><input type="range" id="kS" min="-60" max="60" step="1" value="-30"><output id="kSo"></output></div>
+    <div class="dgc"><label for="kW">Lunghezza d'onda λ</label><input type="range" id="kW" min="0" max="100" step="1" value="0"><output id="kWo"></output></div>
+    <div class="dgc"><label for="kT">Durata del calcolo</label><input type="range" id="kT" min="0" max="100" step="1" value="62"><output id="kTo"></output></div>
+    <div class="dgc"><label for="kI">Disturbo iniziale</label><select id="kI" style="min-height:44px;background:#1a1d25;border:1px solid var(--line);border-radius:8px;flex:1"><option value="d">densità (onda sonora), d₀ = 2·10⁻⁵</option><option value="ux">velocità uₓ₀ = 2·10⁻⁵</option><option value="uy">velocità u_y₀ = 2·10⁻⁵</option></select></div>
+    <div class="dgi" id="kInfo"></div>
+    <div class="note"><p><b>Che cosa abbiamo trovato rifacendo il calcolo.</b> Con i parametri della Figura 1 (L ≈ 9000 km, v = 140 m/s, ∂v/∂r ≈ −3·10⁻⁵ s⁻¹, λ = L/1000, C<sub>s</sub> ≈ 800 m/s) l'instabilità esiste, ma è più lenta di quanto scritto: l'energia cresce di circa 1,25 volte in 2,7 ore, 6,7 volte in un giorno e 17 volte in un giorno e mezzo, e arriva a 150 volte dopo circa due giorni e mezzo. La crescita segue quella di |<b>k</b>| con il tempo caratteristico 1/√(ω|∂v/∂r|) ≈ 13 ore, che <b>non dipende dalla lunghezza d'onda</b>. Nel caso armonico (Figure 4 e 5, Γ² &gt; 0) l'energia resta entro il 7% del valore iniziale: non troviamo instabilità parametrica. Inoltre il sistema è lineare, quindi il risultato non può dipendere dall'ampiezza iniziale d₀. Una possibile spiegazione è un passo di integrazione fisso troppo lungo: quando |<b>k</b>| cresce, la frequenza del suono sale, e un integratore a passo fisso diventa instabile e simula una crescita falsa. Lo abbiamo visto succedere anche nei nostri primi tentativi. I "battimenti" della densità, invece, si vedono anche qui: l'ampiezza dell'onda sonora sale e scende mentre <b>k</b> ruota.</p>
+    <p class="mut">L'articolo non indica il valore di C<sub>s</sub>: qui si usa 800 m/s, la velocità del suono in idrogeno ed elio a 112 K, la temperatura che gli autori citano. Il tempo delle figure dell'articolo è misurato in periodi di rotazione della Macchia (circa 6 giorni).</p></div>
+
+    <h3 id="t7">7. Che cosa il modello non fa</h3>
+    <ul>
+      <li>Simula 90° di longitudine e 30° di latitudine, non tutto il pianeta: il resto del disco nella vista "Pianeta" è disegnato con le bande e i venti medi, senza calcolo.</li>
+      <li>È uno strato e mezzo, non un modello in tre dimensioni: non ha la struttura verticale della Macchia (profonda alcune centinaia di km) né la chimica delle nubi.</li>
+      <li>Il raggio di deformazione e il raffreddamento radiativo sono noti solo in modo approssimato: per questo sono regolabili.</li>
+      <li>I tempi e le dimensioni sono quelli veri, ma il modello non è una previsione del futuro della Macchia.</li>
+    </ul>
+
+    <h3 id="t8">8. Fonti e crediti</h3>
+    <ul>
+      <li>G. Gutishvili, Z. Osmanov, <i>On the shear flow instability in the great red spot of Jupiter</i>, arXiv:1812.07541 (2018).</li>
+      <li>NASA Goddard / Hubble, osservazioni della Grande Macchia Rossa su 90 giorni (2023–2024), svs.gsfc.nasa.gov/14702. Il gioco non usa immagini né musiche NASA.</li>
+      <li>Modelli a uno strato e mezzo dei vortici di Giove: Dowling e Ingersoll (1989), Marcus (1993), Showman (2007) per la convezione a impulsi. Profondità dei getti: Kaspi e altri (2018), dati di gravità di Juno.</li>
+      <li>Parametri del pianeta: NASA Jupiter Fact Sheet. Profilo dei getti semplificato dalle misure di Voyager, Cassini e Hubble.</li>
+      <li>Codice, grafica e testi originali di Sala Zero.</li>
+    </ul>
+  </div>
+</section>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const KEY='tempeste-di-giove-v1'+(/sala-zero-playtest/.test(location.pathname)||/[?&]playtest\b/.test(location.search)?'-playtest':'');
+const SAVE={stars:{}};
+try{Object.assign(SAVE,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(SAVE));}catch(e){}};
+const fmt=(x,d=0)=>x.toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});
+const toast=(()=>{let t=0;return (m,ms=2200)=>{const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(t);t=setTimeout(()=>e.classList.remove('on'),ms);};})();
+const DEG=Math.PI/180, DAY=86400;
+
+/* ---------- Giove ---------- */
+const J={R:69911e3, OM:1.75853e-4, g:24.79, flat:0.06487};
+const G={NX:768, NY:256, LAT0:-40*DEG, LAT1:-10*DEG, LSPAN:90*DEG, H0:1e4, TX:1536, TY:512};
+/* livelli di definizione: si parte dal piu' grossolano e si affina se il dispositivo tiene il passo */
+const LEVELS=[{nx:192,ny:64,tx:768,ty:256,name:'Bozza'},{nx:384,ny:128,tx:1152,ty:384,name:'Media'},{nx:768,ny:256,tx:1536,ty:512,name:'Alta'},{nx:1536,ny:512,tx:2304,ty:768,name:'Massima'}];
+function setGrid(L){const l=LEVELS[L];G.NX=l.nx;G.NY=l.ny;G.TX=l.tx;G.TY=l.ty;G.DPHI=(G.LAT1-G.LAT0)/G.NY;G.DLAM=G.LSPAN/G.NX;}
+setGrid(0);
+G.L0=5*DEG; // longitudine del bordo ovest della finestra simulata (riferimento del gioco)
+/* profilo dei getti zonali (latitudine planetografica, m/s), semplificato da Voyager/Cassini/Hubble */
+const JET=[[-90,0],[-70,0],[-64,22],[-60,-8],[-56,32],[-51,-10],[-47,30],[-43,-14],[-36,30],[-30,-20],[-26.5,46],[-22.6,-4],[-19.7,-56],[-15,4],[-10,40],[-7,100],[-3,75],[0,62],[3,75],[7,112],[12,35],[17,-22],[20,0],[23.7,155],[26.5,-14],[31,25],[35,-22],[39,20],[43,-8],[48,22],[55,-5],[61,15],[70,0],[90,0]];
+function jetU(lat){ // lat in gradi, Catmull-Rom
+  let k=0; while(k<JET.length-2&&JET[k+1][0]<lat)k++;
+  const p0=JET[Math.max(0,k-1)],p1=JET[k],p2=JET[k+1],p3=JET[Math.min(JET.length-1,k+2)];
+  const t=(lat-p1[0])/(p2[0]-p1[0]); const t2=t*t,t3=t2*t;
+  // Catmull-Rom non uniforme semplificato
+  const m1=(p2[1]-p0[1])/(p2[0]-p0[0])*(p2[0]-p1[0]), m2=(p3[1]-p1[1])/(p3[0]-p1[0])*(p2[0]-p1[0]);
+  return (2*t3-3*t2+1)*p1[1]+(t3-2*t2+t)*m1+(-2*t3+3*t2)*p2[1]+(t3-t2)*m2;
+}
+const latc=j=>G.LAT0+(j+.5)*G.DPHI, latf=j=>G.LAT0+j*G.DPHI;
+
+/* ---------- WebGL ---------- */
+const cv=$('c'), fx=$('fx'), cx=fx.getContext('2d');
+const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
+let OK=!!gl && !!gl.getExtension('EXT_color_buffer_float');
+if(!OK){ $('err').hidden=false; $('menu').hidden=true; }
+const VS=`#version 300 es
+in vec2 p; out vec2 vu; void main(){ vu=p*.5+.5; gl_Position=vec4(p,0.,1.);}`;
+const PRE=`#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+in vec2 vu; out vec4 o;
+uniform ivec2 N; uniform float R,OM,LAT0,DPHI,DLAM,GP,H0;
+uniform sampler2D S;
+const float PI=3.14159265359;
+float latc(int j){return LAT0+(float(j)+.5)*DPHI;}
+float latf(int j){return LAT0+float(j)*DPHI;}
+int wx(int i){return i<0?i+N.x:(i>=N.x?i-N.x:i);}
+vec4 F(int i,int j){return texelFetch(S,ivec2(wx(i),clamp(j,0,N.y-1)),0);}
+`;
+const NOISE=`
+float hash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+const mat3 ROT=mat3(.00,.80,.60,-.80,.36,-.48,-.60,-.48,.64);
+float vnoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float s=0.,a=.5;for(int k=0;k<5;k++){s+=a*vnoise(p);p=ROT*p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
+float fbm3(vec3 p){float s=0.,a=.5;for(int k=0;k<3;k++){s+=a*vnoise(p);p=ROT*p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s/.875;}
+/* dettaglio fine con filtro per lo zoom: fq = frequenza base, lim = frequenza massima visibile */
+float fbmL(vec3 p,float fq,float lim){float s=0.,a=.5,f=fq,w=0.;p*=fq;
+ for(int k=0;k<6;k++){float m=1.-smoothstep(.35*lim,lim,f);float n=vnoise(p);n=1.-abs(2.*n-1.);s+=a*m*(n-.5);w+=a;p=ROT*p*2.07+vec3(1.7,9.2,3.1);f*=2.07;a*=.55;}
+ return s/w*1.8;}
+float edgeB(float x,float a,float b,float s){return smoothstep(a-s,a+s,x)*(1.-smoothstep(b-s,b+s,x));}
+/* bande medie: x = materiale bruno, y = nubi chiare, z = regione polare */
+vec3 clim(float lat){
+ float b=0.;
+ b+=.95*edgeB(lat,7.,17.5,1.3); b+=.55*edgeB(lat,24.5,31.,1.2); b+=.40*edgeB(lat,35.,40.5,1.2); b+=.3*edgeB(lat,44.,49.,1.5);
+ b+=.85*edgeB(lat,-19.5,-7.5,1.3); b+=.50*edgeB(lat,-32.,-27.,1.2); b+=.38*edgeB(lat,-42.,-36.,1.2); b+=.3*edgeB(lat,-50.,-45.,1.5);
+ b+=.18*edgeB(lat,-5.,5.,2.);
+ float pol=smoothstep(42.,64.,abs(lat));
+ return vec3(b,(1.-b)*(1.-.5*pol),pol);
+}
+vec3 sph(float lat,float lon){return vec3(cos(lat)*sin(lon),sin(lat),cos(lat)*cos(lon));}
+`;
+function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const l=gl.getShaderInfoLog(s);console.error(l,src.split('\n').map((x,i)=>(i+1)+': '+x).join('\n'));throw new Error(l);}return s;}
+function prog(fs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));
+  gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+  const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name.replace(/\[0\]$/,'')]=gl.getUniformLocation(p,a.name);}
+  return {p,u};}
+function tex(w,h,fmt,filter,data,wrapS){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  const f32=fmt===gl.RGBA32F;
+  gl.texImage2D(gl.TEXTURE_2D,0,fmt,w,h,0,gl.RGBA,f32?gl.FLOAT:gl.HALF_FLOAT,data||null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrapS||gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){OK=false;}
+  return {t,fb,w,h};}
+
+let P={}, T={}, quad;
+function setCommon(pr){const u=pr.u;gl.useProgram(pr.p);
+  if(u.N)gl.uniform2i(u.N,G.NX,G.NY); if(u.R)gl.uniform1f(u.R,J.R); if(u.OM)gl.uniform1f(u.OM,sim.rot?J.OM:0);
+  if(u.LAT0)gl.uniform1f(u.LAT0,G.LAT0); if(u.DPHI)gl.uniform1f(u.DPHI,G.DPHI); if(u.DLAM)gl.uniform1f(u.DLAM,G.DLAM);
+  if(u.GP)gl.uniform1f(u.GP,sim.gp); if(u.H0)gl.uniform1f(u.H0,G.H0);}
+function bindT(pr,name,t,unit){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t.t);if(pr.u[name])gl.uniform1i(pr.u[name],unit);}
+function draw(target){gl.bindFramebuffer(gl.FRAMEBUFFER,target?target.fb:null);
+  if(target)gl.viewport(0,0,target.w,target.h);else gl.viewport(0,0,cv.width,cv.height);
+  gl.bindVertexArray(quad);gl.drawArrays(gl.TRIANGLES,0,3);}
+
+/* ---------- shader del solutore ---------- */
+const FS_AUX=PRE+`
+void main(){ivec2 q=ivec2(gl_FragCoord.xy);int i=q.x,j=q.y;
+ vec4 c=F(i,j),e=F(i+1,j),n=F(i,j+1);
+ float vs=j<=0?0.:c.y, vn=j+1>=N.y?0.:n.y;
+ float B=GP*c.z+.25*(c.x*c.x+e.x*e.x+vs*vs+vn*vn);
+ float z=0.;
+ if(j>0){float vw=F(i-1,j).y; float us=F(i,j-1).x;
+   z=((vs-vw)/DLAM-(c.x*cos(latc(j))-us*cos(latc(j-1)))/DPHI)/(R*cos(latf(j)));}
+ o=vec4(z,B,0.,0.);}`;
+const FS_RK=PRE+`
+uniform sampler2D S0,A,E; uniform float dt,aw,irad;
+vec4 X(int i,int j){return texelFetch(A,ivec2(wx(i),clamp(j,0,N.y-1)),0);}
+void main(){ivec2 q=ivec2(gl_FragCoord.xy);int i=q.x,j=q.y;
+ vec4 c=F(i,j),w=F(i-1,j),e=F(i+1,j),s=F(i,j-1),n=F(i,j+1),nw=F(i-1,j+1),se=F(i+1,j-1);
+ bool top=j+1>=N.y;
+ float vc=j<=0?0.:c.y, vw=j<=0?0.:w.y, vn=top?0.:n.y, vnw=top?0.:nw.y;
+ vec4 ac=X(i,j),ae=X(i+1,j),an=X(i,j+1),aw2=X(i-1,j),as=X(i,j-1);
+ float cc=cos(latc(j));
+ float fS=2.*OM*sin(latf(j)), fN=2.*OM*sin(latf(j+1));
+ float zN=top?0.:an.x;
+ float du=.25*((fS+ac.x)*(vw+vc)+(fN+zN)*(vnw+vn))-(ac.y-aw2.y)/(R*cc*DLAM);
+ float dv=0.;
+ if(j>0){float u2=.5*(texelFetch(E,ivec2(j,0),0).w+texelFetch(E,ivec2(j-1,0),0).w);
+   dv=-.25*((fS+ac.x)*(s.x+c.x)+(fS+ae.x)*(se.x+e.x))-(ac.y-as.y)/(R*DPHI)+fS*u2;}
+ float Fe=e.x*.5*(c.z+e.z), Fw=c.x*.5*(c.z+w.z);
+ float Fn=vn*.5*(c.z+n.z)*cos(latf(j+1)), Fs=vc*.5*(c.z+s.z)*cos(latf(j));
+ float dh=-((Fe-Fw)/DLAM+(Fn-Fs)/DPHI)/(R*cc);
+ vec4 eq=texelFetch(E,ivec2(j,0),0);
+ dh+=(eq.y-c.z)*(irad+eq.z);
+ du+=(eq.x-c.x)*eq.z; dv-=vc*eq.z;
+ vec4 r=c+dt*vec4(du,dv,dh,0.); if(j==0)r.y=0.;
+ r.z=max(r.z,.05*H0);
+ o=aw*texelFetch(S0,q,0)+(1.-aw)*r;}`;
+const FS_LAP=PRE+`
+void main(){ivec2 q=ivec2(gl_FragCoord.xy);int i=q.x,j=q.y;
+ float dx=R*cos(latc(j))*DLAM, dy=R*DPHI; float m=min(dx,dy);
+ vec4 c=F(i,j);
+ o=((F(i+1,j)+F(i-1,j)-2.*c)/(dx*dx)+(F(i,j+1)+F(i,j-1)-2.*c)/(dy*dy))*(m*m);}`;
+const FS_HYP=PRE+`
+uniform sampler2D L; uniform float k;
+vec4 Lf(int i,int j){return texelFetch(L,ivec2(wx(i),clamp(j,0,N.y-1)),0);}
+void main(){ivec2 q=ivec2(gl_FragCoord.xy);int i=q.x,j=q.y;
+ float dx=R*cos(latc(j))*DLAM, dy=R*DPHI; float m=min(dx,dy);
+ vec4 c=Lf(i,j);
+ vec4 l2=((Lf(i+1,j)+Lf(i-1,j)-2.*c)/(dx*dx)+(Lf(i,j+1)+Lf(i,j-1)-2.*c)/(dy*dy))*(m*m);
+ vec4 r=F(i,j)-k*l2; if(j==0)r.y=0.; o=r;}`;
+/* vortice in equilibrio geostrofico (o impulso di sola massa) */
+const FS_SPLAT=PRE+`
+uniform vec2 C; uniform vec2 AB; uniform float AMP,W,VEL;
+float prof(float lam,float ph){float dl=lam-C.x;float sp=DLAM*float(N.x);dl-=sp*floor(dl/sp+.5);
+ vec2 q=vec2(R*cos(ph)*dl,R*(ph-C.y))/AB;float r=length(q);
+ return W<=0.?AMP*exp(-.5*r*r):AMP*.5*(1.-tanh(clamp((r-1.)/W,-15.,15.)));}
+void main(){ivec2 q=ivec2(gl_FragCoord.xy);int i=q.x,j=q.y;
+ vec4 c=F(i,j);
+ float lu=float(i)*DLAM, pu=latc(j), lv=(float(i)+.5)*DLAM, pv=latf(j);
+ float hp=prof(lv,pu);
+ float e=3000.;
+ float fu=2.*OM*sin(pu), fv=2.*OM*sin(pv);
+ float dhdy=(prof(lu,pu+e/R)-prof(lu,pu-e/R))/(2.*e);
+ float dhdx=(prof(lv+e/(R*cos(pv)),pv)-prof(lv-e/(R*cos(pv)),pv))/(2.*e);
+ float du=abs(fu)>1e-7?-GP/fu*dhdy:0., dv=abs(fv)>1e-7?GP/fv*dhdx:0.;
+ if(j==0)dv=0.;
+ vec4 r=c+vec4(du*VEL,dv*VEL,hp,0.); r.z=max(r.z,.05*H0); o=r;}`;
+/* traccianti: velocita' interpolata dal solutore */
+const TRPRE=PRE+NOISE+`
+uniform float dt;
+float bil(int ch,float fx,float fy){float x0=floor(fx),y0=floor(fy);float tx=fx-x0,ty=fy-y0;int i=int(x0),j=int(y0);
+ return mix(mix(F(i,j)[ch],F(i+1,j)[ch],tx),mix(F(i,j+1)[ch],F(i+1,j+1)[ch],tx),ty);}
+vec2 vel(vec2 uv){float gx=uv.x*float(N.x),gy=uv.y*float(N.y);
+ float u=bil(0,gx,gy-.5), v=bil(1,gx-.5,gy);
+ float ph=LAT0+uv.y*DPHI*float(N.y);
+ return vec2(u/(R*cos(ph)*DLAM*float(N.x)),v/(R*DPHI*float(N.y)));}
+vec2 dep(vec2 uv,float t){vec2 m=uv-.5*t*vel(uv);return uv-t*vel(m);}
+`;
+const FS_T1=TRPRE+`uniform sampler2D T;void main(){o=texture(T,dep(vu,dt));}`;
+const FS_T2=TRPRE+`uniform sampler2D T;void main(){o=texture(T,dep(vu,-dt));}`;
+const FS_T3=TRPRE+`
+uniform sampler2D T,T1,T2,E; uniform ivec2 TN; uniform vec4 TAU; uniform float RED;
+vec4 tf(ivec2 p){p.x=p.x<0?p.x+TN.x:(p.x>=TN.x?p.x-TN.x:p.x);p.y=clamp(p.y,0,TN.y-1);return texelFetch(T,p,0);}
+void main(){vec2 xd=dep(vu,dt);
+ vec4 ph=texture(T1,vu), r=ph+.5*(texture(T,vu)-texture(T2,vu));
+ vec2 tc=xd*vec2(TN)-.5; ivec2 b=ivec2(floor(tc));
+ vec4 a0=tf(b),a1=tf(b+ivec2(1,0)),a2=tf(b+ivec2(0,1)),a3=tf(b+ivec2(1,1));
+ r=clamp(r,min(min(a0,a1),min(a2,a3)),max(max(a0,a1),max(a2,a3)));
+ float lat=(LAT0+vu.y*DPHI*float(N.y))/PI*180.;
+ vec3 cl=clim(lat);
+ /* rumore lento: le bande non sono uniformi */
+ float nz=fbm3(vec3(vu.x*24.,vu.y*8.,.0))-.5;
+ r.x+=(cl.y*(1.+.25*nz)-r.x)*dt*TAU.x;
+ r.z+=(cl.x*(1.-.3*nz)-r.z)*dt*TAU.y;
+ float gy=vu.y*float(N.y)-.5; int jj=clamp(int(floor(gy+.5)),0,N.y-1);
+ float han=(bil(2,vu.x*float(N.x)-.5,gy)-texelFetch(E,ivec2(jj,0),0).y)/H0;
+ float prod=clamp((han-.22)/.2,0.,1.);
+ r.y+=dt*(RED*prod*(1.-r.y)-r.y*TAU.z);
+ r.w*=exp(-dt*TAU.w);
+ o=clamp(r,0.,1.5);}`;
+const FS_FLOW=TRPRE+`uniform sampler2D D; uniform vec2 RS;
+void main(){vec2 xd=dep(vu,dt);vec4 d=texture(D,xd)+vec4(vu-xd,vu-xd);
+ if(RS.x>.5)d.xy=vec2(0.);if(RS.y>.5)d.zw=vec2(0.);o=d;}`;
+const FS_TINIT=TRPRE+`
+void main(){float lat=(LAT0+vu.y*DPHI*float(N.y))/PI*180.;vec3 cl=clim(lat);
+ float lon=vu.x*DLAM*float(N.x);vec3 p=sph(lat*PI/180.,lon);
+ float n1=fbm(p*vec3(9.,30.,9.))-.5, n2=fbm(p*vec3(14.,40.,14.)+5.)-.5;
+ float f1=fbm(p*vec3(90.,160.,90.)+2.)-.5, f2=fbm(p*vec3(120.,200.,120.)+7.)-.5;
+ o=vec4(clamp(cl.y+.4*n1+.5*f1,0.,1.1),0.,clamp(cl.x+.45*n2+.45*f2,0.,1.2),0.);}`;
+const FS_TSPLAT=TRPRE+`
+uniform sampler2D T; uniform vec2 C,AB; uniform int K;
+void main(){vec4 t=texture(T,vu);
+ float lam=vu.x*DLAM*float(N.x), ph=LAT0+vu.y*DPHI*float(N.y);
+ float dl=lam-C.x;float sp=DLAM*float(N.x);dl-=sp*floor(dl/sp+.5);
+ vec2 q=vec2(R*cos(ph)*dl,R*(ph-C.y))/AB;float r=length(q);
+ if(K==0){float m=smoothstep(1.02,.8,r);float ring=smoothstep(.9,1.08,r)*smoothstep(1.55,1.2,r);
+   vec3 p=sph(ph,lam)*vec3(120.,160.,120.); float nz=fbm(p)-.5, nz2=fbm(p*2.3+3.)-.5;
+   float inner=smoothstep(.55,.85,r)*smoothstep(1.,.88,r);
+   t.y=mix(t.y,.82+.55*inner+.5*nz,m);t.z*=1.-m;t.x=mix(t.x,.35+.35*smoothstep(.5,0.,r)+.5*nz2,m);t.w=mix(t.w,.15*smoothstep(.45,0.,r),m);
+   t.x=mix(t.x,1.05+.2*nz2,ring*.85);t.z*=1.-ring*.9;}
+ else if(K==1){float m=smoothstep(1.1,.6,r);t.x=mix(t.x,1.1,m);t.z*=1.-m;t.y*=1.-m;t.w=max(t.w,.5*m);
+   float ring=smoothstep(.9,1.1,r)*smoothstep(1.6,1.2,r);t.z=mix(t.z,1.,ring*.35);}
+ else if(K==2){float m=exp(-.5*r*r);t.w=max(t.w,m);t.x=mix(t.x,1.15,m);t.z*=1.-.7*m;}
+ else {float m=smoothstep(1.1,.5,r);t.z=mix(t.z,1.15,m);t.x*=1.-.7*m;}
+ o=t;}`;
+/* trasferimento tra griglie: interpolazione bilineare con le posizioni sfalsate della griglia C */
+const FS_UP=PRE+`
+uniform ivec2 NO; uniform float DLO,DPO;
+vec4 Fo(int i,int j){i=i<0?i+NO.x:(i>=NO.x?i-NO.x:i);return texelFetch(S,ivec2(i,clamp(j,0,NO.y-1)),0);}
+float bo(int ch,float fx,float fy){float x0=floor(fx),y0=floor(fy);float tx=fx-x0,ty=fy-y0;int i=int(x0),j=int(y0);
+ float a=Fo(i,j)[ch],b=Fo(i+1,j)[ch],c=Fo(i,j+1)[ch],d=Fo(i+1,j+1)[ch];
+ if(ch==1){if(j<=0)a=b=0.;if(j+1>=NO.y)c=d=0.;}
+ return mix(mix(a,b,tx),mix(c,d,tx),ty);}
+void main(){ivec2 q=ivec2(gl_FragCoord.xy);int i=q.x,j=q.y;
+ float lu=float(i)*DLAM, pu=latc(j), lv=(float(i)+.5)*DLAM, pv=latf(j);
+ float u=bo(0,lu/DLO,(pu-LAT0)/DPO-.5);
+ float v=j==0?0.:bo(1,lv/DLO-.5,(pv-LAT0)/DPO);
+ float h=bo(2,lv/DLO-.5,(pu-LAT0)/DPO-.5);
+ o=vec4(u,v,h,0.);}`;
+const FS_COPY=PRE+`uniform sampler2D T;void main(){o=texture(T,vu);}`;
+/* resa */
+const FS_REN=PRE+NOISE+`
+uniform sampler2D T,D,E,A,PW; uniform vec2 RES; uniform int VIEW,LAYER; uniform vec4 CAM; uniform float TIME,L0,LSPAN,LAT1,FLAT,DW1,PP;
+uniform vec2 SUN; uniform float LIM;
+float jet(float latd){return texture(PW,vec2((latd+90.)/180.,.5)).x;}
+vec3 cmapDiv(float x){x=clamp(x,-1.,1.);vec3 n=vec3(.93,.93,.92);vec3 a=vec3(.86,.25,.1),b=vec3(.15,.4,.9);return x>0.?mix(n,a,x):mix(n,b,-x);}
+vec3 cmapSeq(float x){x=clamp(x,0.,1.);return clamp(vec3(1.5*x+.05,1.6*x*x+.02,.35+.9*x-1.2*x*x*x),0.,1.);}
+/* superficie: colore e quota delle nubi */
+void surf(float lat,float lon,out vec3 col,out float hgt,out float simw,out vec4 lay){
+ float latd=lat/PI*180.;
+ float dl=lon-L0; dl-=2.*PI*floor(dl/(2.*PI)); float x=dl/LSPAN; float y=(lat-LAT0)/(LAT1-LAT0);
+ simw=0.;
+ if(x>=0.&&x<=1.&&y>=0.&&y<=1.){
+   float ex=min(x,1.-x)*LSPAN/PI*180., ey=min(y,1.-y)*(LAT1-LAT0)/PI*180.;
+   simw=smoothstep(.5,4.5,ex)*smoothstep(.3,2.2,ey);}
+ /* procedurale: bande medie stirate dai getti */
+ float u=jet(latd); float om=u/(R*max(cos(lat),.05));
+ float ph1=fract(TIME/PP), ph2=fract(TIME/PP+.5);
+ float w1=1.-abs(2.*ph1-1.);
+ vec3 cl=clim(latd);
+ float nA=fbm(sph(lat,lon-om*ph1*PP)*vec3(7.,26.,7.)), nB=fbm(sph(lat,lon-om*ph2*PP)*vec3(7.,26.,7.));
+ float dA=fbmL(sph(lat,lon-om*ph1*PP)*vec3(1.,2.2,1.),60.,LIM), dB=fbmL(sph(lat,lon-om*ph2*PP)*vec3(1.,2.2,1.),60.,LIM);
+ float np=mix(nB,nA,w1)-.5, dp=mix(dB,dA,w1);
+ float belt=clamp(cl.x+.55*np,0.,1.2), white=clamp(cl.y+.5*np,0.,1.1), red=0., fresh=0.;
+ float detail=dp;
+ lay=vec4(0.);
+ if(simw>0.){
+   vec2 uv=vec2(x,y);
+   vec4 t=texture(T,uv); vec4 d=texture(D,uv);
+   vec2 l1=uv-d.xy, l2=uv-d.zw;
+   float la1=LAT0+l1.y*(LAT1-LAT0), la2=LAT0+l2.y*(LAT1-LAT0);
+   float s1=fbmL(sph(la1,L0+l1.x*LSPAN)*vec3(1.,2.2,1.),60.,LIM), s2=fbmL(sph(la2,L0+l2.x*LSPAN)*vec3(1.,2.2,1.),60.,LIM);
+   float sd=mix(s2,s1,DW1);
+   belt=mix(belt,t.z,simw); white=mix(white,t.x,simw); red=t.y*simw; fresh=t.w*simw; detail=mix(detail,sd,simw);
+   /* grandezze fisiche per i livelli */
+   ivec2 c=ivec2(int(x*float(N.x)),int(y*float(N.y)));c=clamp(c,ivec2(0),N-1);
+   vec4 s=texelFetch(S,c,0), se=texelFetch(S,ivec2(wx(c.x+1),c.y),0), sn=texelFetch(S,ivec2(c.x,min(c.y+1,N.y-1)),0);
+   float uc=.5*(s.x+se.x), vc=.5*(s.y+(c.y+1>=N.y?0.:sn.y));
+   float z=.25*(texelFetch(A,c,0).x+texelFetch(A,ivec2(wx(c.x+1),c.y),0).x+texelFetch(A,ivec2(c.x,min(c.y+1,N.y-1)),0).x+texelFetch(A,ivec2(wx(c.x+1),min(c.y+1,N.y-1)),0).x);
+   float f=2.*1.75853e-4*sin(lat);
+   lay=vec4(z/abs(f)*sign(f),length(vec2(uc,vc)),(s.z-texelFetch(E,ivec2(c.y,0),0).y)/H0,simw);
+ }
+ /* colori naturali, leggermente esaltati come nelle immagini elaborate */
+ vec3 ZONE=vec3(.92,.87,.77), BELT=vec3(.56,.40,.28), DARK=vec3(.36,.24,.17), RED=vec3(.80,.36,.20), POLE=vec3(.52,.53,.55);
+ vec3 c=mix(ZONE,BELT,clamp(belt,0.,1.)); c=mix(c,DARK,clamp(belt-1.,0.,.2)*3.);
+ c=mix(c,POLE,cl.z*.65);
+ c=mix(c,RED,clamp(red,0.,1.)*.88); c=mix(c,vec3(.55,.2,.12),clamp((red-.95)/.3,0.,1.)*.55);
+ c*=mix(.82,1.08,clamp(white,0.,1.1));
+ c=mix(c,vec3(.99,.98,.95),clamp(fresh,0.,1.)*.55);
+ c*=1.+detail*mix(.32,.55,clamp(belt,0.,1.))*(1.-.4*clamp(red,0.,1.));
+ col=c;
+ hgt=.6*white+.5*fresh+.5*detail-.15*belt;
+}
+void main(){
+ vec2 px=gl_FragCoord.xy-.5*RES;
+ float lat,lon; vec3 n=vec3(0.,0.,1.); float mu=1.,mu0=1.; bool hit=true;
+ vec3 Lsun=normalize(vec3(SUN.x,SUN.y,1.));
+ if(VIEW==0){lat=CAM.y+px.y*CAM.z; lon=CAM.x+px.x*CAM.z/cos(CAM.y);
+   if(abs(lat)>1.45){o=vec4(0.,0.,0.,1.);return;}
+ } else {
+   vec2 q=px/CAM.z; float k=1.-FLAT;
+   float cl=cos(CAM.y),sl=sin(CAM.y),cn=cos(CAM.x),sn=sin(CAM.x);
+   vec3 ov=vec3(q,4.), dv=vec3(0.,0.,-1.);
+   /* vista -> corpo: Ry(lon0)*Rx(lat0) */
+   ov=vec3(ov.x,ov.y*cl+ov.z*sl,-ov.y*sl+ov.z*cl); ov=vec3(ov.x*cn+ov.z*sn,ov.y,-ov.x*sn+ov.z*cn);
+   dv=vec3(dv.x,dv.y*cl+dv.z*sl,-dv.y*sl+dv.z*cl); dv=vec3(dv.x*cn+dv.z*sn,dv.y,-dv.x*sn+dv.z*cn);
+   vec3 os=vec3(ov.x,ov.y/k,ov.z), ds=vec3(dv.x,dv.y/k,dv.z);
+   float a=dot(ds,ds),b=dot(os,ds),c=dot(os,os)-1.; float disc=b*b-a*c;
+   if(disc<0.){ /* fondo: cielo nero con un alone sottile */
+     float r=length(q); float gl=exp(-max(r-1.,0.)*60.)*.05; o=vec4(vec3(.5,.55,.65)*gl,1.);return;}
+   float t=(-b-sqrt(disc))/a; vec3 P=ov+t*dv;
+   vec3 nb=normalize(vec3(P.x,P.y/(k*k),P.z));
+   lat=atan(nb.y,length(nb.xz)); lon=atan(nb.x,nb.z);
+   /* normale in vista */
+   vec3 nv=vec3(nb.x*cn-nb.z*sn,nb.y,nb.x*sn+nb.z*cn); nv=vec3(nv.x,nv.y*cl-nv.z*sl,nv.y*sl+nv.z*cl);
+   n=nv; mu=max(nv.z,0.); mu0=dot(nv,Lsun);
+ }
+ vec3 col; float hgt,simw; vec4 lay;
+ surf(lat,lon,col,hgt,simw,lay);
+ /* rilievo delle nubi alte */
+ float rel=VIEW==0?clamp(.0009/CAM.z,0.,3.):clamp(CAM.z*.0016,0.,2.);
+ vec3 nn=normalize(n-vec3(dFdx(hgt),dFdy(hgt),0.)*rel*1.4);
+ float shade;
+ if(VIEW==0){ shade=.55+.6*max(dot(nn,normalize(vec3(-.55,.35,.75))),0.); }
+ else { float lamb=max(dot(nn,Lsun),0.); float kM=.86;
+   shade=pow(max(mu0,0.),kM)*pow(max(mu,.02),kM-1.)*mix(1.,lamb/max(mu0,.02),.35);
+   shade*=smoothstep(-.02,.06,mu0); }
+ vec3 c=col*shade;
+ if(LAYER>0 && lay.w>0.){
+   vec3 m = LAYER==1?cmapDiv(-lay.x/.45): LAYER==2?cmapSeq(lay.y/170.):cmapDiv(lay.z/.5);
+   float g=dot(c,vec3(.3,.5,.2));
+   c=mix(c,m*(.55+.6*g),.82*lay.w);
+ }
+ if(VIEW==1){ c+=vec3(.55,.6,.75)*.05*pow(1.-mu,3.)*max(mu0,0.); }
+ c=c/(1.+.15*c); c=pow(c,vec3(.95));
+ o=vec4(c,1.);
+}`;
+
+/* ---------- stato della simulazione ---------- */
+const sim={t:0,dt:150,Ld:2000e3,alpha:1,level:0,quality:'auto',tauY:3,conv:true,rot:true,run:true,speedIx:2,gp:0,frameSteps:8,hypEvery:2,step:0,trAcc:0,flowAcc:0,ph:[0,0],layer:0,view:0,preset:'oggi'};
+const SPEEDS=[0.25,1,3,8,20,50]; // giorni al secondo (obiettivo)
+const TAUS=[0.5,1,2,4,8,16,Infinity]; // anni
+let S0,S1,S2,AUX,LAPT,EQ,TR,TR1,TR2,TRN,FLW,FLWN,PW;
+let EQdata;
+function computeEq(){
+  const f0=2*J.OM*Math.sin(22.3*DEG); const c=sim.Ld*Math.abs(f0); sim.c=c; sim.gp=c*c/G.H0;
+  const NY=G.NY, u=new Float32Array(NY), h=new Float64Array(NY);
+  for(let j=0;j<NY;j++)u[j]=jetU(latc(j)/DEG);
+  const om=sim.rot?J.OM:0;
+  /* strato profondo: getti visibili piu' la velocita' delle onde di Rossby lunghe (taratura sulla deriva osservata della Macchia) */
+  const u2=new Float32Array(NY);for(let j=0;j<NY;j++)u2[j]=sim.alpha*(u[j]+2*om*Math.cos(latc(j))/J.R*sim.Ld*sim.Ld);
+  h[0]=G.H0;
+  for(let j=1;j<NY;j++){
+    const ff=2*om*Math.sin(latf(j));
+    const z=-(u[j]*Math.cos(latc(j))-u[j-1]*Math.cos(latc(j-1)))/G.DPHI/(J.R*Math.cos(latf(j)));
+    const dB=-J.R*G.DPHI*((ff+z)*.5*(u[j-1]+u[j])-ff*.5*(u2[j-1]+u2[j]));
+    h[j]=h[j-1]+(dB-.5*(u[j]*u[j]-u[j-1]*u[j-1]))/sim.gp;
+  }
+  let m=0;for(let j=0;j<NY;j++)m+=h[j]*Math.cos(latc(j));let w=0;for(let j=0;j<NY;j++)w+=Math.cos(latc(j));m/=w;
+  EQdata=new Float32Array(NY*4);
+  const spW=1.5*DEG;
+  for(let j=0;j<NY;j++){
+    const d=Math.min(latc(j)-G.LAT0,G.LAT1-latc(j)); const s=d<spW?Math.pow(1-d/spW,2)/(0.7*DAY):0;
+    EQdata[j*4]=sim.rot?u[j]:0; EQdata[j*4+1]=h[j]-m+G.H0; EQdata[j*4+2]=s; EQdata[j*4+3]=sim.rot?u2[j]:0;
+  }
+  if(!EQ)EQ=tex(NY,1,gl.RGBA32F,gl.NEAREST,EQdata,gl.CLAMP_TO_EDGE);
+  else{gl.bindTexture(gl.TEXTURE_2D,EQ.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,NY,1,0,gl.RGBA,gl.FLOAT,EQdata);}
+  /* passo stabile per onde di gravita' e avvezione */
+  const dxm=J.R*Math.cos(G.LAT0)*G.DLAM, dy=J.R*G.DPHI;
+  const w2=2*c*Math.sqrt(1/dxm/dxm+1/dy/dy)+230*(1/dxm+1/dy);
+  sim.dt=Math.min(900,1.3/w2);
+}
+function initGL(){
+  quad=gl.createVertexArray();gl.bindVertexArray(quad);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  P.aux=prog(FS_AUX);P.rk=prog(FS_RK);P.lap=prog(FS_LAP);P.hyp=prog(FS_HYP);P.splat=prog(FS_SPLAT);
+  P.t1=prog(FS_T1);P.t2=prog(FS_T2);P.t3=prog(FS_T3);P.flow=prog(FS_FLOW);P.tinit=prog(FS_TINIT);P.tsplat=prog(FS_TSPLAT);P.ren=prog(FS_REN);
+  P.up=prog(FS_UP);P.copy=prog(FS_COPY);
+  allocGrid();
+  /* profilo dei venti per la parte procedurale */
+  const pw=new Float32Array(512*4);for(let i=0;i<512;i++){pw[i*4]=jetU(-90+180*(i+.5)/512);}
+  PW=tex(512,1,gl.RGBA32F,gl.NEAREST,pw,gl.CLAMP_TO_EDGE);
+}
+function allocGrid(){
+  const N=G.NX,M=G.NY;
+  S0=tex(N,M,gl.RGBA32F,gl.NEAREST);S1=tex(N,M,gl.RGBA32F,gl.NEAREST);S2=tex(N,M,gl.RGBA32F,gl.NEAREST);
+  AUX=tex(N,M,gl.RGBA32F,gl.NEAREST);LAPT=tex(N,M,gl.RGBA32F,gl.NEAREST);
+  TR=tex(G.TX,G.TY,gl.RGBA16F,gl.LINEAR);TR1=tex(G.TX,G.TY,gl.RGBA16F,gl.LINEAR);TR2=tex(G.TX,G.TY,gl.RGBA16F,gl.LINEAR);TRN=tex(G.TX,G.TY,gl.RGBA16F,gl.LINEAR);
+  FLW=tex(G.TX,G.TY,gl.RGBA16F,gl.LINEAR);FLWN=tex(G.TX,G.TY,gl.RGBA16F,gl.LINEAR);
+  NC=G.NX*G.NY;RB=new Float32Array(NC*4);MASK=new Int32Array(NC);
+}
+function freeT(t){gl.deleteTexture(t.t);gl.deleteFramebuffer(t.fb);}
+/* passa a un altro livello di definizione trasferendo lo stato calcolato (niente ripartenza) */
+function setLevel(L){
+  if(L===sim.level)return;
+  const old={S:S0,NX:G.NX,NY:G.NY,DL:G.DLAM,DP:G.DPHI,TR,FLW,rest:[S1,S2,AUX,LAPT,TR1,TR2,TRN,FLWN]};
+  const fx=LEVELS[L].nx/G.NX;
+  setGrid(L);sim.level=L;allocGrid();computeEq();
+  let pr=P.up;setCommon(pr);bindT(pr,'S',old.S,0);gl.uniform2i(pr.u.NO,old.NX,old.NY);gl.uniform1f(pr.u.DLO,old.DL);gl.uniform1f(pr.u.DPO,old.DP);draw(S0);
+  pr=P.copy;setCommon(pr);bindT(pr,'T',old.TR,0);draw(TR);bindT(pr,'T',old.FLW,0);draw(FLW);
+  for(const t of [old.S,old.TR,old.FLW,...old.rest])freeT(t);
+  const sc=o=>{if(!o)return;o.i=Math.round(o.i*fx);o.ci*=fx;o.j=(o.j+.5)*fx-.5;};
+  sc(grs);vort.forEach(sc);grsHist.forEach(h=>h[1]*=fx);
+  runAux();readback();
+}
+function resetState(){
+  computeEq();
+  const d=new Float32Array(G.NX*G.NY*4);
+  for(let j=0;j<G.NY;j++)for(let i=0;i<G.NX;i++){const k=(j*G.NX+i)*4;d[k]=EQdata[j*4];d[k+1]=0;d[k+2]=EQdata[j*4+1];}
+  gl.bindTexture(gl.TEXTURE_2D,S0.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,G.NX,G.NY,0,gl.RGBA,gl.FLOAT,d);
+  setCommon(P.tinit);bindT(P.tinit,'S',S0,0);draw(TR);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,FLW.fb);gl.viewport(0,0,G.TX,G.TY);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+  sim.t=0;sim.step=0;sim.trAcc=0;sim.ph=[0,Math.floor(.5)];
+  runAux();
+}
+function swap(a,b){return [b,a];}
+function runAux(){setCommon(P.aux);bindT(P.aux,'S',S0,0);draw(AUX);}
+/* un passo completo: RK3 a tre stadi */
+function stepOnce(){
+  const dt=sim.dt, irad=isFinite(TAUS[sim.tauY])?1/(TAUS[sim.tauY]*365.25*DAY):0;
+  const stage=(src,dst,aw)=>{
+    setCommon(P.aux);bindT(P.aux,'S',src,0);draw(AUX);
+    const pr=P.rk;setCommon(pr);bindT(pr,'S',src,0);bindT(pr,'S0',S0,1);bindT(pr,'A',AUX,2);bindT(pr,'E',EQ,3);
+    gl.uniform1f(pr.u.dt,dt);gl.uniform1f(pr.u.aw,aw);gl.uniform1f(pr.u.irad,irad);draw(dst);
+  };
+  stage(S0,S1,0);       // S1 = S0 + dt F(S0)
+  stage(S1,S2,.75);     // S2 = 3/4 S0 + 1/4 (S1 + dt F(S1))
+  stage(S2,S1,1/3);     // S3 = 1/3 S0 + 2/3 (S2 + dt F(S2))
+  [S0,S1]=[S1,S0];
+  sim.step++;
+  if(sim.step%sim.hypEvery===0){
+    setCommon(P.lap);bindT(P.lap,'S',S0,0);draw(LAPT);
+    const k=sim.hypEvery*dt/(64*3*3600); // scacchiera smorzata in circa 3 ore
+    setCommon(P.hyp);bindT(P.hyp,'S',S0,0);bindT(P.hyp,'L',LAPT,1);gl.uniform1f(P.hyp.u.k,k);draw(S1);
+    [S0,S1]=[S1,S0];
+  }
+  sim.t+=dt; sim.trAcc+=dt;
+}
+function advectTracers(dt){
+  /* MacCormack */
+  let pr=P.t1;setCommon(pr);bindT(pr,'S',S0,0);bindT(pr,'T',TR,1);gl.uniform1f(pr.u.dt,dt);draw(TR1);
+  pr=P.t2;setCommon(pr);bindT(pr,'S',S0,0);bindT(pr,'T',TR1,1);gl.uniform1f(pr.u.dt,dt);draw(TR2);
+  pr=P.t3;setCommon(pr);bindT(pr,'S',S0,0);bindT(pr,'T',TR,1);bindT(pr,'T1',TR1,2);bindT(pr,'T2',TR2,3);bindT(pr,'E',EQ,4);
+  gl.uniform1f(pr.u.dt,dt);gl.uniform2i(pr.u.TN,G.TX,G.TY);
+  gl.uniform4f(pr.u.TAU,1/(150*DAY),1/(150*DAY),1/(500*DAY),1/(5*DAY));gl.uniform1f(pr.u.RED,1/(120*DAY));
+  draw(TRN);[TR,TRN]=[TRN,TR];
+  /* mappa di flusso per i dettagli fini, due fasi sfalsate */
+  const PP=6*DAY; const p1=Math.floor(sim.t/PP), p2=Math.floor(sim.t/PP+.5);
+  pr=P.flow;setCommon(pr);bindT(pr,'S',S0,0);bindT(pr,'D',FLW,1);gl.uniform1f(pr.u.dt,dt);
+  gl.uniform2f(pr.u.RS,p1!==sim.ph[0]?1:0,p2!==sim.ph[1]?1:0);sim.ph=[p1,p2];draw(FLWN);[FLW,FLWN]=[FLWN,FLW];
+}
+/* vortici e impulsi */
+function addVortex(lamDom,lat,a,b,amp,w,vel,kind){
+  const pr=P.splat;setCommon(pr);bindT(pr,'S',S0,0);gl.uniform2f(pr.u.C,lamDom,lat);gl.uniform2f(pr.u.AB,a,b);
+  gl.uniform1f(pr.u.AMP,amp);gl.uniform1f(pr.u.W,w);gl.uniform1f(pr.u.VEL,vel);draw(S1);[S0,S1]=[S1,S0];
+  if(kind>=0){const q=P.tsplat;setCommon(q);bindT(q,'S',S0,0);bindT(q,'T',TR,1);gl.uniform2f(q.u.C,lamDom,lat);
+    gl.uniform2f(q.u.AB,a,b);gl.uniform1i(q.u.K,kind);draw(TRN);[TR,TRN]=[TRN,TR];}
+  runAux();
+}
+function fLat(lat){return 2*J.OM*Math.sin(lat);}
+/* ampiezza dello spessore per avere il vento massimo voluto nel collare (profilo tanh) */
+function ampFor(v,b,w,lat){return 2*v*b*w*Math.abs(fLat(lat))/sim.gp;}
+function addSpot(lamDom,lat,width,height,vmax,sign,kind){
+  const a=width/2,b=height/2,w=.22;
+  let A=sign*ampFor(vmax,Math.min(a,b),w,lat);
+  if(sign<0)A=Math.max(A,-.6*G.H0); else A=Math.min(A,2.5*G.H0);
+  addVortex(lamDom,lat,a,b,A,w,1,kind);
+}
+function storm(){
+  /* temporale: impulso di massa nelle bande scure (convezione umida) */
+  const bands=[[-19,-11],[-31.5,-27.5]];const bd=bands[Math.random()<.65?0:1];
+  const lat=(bd[0]+Math.random()*(bd[1]-bd[0]))*DEG, lam=Math.random()*G.LSPAN;
+  const r=Math.max(450e3,1.6*J.R*G.DPHI);addVortex(lam,lat,r,r,.18*G.H0*Math.pow(450e3/r,2),0,0,2);
+}
+
+/* ---------- lettura dello stato e misure ---------- */
+let NC=0, RB=null, rbT=-1;
+function readback(){gl.bindFramebuffer(gl.FRAMEBUFFER,S0.fb);gl.readPixels(0,0,G.NX,G.NY,gl.RGBA,gl.FLOAT,RB);rbT=sim.t;}
+const dxRow=j=>J.R*Math.cos(latc(j))*G.DLAM, DY=J.R*G.DPHI;
+function wxi(i){return (i%G.NX+G.NX)%G.NX;}
+function hAn(i,j){return (RB[(j*G.NX+wxi(i))*4+2]-EQdata[j*4+1])/G.H0;}
+function velAt(lam,lat){ // m/s, interpolazione bilineare dallo stato letto
+  const gx=lam/G.DLAM, gy=(lat-G.LAT0)/G.DPHI;
+  const bil=(ch,fx,fy)=>{const x0=Math.floor(fx),y0=Math.floor(fy),tx=fx-x0,ty=fy-y0;
+    const g=(i,j)=>RB[(Math.min(Math.max(j,0),G.NY-1)*G.NX+wxi(i))*4+ch];
+    return (g(x0,y0)*(1-tx)+g(x0+1,y0)*tx)*(1-ty)+(g(x0,y0+1)*(1-tx)+g(x0+1,y0+1)*tx)*ty;};
+  return [bil(0,gx,gy-.5),bil(1,gx-.5,gy)];
+}
+function speedC(i,j){const k=(j*G.NX+wxi(i))*4,ke=(j*G.NX+wxi(i+1))*4,kn=(Math.min(j+1,G.NY-1)*G.NX+wxi(i))*4;
+  const u=.5*(RB[k]+RB[ke]),v=.5*(RB[k+1]+(j+1>=G.NY?0:RB[kn+1]));return Math.hypot(u,v);}
+/* trova un vortice vicino a (i0,j0): sign +1 anticiclone (spessore in piu'), -1 ciclone */
+let MASK=null, maskId=1;
+function findVortex(i0,j0,rad,sign,excl){
+  let best=-1e9,bi=-1,bj=-1;
+  for(let dj=-rad;dj<=rad;dj++){const j=j0+dj;if(j<3||j>=G.NY-3)continue;
+    const rr=Math.floor(Math.sqrt(Math.max(0,rad*rad-dj*dj))*1.0);
+    for(let di=-rr;di<=rr;di++){const i=wxi(i0+di);if(excl&&MASK[j*G.NX+i]===excl)continue;const v=sign*hAn(i,j);if(v>best){best=v;bi=i;bj=j;}}}
+  if(bi<0||best<.03)return null;
+  const thr=.5*best, id=++maskId; const st=[[bi,bj,0]]; MASK[bj*G.NX+bi]=id;
+  let mnI=0,mxI=0,mnJ=bj,mxJ=bj,sw=0,sx=0,sy=0,n=0;
+  while(st.length){const [i,j,off]=st.pop();n++;const w=sign*hAn(i,j);sw+=w;sx+=w*off;sy+=w*j;
+    if(off<mnI)mnI=off;if(off>mxI)mxI=off;if(j<mnJ)mnJ=j;if(j>mxJ)mxJ=j;
+    if(n>60000)break;
+    for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const ni=wxi(i+di),nj=j+dj;if(nj<0||nj>=G.NY)continue;const q=nj*G.NX+ni;
+      if(MASK[q]===id)continue;if(Math.abs(off+di)>G.NX/2-2)continue;if(sign*hAn(ni,nj)>thr){MASK[q]=id;st.push([ni,nj,off+di]);}}}
+  const ci=bi+sx/sw, cj=sy/sw; const jr=Math.round(cj);
+  const width=(mxI-mnI+1)*dxRow(Math.min(Math.max(jr,0),G.NY-1)), height=(mxJ-mnJ+1)*DY;
+  /* vento massimo attorno al vortice */
+  let vm=0;const pi=Math.ceil((mxI-mnI)*.35)+3,pj=Math.ceil((mxJ-mnJ)*.35)+3;
+  for(let j=Math.max(1,mnJ-pj);j<=Math.min(G.NY-2,mxJ+pj);j++)for(let o=mnI-pi;o<=mxI+pi;o+=1){const s=speedC(bi+o,j);if(s>vm)vm=s;}
+  return {i:wxi(Math.round(ci)),ci:((ci%G.NX)+G.NX)%G.NX,j:cj,peak:best,width,height,vmax:vm,id,lam:(((ci%G.NX)+G.NX)%G.NX+.5)*G.DLAM,lat:G.LAT0+(cj+.5)*G.DPHI};
+}
+
+/* ---------- oggetti tracciati ---------- */
+let grs=null, grsHist=[], vort=[], probes=[], events=[];
+function trackAll(){
+  readback();
+  if(grs&&grs.alive){
+    const r=findVortex(grs.i,Math.round(grs.j),Math.max(14,Math.round(grs.width/DY*.35)),1);
+    if(r&&r.width>2500e3){Object.assign(grs,r);grsHist.push([sim.t,r.ci,r.width,r.height,r.vmax]);if(grsHist.length>400)grsHist.shift();}
+    else{grs.alive=false;events.push({t:sim.t,k:'grs-dead'});}
+  }
+  for(const v of vort){if(!v.alive)continue;
+    const r=findVortex(v.i,Math.round(v.j),Math.max(8,Math.round(v.size/DY*.6)),v.sign,grs&&grs.alive&&v.sign>0?grs.id:0);
+    /* assorbito dalla Macchia? */
+    if(grs&&grs.alive&&v.sign>0){const q=Math.round(v.j)*G.NX+v.i; const dI=Math.abs(((v.ci-grs.ci+G.NX*1.5)%G.NX)-G.NX/2)*dxRow(Math.round(grs.j)), dJ=Math.abs(v.j-grs.j)*DY;
+      if(MASK[q]===grs.id||(dI/(grs.width/2))**2+(dJ/(grs.height/2))**2<.8){v.alive=false;v.fate='assorbita';v.tEnd=sim.t;events.push({t:sim.t,k:'absorbed',v});continue;}}
+    if(!r||r.peak<Math.max(.035,.25*(v.peak0||0))){v.alive=false;v.fate='dissolto';v.tEnd=sim.t;events.push({t:sim.t,k:'dissolved',v});continue;}
+    if(!v.peak0)v.peak0=r.peak;
+    Object.assign(v,r);
+  }
+  /* fusioni tra vortici dello stesso segno */
+  const al=vort.filter(v=>v.alive);
+  for(let a=0;a<al.length;a++)for(let b=a+1;b<al.length;b++){const A=al[a],B=al[b];if(!A.alive||!B.alive||A.sign!==B.sign)continue;
+    const dI=Math.abs(((A.ci-B.ci+G.NX*1.5)%G.NX)-G.NX/2)*dxRow(Math.round(A.j)), dJ=Math.abs(A.j-B.j)*DY;
+    if(A.id===B.id||Math.hypot(dI,dJ)<.22*(A.width+B.width)/2){const keep=A.width>=B.width?A:B, gone=keep===A?B:A;
+      gone.alive=false;gone.fate='fusa';gone.tEnd=sim.t;gone.into=keep.n;keep.merged=(keep.merged||1)+(gone.merged||1);events.push({t:sim.t,k:'merge',keep,gone});}}
+}
+let vN=0;
+function placeVortex(lam,lat,size,vmax,sign){
+  const w=size, h=size*.75;
+  addSpot(lam,lat,w,h,vmax,sign,sign>0?1:3);
+  const v={n:++vN,sign,size:w,alive:true,born:sim.t,i:Math.round(lam/G.DLAM),ci:lam/G.DLAM,j:(lat-G.LAT0)/G.DPHI-.5,width:w,height:h,lam,lat};
+  vort.push(v);return v;
+}
+function advanceProbes(dt){
+  for(const p of probes){let t=dt;
+    while(t>0){const h=Math.min(t,1800);t-=h;
+      const [u1,v1]=velAt(p.lam,p.lat);
+      const lm=p.lam+.5*h*u1/(J.R*Math.cos(p.lat)), la=p.lat+.5*h*v1/J.R;
+      const [u2,v2]=velAt(lm,la);
+      p.lam+=h*u2/(J.R*Math.cos(la)); p.lat+=h*v2/J.R;
+      p.lam=((p.lam%G.LSPAN)+G.LSPAN)%G.LSPAN; p.lat=Math.min(Math.max(p.lat,G.LAT0+.5*DEG),G.LAT1-.5*DEG);
+      p.spd=Math.hypot(u2,v2);
+    }
+    p.trail.push([p.lam,p.lat]);if(p.trail.length>260)p.trail.shift();
+    if(grs&&grs.alive){let dx=p.lam-grs.lam;dx-=G.LSPAN*Math.round(dx/G.LSPAN);const ang=Math.atan2((p.lat-grs.lat),dx*Math.cos(grs.lat));
+      if(p.ang!=null){let d=ang-p.ang;d-=2*Math.PI*Math.round(d/(2*Math.PI));p.turn+=d;
+        const loops=Math.floor(Math.abs(p.turn)/(2*Math.PI));if(loops>p.loops){p.loops=loops;p.period=(sim.t-p.lastLoopT)/DAY;p.lastLoopT=sim.t;events.push({t:sim.t,k:'loop',p});}}
+      p.ang=ang;}
+  }
+}
+
+/* ---------- scenari ---------- */
+const PRESETS={
+  oggi:{name:'Giove oggi',grs:{w:14000e3,h:10500e3,v:100}},
+  y1880:{name:'Giove 1880',grs:{w:39000e3,h:13500e3,v:90}},
+  ovali:{name:'Ovali bianche',grs:{w:20000e3,h:11500e3,v:100},ovals:[[52,-33.2,6500e3],[61,-33.2,6500e3],[71,-33.2,6500e3]]},
+  vuoto:{name:'Senza Macchia'}
+};
+const GRS_LAT=-22.3*DEG;
+function loadPreset(key){
+  sim.preset=key;const pr=PRESETS[key];resetState();grs=null;grsHist=[];vort=[];probes=[];events=[];vN=0;
+  if(pr.grs){addSpot(G.LSPAN*.5,GRS_LAT,pr.grs.w,pr.grs.h,pr.grs.v,1,0);
+    grs={alive:true,i:Math.round(G.NX*.5),ci:G.NX*.5,j:(GRS_LAT-G.LAT0)/G.DPHI-.5,width:pr.grs.w,height:pr.grs.h,vmax:pr.grs.v,lam:G.LSPAN*.5,lat:GRS_LAT};}
+  if(pr.ovals)for(const o of pr.ovals){const v=placeVortex(o[0]*DEG,o[1]*DEG,o[2],105,1);v.preset=true;}
+  /* breve aggiustamento geostrofico prima di mostrare */
+  for(let k=0;k<40;k++)stepOnce();
+  advectTracers(sim.trAcc);sim.trAcc=0;
+  sim.t=0;trackAll();
+}
+
+/* ---------- vista ---------- */
+const cam={lon:G.L0+G.LSPAN*.5,lat:-23*DEG,s:0,plon:G.L0+G.LSPAN*.5,plat:-14*DEG,pz:1};
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,innerWidth<760?1.6:1.75);W=innerWidth;H=innerHeight;
+  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);fx.width=Math.round(W*DPR);fx.height=Math.round(H*DPR);cx.setTransform(DPR,0,0,DPR,0,0);
+  if(!cam.s)cam.s=Math.max(46*DEG/W,26*DEG/H);}
+addEventListener('resize',resize);
+function planetR(){return Math.min(W,H)*.44*cam.pz;}
+/* proiezioni per gli strumenti disegnati sopra */
+function proj(lam,lat){ // lam = longitudine nella finestra (rad)
+  const lon=G.L0+lam;
+  if(sim.view===0){let d=lon-cam.lon;d-=2*Math.PI*Math.round(d/(2*Math.PI));return [W/2+d*Math.cos(cam.lat)/cam.s,H/2-(lat-cam.lat)/cam.s,true];}
+  const k=1-J.flat;const b=Math.atan(k*Math.tan(lat));
+  let x=Math.cos(b)*Math.sin(lon),y=k*Math.sin(b),z=Math.cos(b)*Math.cos(lon);
+  const cn=Math.cos(cam.plon),sn=Math.sin(cam.plon),cl=Math.cos(cam.plat),sl=Math.sin(cam.plat);
+  [x,z]=[x*cn-z*sn,x*sn+z*cn];[y,z]=[y*cl-z*sl,y*sl+z*cl];
+  const r=planetR();return [W/2+x*r,H/2-y*r,z>0];
+}
+function unproj(sx,sy){ // -> [lam,lat] nella finestra o null
+  let lon,lat;
+  if(sim.view===0){lat=cam.lat-(sy-H/2)*cam.s;lon=cam.lon+(sx-W/2)*cam.s/Math.cos(cam.lat);}
+  else{const r=planetR(),k=1-J.flat;let qx=(sx-W/2)/r,qy=-(sy-H/2)/r;
+    const cn=Math.cos(cam.plon),sn=Math.sin(cam.plon),cl=Math.cos(cam.plat),sl=Math.sin(cam.plat);
+    const rot=v=>{let [x,y,z]=v;[y,z]=[y*cl+z*sl,-y*sl+z*cl];[x,z]=[x*cn+z*sn,-x*sn+z*cn];return [x,y,z];};
+    const o=rot([qx,qy,4]),d=rot([0,0,-1]);const os=[o[0],o[1]/k,o[2]],ds=[d[0],d[1]/k,d[2]];
+    const a=ds[0]**2+ds[1]**2+ds[2]**2,b=os[0]*ds[0]+os[1]*ds[1]+os[2]*ds[2],c=os[0]**2+os[1]**2+os[2]**2-1,D=b*b-a*c;if(D<0)return null;
+    const t=(-b-Math.sqrt(D))/a;const P=[o[0]+t*d[0],o[1]+t*d[1],o[2]+t*d[2]];const nb=[P[0],P[1]/(k*k),P[2]];
+    lat=Math.atan2(nb[1],Math.hypot(nb[0],nb[2]));lon=Math.atan2(nb[0],nb[2]);}
+  let lam=lon-G.L0;lam-=2*Math.PI*Math.floor(lam/(2*Math.PI));
+  if(lam>G.LSPAN||lat<G.LAT0+1*DEG||lat>G.LAT1-1*DEG)return null;
+  return [lam,lat];
+}
+function render(){
+  const pr=P.ren;setCommon(pr);
+  bindT(pr,'S',S0,0);bindT(pr,'T',TR,1);bindT(pr,'D',FLW,2);bindT(pr,'E',EQ,3);bindT(pr,'A',AUX,4);bindT(pr,'PW',PW,5);
+  gl.uniform2f(pr.u.RES,cv.width,cv.height);gl.uniform1i(pr.u.VIEW,sim.view);gl.uniform1i(pr.u.LAYER,sim.layer);
+  if(sim.view===0)gl.uniform4f(pr.u.CAM,cam.lon,cam.lat,cam.s/DPR,0);else gl.uniform4f(pr.u.CAM,cam.plon,cam.plat,planetR()*DPR,0);
+  gl.uniform1f(pr.u.TIME,sim.t);gl.uniform1f(pr.u.L0,G.L0);gl.uniform1f(pr.u.LSPAN,G.LSPAN);gl.uniform1f(pr.u.LAT1,G.LAT1);gl.uniform1f(pr.u.FLAT,J.flat);
+  const PP=6*DAY,ph=(sim.t/PP)%1;gl.uniform1f(pr.u.DW1,1-Math.abs(2*ph-1));gl.uniform1f(pr.u.PP,10*DAY);
+  gl.uniform2f(pr.u.SUN,-.18,.1);
+  const mpp=sim.view===0?cam.s/DPR:1/(planetR()*DPR); gl.uniform1f(pr.u.LIM,Math.min(900,.9/mpp/6.283*3.0));
+  draw(null);
+}
+function drawFx(){
+  cx.clearRect(0,0,W,H);
+  /* sonde e scie */
+  for(const p of probes){cx.strokeStyle='rgba(143,211,255,.75)';cx.lineWidth=1.6;cx.beginPath();let pr0=null;
+    for(const q of p.trail){const s=proj(q[0],q[1]);if(!s[2]){pr0=null;continue;}if(pr0&&Math.hypot(s[0]-pr0[0],s[1]-pr0[1])<80)cx.lineTo(s[0],s[1]);else cx.moveTo(s[0],s[1]);pr0=s;}
+    cx.stroke();const s=proj(p.lam,p.lat);if(s[2]){cx.fillStyle='#8fd3ff';cx.beginPath();cx.arc(s[0],s[1],5,0,7);cx.fill();cx.strokeStyle='#05101a';cx.lineWidth=1.5;cx.stroke();
+      cx.fillStyle='#e8f6ff';cx.font='600 12px system-ui';cx.fillText(p.n+(p.loops?` · ${p.loops} giri`:''),s[0]+8,s[1]-8);}}
+  /* vortici aggiunti */
+  for(const v of vort){if(!v.alive)continue;const s=proj(v.lam,v.lat);if(!s[2])continue;
+    const r=Math.max(10,v.width/2/(sim.view===0?J.R*cam.s:J.R/planetR()));
+    cx.strokeStyle=v.sign>0?'rgba(255,255,255,.55)':'rgba(120,180,255,.6)';cx.setLineDash([4,5]);cx.lineWidth=1.3;cx.beginPath();cx.arc(s[0],s[1],r*1.15,0,7);cx.stroke();cx.setLineDash([]);
+    cx.fillStyle='rgba(255,255,255,.85)';cx.font='600 12px system-ui';cx.fillText((v.sign>0?'Ovale ':'Ciclone ')+v.n,s[0]+r*.8,s[1]-r*.8);}
+  /* scala */
+  if(sim.view===0){const km=niceKm(150*cam.s*J.R/1000);const px=km*1000/(cam.s*J.R);
+    const x=W-24-px,y=H-(innerWidth<760&&!$('side').hidden?Math.min(H*.44,400)+24:30);
+    cx.fillStyle='rgba(0,0,0,.4)';cx.fillRect(x-8,y-18,px+16,28);cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+px,y);cx.moveTo(x,y-5);cx.lineTo(x,y+5);cx.moveTo(x+px,y-5);cx.lineTo(x+px,y+5);cx.stroke();
+    cx.fillStyle='#fff';cx.font='600 12px system-ui';cx.textAlign='center';cx.fillText(fmt(km)+' km',x+px/2,y-6);cx.textAlign='left';}
+  if(ghost){const s=ghost;cx.strokeStyle='rgba(255,154,98,.9)';cx.setLineDash([6,5]);cx.lineWidth=1.5;cx.beginPath();cx.arc(s[0],s[1],s[2],0,7);cx.stroke();cx.setLineDash([]);}
+}
+function niceKm(x){const p=Math.pow(10,Math.floor(Math.log10(x)));const m=x/p;return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p;}
+let ghost=null;
+
+/* ---------- interfaccia ---------- */
+const TOOLS={sposta:'Sposta',sonda:'Sonda',ovale:'Ovale',ciclone:'Ciclone',temporale:'Temporale'};
+const LAYERS=['Nubi','Vorticità','Vento','Pressione'];
+let mode='menu', mission=null, tool='sposta', toolSize=5000e3, toolV=100;
+const ui={};
+function chips(){
+  const c=[];const d=sim.t/DAY;
+  c.push(['Tempo',d<400?`${fmt(d)} giorni`:`${fmt(d/365.25,1)} anni`]);
+  if(grs&&grs.alive){c.push(['Macchia, larghezza',`${fmt(Math.round(grs.width/1e5)*100)} km`]);c.push(['Vento max',`${fmt(grs.vmax)} m/s`]);
+    const dr=drift();if(dr!=null)c.push(['Deriva',`${dr>=0?'+':''}${fmt(dr,1)}°/mese`]);}
+  else if(grs)c.push(['Macchia','dissolta']);
+  c.push(['Velocità',`${fmt(sim.realSpeed||0,1)} g/s`]);
+  c.push(['Griglia',`${LEVELS[sim.level].nx}×${LEVELS[sim.level].ny}`]);
+  $('chips').innerHTML=c.map(x=>`<div class="chip"><small>${x[0]}</small><b>${x[1]}</b></div>`).join('');
+}
+function drift(){if(grsHist.length<6)return null;const a=grsHist[Math.max(0,grsHist.length-30)],b=grsHist[grsHist.length-1];const dt=(b[0]-a[0])/DAY;if(dt<3)return null;
+  let di=b[1]-a[1];di-=G.NX*Math.round(di/G.NX);return di*G.DLAM/DEG/dt*30.44;}
+function legend(){const e=$('legend');if(sim.layer===0){e.hidden=true;return;}e.hidden=false;
+  const L=[null,['Vorticità relativa ζ/|f|','linear-gradient(90deg,#2666e6,#eee,#dc4019)','ciclone −0,45','anticiclone +0,45'],
+    ['Velocità del vento','linear-gradient(90deg,#0d0559,#6b1d8a,#d85a3a,#ffd37a,#fff6d0)','0 m/s','170 m/s'],
+    ['Spessore dello strato (pressione)','linear-gradient(90deg,#2666e6,#eee,#dc4019)','−50%','+50%']][sim.layer];
+  e.innerHTML=`<b>${L[0]}</b><div class="bar" style="background:${L[1]}"></div><div class="lab"><span>${L[2]}</span><span>${L[3]}</span></div>`;}
+function buildSide(){
+  const allowed=mission?mission.tools:Object.keys(TOOLS);
+  if(!allowed.includes(tool))tool=allowed[0];
+  $('tools').innerHTML=allowed.map(t=>`<button data-t="${t}" class="${t===tool?'on':''}">${TOOLS[t]}</button>`).join('');
+  $('tools').querySelectorAll('button').forEach(b=>b.onclick=()=>{tool=b.dataset.t;buildSide();});
+  const o=$('toolOpts');
+  if(tool==='ovale'||tool==='ciclone'){
+    const fixed=mission&&mission.fixed;
+    o.innerHTML=fixed?`<p class="mut">Ovale da ${fmt(mission.fixed.size/1000)} km, vento ${mission.fixed.v} m/s. Tocca la mappa per crearla.</p>`:
+    `<div class="orow"><label for="rSz">Larghezza</label><input type="range" id="rSz" min="2000" max="24000" step="500" value="${toolSize/1000}"><output id="oSz"></output></div>
+     <div class="orow"><label for="rVv">Vento nel collare</label><input type="range" id="rVv" min="40" max="180" step="5" value="${toolV}"><output id="oVv"></output></div>
+     <p class="mut">Tocca la mappa per mettere il vortice. ${tool==='ovale'?'Un anticiclone: nell\'emisfero sud gira in senso antiorario, come la Macchia.':'Un ciclone gira in senso opposto alla Macchia.'}</p>`;
+    if(!fixed){const f=()=>{toolSize=+$('rSz').value*1000;toolV=+$('rVv').value;$('oSz').textContent=fmt(toolSize/1000)+' km';$('oVv').textContent=toolV+' m/s';};$('rSz').oninput=f;$('rVv').oninput=f;f();}
+  } else if(tool==='sonda')o.innerHTML=`<p class="mut">Tocca la mappa per lasciare una sonda: segue il vento calcolato e conta i giri attorno alla Macchia.</p>`;
+  else if(tool==='temporale')o.innerHTML=`<p class="mut">Tocca per far nascere un temporale: una spinta di gas caldo che sale e si allarga.</p>`;
+  else o.innerHTML=`<p class="mut">Trascina per spostarti, rotella o due dita per lo zoom.</p>`;
+  $('layers').innerHTML=LAYERS.map((l,i)=>`<button data-l="${i}" class="${i===sim.layer?'on':''}">${l}</button>`).join('');
+  $('layers').querySelectorAll('button').forEach(b=>b.onclick=()=>{sim.layer=+b.dataset.l;buildSide();legend();});
+  $('quals').innerHTML=['auto',0,1,2,3].map(q=>`<button data-q="${q}" class="${String(sim.quality)===String(q)?'on':''}">${q==='auto'?'Auto':LEVELS[q].name}</button>`).join('');
+  $('quals').querySelectorAll('button').forEach(b=>b.onclick=()=>{const q=b.dataset.q;sim.quality=q==='auto'?'auto':+q;Q.cap=LEVELS.length-1;Q.capT=0;if(q!=='auto')setQ(+q);buildSide();});
+  $('qName').textContent=qLabel();
+  $('physBox').hidden=!!mission;
+  $('presets').innerHTML=Object.entries(PRESETS).map(([k,p])=>`<button data-p="${k}" class="${k===sim.preset?'on':''}">${p.name}</button>`).join('');
+  $('presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{loadPreset(b.dataset.p);centerOnGrs();buildSide();toast(PRESETS[b.dataset.p].name);});
+  $('sTitle').textContent=mission?mission.name:'Osservatorio';
+  objectives();
+}
+function physUi(){
+  $('oSpeed').textContent=SPEEDS[sim.speedIx]+' giorni/s';
+  $('oLd').textContent=fmt(sim.Ld/1000)+' km';
+  $('oAl').textContent=fmt(sim.alpha*100)+'%';
+  const t=TAUS[sim.tauY];$('oTau').textContent=isFinite(t)?(t<1?fmt(t*12)+' mesi':fmt(t)+(t===1?' anno':' anni')):'spento';
+}
+$('rSpeed').oninput=e=>{sim.speedIx=+e.target.value;physUi();};
+$('rLd').onchange=e=>{sim.Ld=+e.target.value*1000;physUi();loadPreset(sim.preset);centerOnGrs();toast('Nuovo raggio di deformazione: ricomincio lo scenario');};
+$('rLd').oninput=e=>{$('oLd').textContent=fmt(+e.target.value)+' km';};
+$('rTau').oninput=e=>{sim.tauY=+e.target.value;physUi();};
+$('rAl').oninput=e=>{$('oAl').textContent=e.target.value+'%';};
+$('rAl').onchange=e=>{sim.alpha=+e.target.value/100;physUi();loadPreset(sim.preset);centerOnGrs();toast(sim.alpha>0?'Strato profondo che si muove con i getti: '+fmt(sim.alpha*100)+'%':'Strato profondo fermo: guarda che cosa succede alla Macchia');};
+$('cConv').onchange=e=>{sim.conv=e.target.checked;};
+$('cRot').onchange=e=>{sim.rot=e.target.checked;loadPreset(sim.preset);toast(sim.rot?'Rotazione accesa':'Senza rotazione: niente Coriolis, niente getti in equilibrio');};
+$('bReset').onclick=()=>{if(mission)startMission(mission.ix);else{loadPreset(sim.preset);centerOnGrs();}};
+$('sMin').onclick=()=>{$('side').classList.toggle('min');$('sMin').textContent=$('side').classList.contains('min')?'+':'–';};
+$('bPause').onclick=()=>togglePause();
+function togglePause(){sim.run=!sim.run;$('bPause').textContent=sim.run?'II':'▶';$('bPause').classList.toggle('on',!sim.run);}
+$('bView').onclick=()=>toggleView();
+function toggleView(){sim.view=1-sim.view;$('bView').textContent=sim.view?'Primo piano':'Pianeta';if(sim.view===1&&grs&&grs.alive){cam.plon=G.L0+grs.lam;}}
+$('bMenu').onclick=()=>showMenu();
+function centerOnGrs(){if(grs&&grs.alive){cam.lon=G.L0+grs.lam;cam.lat=grs.lat;}else{cam.lon=G.L0+G.LSPAN/2;cam.lat=-23*DEG;}cam.plon=cam.lon;
+  if(W>760){cam.lon-=W*.16*cam.s/Math.cos(cam.lat);cam.plon-=.25;} else {cam.lat-=H*.2*cam.s;}}
+
+/* ---------- puntatore ---------- */
+const ptrs=new Map();let drag=null,pinch=null,moved=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=0;
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:cam.s,pz:cam.pz};drag=null;}
+  else drag={x:e.clientX,y:e.clientY,lon:cam.lon,lat:cam.lat,plon:cam.plon,plat:cam.plat};});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)){hover(e);return;}ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);zoomTo(pinch.d/d,pinch);moved=99;return;}
+  if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.hypot(dx,dy));
+  if(moved<6&&tool!=='sposta')return;
+  if(sim.view===0){cam.lon=drag.lon-dx*cam.s/Math.cos(cam.lat);cam.lat=Math.min(Math.max(drag.lat+dy*cam.s,-75*DEG),75*DEG);}
+  else{const r=planetR();cam.plon=drag.plon-dx/r;cam.plat=Math.min(Math.max(drag.plat-dy/r,-80*DEG),80*DEG);}});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
+  if(drag&&moved<6&&ptrs.size===0)tap(e.clientX,e.clientY);drag=null;};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null;pinch=null;});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomTo(Math.exp(e.deltaY*.0015));},{passive:false});
+function zoomTo(f,base){if(sim.view===0){const s0=base?base.s:cam.s;cam.s=Math.min(Math.max(s0*f,.004*DEG),.12*DEG);}
+  else{const z0=base?base.pz:cam.pz;cam.pz=Math.min(Math.max(z0/f,.6),6);}}
+function hover(e){if(tool==='ovale'||tool==='ciclone'){const g=unproj(e.clientX,e.clientY);if(!g){ghost=null;return;}
+  const sz=mission&&mission.fixed?mission.fixed.size:toolSize;const r=sz/2/(sim.view===0?J.R*cam.s:J.R/planetR());ghost=[e.clientX,e.clientY,r];}else ghost=null;}
+function tap(x,y){
+  if(tool==='sposta')return;
+  const g=unproj(x,y);if(!g){toast('Fuori dalla zona simulata');return;}
+  const lim=mission&&mission.max||{};
+  if(tool==='sonda'){if(lim.sonda&&probes.length>=lim.sonda){toast(`Hai già usato le ${lim.sonda} sonde`);return;}
+    readback();probes.push({n:probes.length+1,lam:g[0],lat:g[1],trail:[],turn:0,loops:0,ang:null,lastLoopT:sim.t,spd:0});toast('Sonda '+probes.length+' rilasciata');}
+  else if(tool==='ovale'||tool==='ciclone'){const sign=tool==='ovale'?1:-1;const used=vort.filter(v=>!v.preset&&v.sign===sign).length;
+    const mx=lim[tool];if(mx!=null&&used>=mx){toast(`Hai già usato ${mx===1?'il vortice':'tutti i '+mx+' vortici'}`);return;}
+    const sz=mission&&mission.fixed?mission.fixed.size:toolSize, vv=mission&&mission.fixed?mission.fixed.v:toolV;
+    placeVortex(g[0],g[1],sz,vv,sign);toast((sign>0?'Ovale ':'Ciclone ')+vN+' creato');}
+  else if(tool==='temporale'){addVortex(g[0],g[1],500e3,500e3,.3*G.H0,0,0,2);}
+  if(mission)objectives();
+}
+addEventListener('keydown',e=>{if(mode==='menu'||!$('teoria').hidden)return;
+  if(e.key===' '){e.preventDefault();togglePause();}else if(e.key==='v'||e.key==='V')toggleView();
+  else if(e.key==='Escape')showMenu();else if(e.key==='+'||e.key==='=')zoomTo(1/1.2);else if(e.key==='-')zoomTo(1.2);
+  else if(/^[1-4]$/.test(e.key)){sim.layer=+e.key-1;buildSide();legend();}
+  else if(e.key.startsWith('Arrow')){const k=e.key,st=60*cam.s;if(sim.view===0){if(k==='ArrowLeft')cam.lon-=st/Math.cos(cam.lat);if(k==='ArrowRight')cam.lon+=st/Math.cos(cam.lat);if(k==='ArrowUp')cam.lat+=st;if(k==='ArrowDown')cam.lat-=st;}
+    else{if(k==='ArrowLeft')cam.plon-=.1;if(k==='ArrowRight')cam.plon+=.1;if(k==='ArrowUp')cam.plat+=.1;if(k==='ArrowDown')cam.plat-=.1;}}});
+
+/* ---------- esperimenti ---------- */
+const MISSIONS=[
+ {key:'giostra',name:'La giostra rossa',days:60,preset:'oggi',tools:['sonda','sposta'],max:{sonda:5},
+  brief:'Lascia le sonde dentro la Macchia e falle girare con il vento. Il vento più forte è nel collare, vicino al bordo; il centro è quasi fermo.',
+  goals:['Una sonda compie un giro completo','Un giro in meno di 4,5 giorni','Tre sonde diverse compiono almeno un giro'],
+  eval(){const l=probes.filter(p=>p.loops>=1);return [l.length>=1,probes.some(p=>p.loops>=1&&p.period<4.5),l.length>=3];}},
+ {key:'pasto',name:'Pasto per la Macchia',days:150,preset:'oggi',tools:['ovale','sposta'],max:{ovale:3},fixed:{size:4000e3,v:90},
+  brief:'Le osservazioni mostrano che la Macchia "mangia" i vortici più piccoli che arrivano da est lungo il getto a nord. Crea un\'ovale (anticiclone) che venga assorbita entro 150 giorni.',
+  goals:['Un\'ovale assorbita dalla Macchia','Assorbita usando al massimo 2 ovali','Assorbita al primo tentativo'],
+  eval(){const used=vort.filter(v=>!v.preset).length;const ok=vort.some(v=>v.fate==='assorbita');return [ok,ok&&used<=2,ok&&used<=1];}},
+ {key:'ba',name:'Nasce un\'ovale',days:365,preset:'oggi',tools:['ovale','sposta'],max:{ovale:4},fixed:{size:5000e3,v:100},
+  brief:'Tra il 1998 e il 2000 tre ovali bianche a 33° sud si fusero in una sola, l\'Ovale BA. Metti fino a quattro ovali e falle fondere tra loro (non con la Macchia).',
+  goals:['Due ovali si fondono','Una fusione entro 120 giorni','Tre ovali diventano una sola'],
+  eval(){const m=events.filter(e=>e.k==='merge'&&e.keep.sign>0);return [m.length>=1,m.some(e=>e.t<=120*DAY),vort.some(v=>v.alive&&(v.merged||1)>=3)];}},
+ {key:'nuova',name:'Una macchia nuova',days:365,preset:'vuoto',tools:['ovale','ciclone','sposta'],max:{ovale:2,ciclone:2},
+  brief:'Giove senza la Grande Macchia. Scegli dimensioni, vento e latitudine e crea un vortice che sopravviva un anno. Dove e di che segno deve girare per durare?',
+  goals:['Un vortice è vivo dopo un anno','Largo almeno 8.000 km dopo un anno','Largo almeno 8.000 km con vento ≥ 100 m/s'],
+  eval(end){const al=vort.filter(v=>v.alive);if(!end)return [false,false,false];return [al.length>0,al.some(v=>v.width>=8000e3),al.some(v=>v.width>=8000e3&&v.vmax>=100)];}}
+];
+function starsHtml(n){return '<span class="st">'+'★'.repeat(n)+'<span class="o">'+'★'.repeat(3-n)+'</span></span>';}
+function showLevels(){hideAll();$('levels').hidden=false;mode='menu';
+  $('lvGrid').innerHTML=MISSIONS.map((m,i)=>`<button class="lv" data-i="${i}"><b>${i+1}. ${m.name}</b> ${starsHtml(SAVE.stars[m.key]||0)}<small>${m.brief.split('. ')[0]}.</small></button>`).join('');
+  $('lvGrid').querySelectorAll('button').forEach(b=>b.onclick=()=>briefMission(+b.dataset.i));}
+function briefMission(i){const m=MISSIONS[i];hideAll();$('ovl').hidden=false;
+  $('ovCard').innerHTML=`<h2>${m.name}</h2><p class="lead">${m.brief}</p><ul class="obj">${m.goals.map(g=>`<li>☆ ${g}</li>`).join('')}</ul><p class="mut">Tempo a disposizione: ${m.days} giorni di Giove simulati.</p><div class="row"><button class="btn" id="go">Inizia</button><button class="btn sec" id="bk">Indietro</button></div>`;
+  $('go').onclick=()=>startMission(i);$('bk').onclick=showLevels;}
+function startMission(i){const m=MISSIONS[i];mission=Object.assign({},m,{ix:i,done:false,got:[false,false,false]});
+  sim.tauY=3;sim.conv=true;sim.rot=true;sim.Ld=2000e3;sim.alpha=1;$('rAl').value=100;$('cConv').checked=true;$('cRot').checked=true;$('rLd').value=2000;$('rTau').value=3;
+  loadPreset(m.preset);centerOnGrs();sim.view=0;$('bView').textContent='Pianeta';
+  if(m.key==='nuova'){cam.s=Math.min(60*DEG/W,32*DEG/H);}
+  tool=m.tools[0];enterPlay();}
+function objectives(){
+  const o=$('sObj');if(!mission){o.innerHTML='';return;}
+  const g=mission.got;const left=Math.max(0,mission.days-sim.t/DAY);
+  const lim=mission.max||{};const cnt=Object.entries(lim).map(([k,n])=>{const used=k==='sonda'?probes.length:vort.filter(v=>!v.preset&&v.sign===(k==='ovale'?1:-1)).length;return `${TOOLS[k]}: ${n-used}/${n}`;}).join(' · ');
+  o.innerHTML=`<ul class="obj">${mission.goals.map((x,i)=>`<li class="${g[i]?'ok':''}">${g[i]?'★':'☆'} ${x}</li>`).join('')}</ul><p class="mut">Restano ${fmt(left)} giorni · ${cnt}</p>`;
+}
+function checkMission(){if(!mission||mission.done)return;
+  const r=mission.eval(false);for(let i=0;i<3;i++)if(r[i]&&!mission.got[i]){mission.got[i]=true;toast('★ '+mission.goals[i]);}
+  if(sim.t>=mission.days*DAY||mission.got.every(x=>x)){const r2=mission.eval(true);for(let i=0;i<3;i++)mission.got[i]=mission.got[i]||r2[i];endMission();}}
+function endMission(){mission.done=true;sim.run=false;$('bPause').textContent='▶';
+  const n=mission.got.filter(x=>x).length;const old=SAVE.stars[mission.key]||0;if(n>old){SAVE.stars[mission.key]=n;store();}
+  const extra=missionReport();
+  $('ovl').hidden=false;$('ovCard').innerHTML=`<h2>${mission.name}</h2><div class="big3">${'★'.repeat(n)}<span style="color:rgba(255,255,255,.2)">${'★'.repeat(3-n)}</span></div>
+  <ul class="obj">${mission.goals.map((x,i)=>`<li class="${mission.got[i]?'ok':''}">${mission.got[i]?'★':'☆'} ${x}</li>`).join('')}</ul><p>${extra}</p>
+  <div class="row"><button class="btn" id="again">Riprova</button><button class="btn sec" id="cont">Guarda ancora</button><button class="btn sec" id="lv">Esperimenti</button></div>`;
+  $('again').onclick=()=>startMission(mission.ix);$('lv').onclick=showLevels;$('cont').onclick=()=>{$('ovl').hidden=true;mission.days=1e9;sim.run=true;$('bPause').textContent='II';};}
+function missionReport(){const k=mission.key;
+  if(k==='giostra'){const b=probes.filter(p=>p.loops).sort((a,b)=>a.period-b.period)[0];return b?`Giro più veloce: sonda ${b.n}, ${fmt(b.period,1)} giorni a ${fmt(b.spd)} m/s. Le sonde nel collare girano in 3–5 giorni; quelle al centro quasi non si muovono.`:'Nessuna sonda ha completato un giro: prova più vicino al bordo della Macchia, dove il vento è più forte.';}
+  if(k==='pasto'){const a=vort.find(v=>v.fate==='assorbita');return a?`L'ovale ${a.n} è entrata nella Macchia dopo ${fmt((a.tEnd-a.born)/DAY)} giorni.`:'Nessuna ovale assorbita. Le ovali a nord, nel getto verso ovest, arrivano alla Macchia da est; quelle troppo lontane vengono portate via o si sfaldano.';}
+  if(k==='ba'){const m=events.filter(e=>e.k==='merge');return m.length?`Fusioni: ${m.length}. La prima dopo ${fmt(m[0].t/DAY)} giorni.`:'Nessuna fusione. Gli anticicloni si fondono quando sono abbastanza vicini, nella stessa fascia di latitudine.';}
+  if(k==='nuova'){const al=vort.filter(v=>v.alive);return al.length?`Sopravvissuti: ${al.map(v=>`${v.sign>0?'ovale':'ciclone'} ${v.n}, ${fmt(Math.round(v.width/1e5)*100)} km, ${fmt(v.vmax)} m/s`).join('; ')}.`:'Nessun vortice è sopravvissuto. I vortici durano dove il taglio dei getti gira nel loro stesso verso: nell\'emisfero sud gli anticicloni stanno bene tra un getto verso ovest a nord e uno verso est a sud.';}
+  return '';}
+
+/* ---------- menu ---------- */
+function hideAll(){for(const id of ['menu','levels','ovl','side','hud','legend'])$(id).hidden=true;}
+function showMenu(){hideAll();$('menu').hidden=false;mode='menu';mission=null;
+  const tot=Object.values(SAVE.stars).reduce((a,b)=>a+b,0);$('total').textContent=`Stelle: ${tot} su ${MISSIONS.length*3}`;}
+function enterPlay(){hideAll();$('hud').hidden=false;$('side').hidden=false;mode='play';sim.run=true;$('bPause').textContent='II';$('bPause').classList.remove('on');buildSide();physUi();legend();}
+$('mObs').onclick=()=>{mission=null;if(sim.preset==='vuoto'||!grs)loadPreset('oggi');centerOnGrs();tool='sposta';enterPlay();};
+$('mMis').onclick=showLevels;$('lvBack').onclick=showMenu;
+$('mDoc').onclick=()=>{$('teoria').hidden=false;docInit();};$('tClose').onclick=()=>{$('teoria').hidden=true;};
+
+/* ---------- ciclo ---------- */
+let last=performance.now(),fpsT=0,frame=0,simAcc=0,nextStorm=0,spdEma=0;
+/* definizione automatica: parte da 'Bozza' e raddoppia la griglia finche' il dispositivo regge la velocita' scelta */
+const Q={t:0,fdt:.016,cap:LEVELS.length-1,probe:false,capT:0};
+function autoQuality(fdt,want){
+  Q.fdt=Q.fdt*.9+.1*fdt;Q.t+=fdt;if(sim.quality!=='auto')return;
+  if(Q.capT>0){Q.capT-=fdt;if(Q.capT<=0)Q.cap=LEVELS.length-1;}
+  const spd=sim.realSpeed||0;
+  if(Q.probe&&Q.t>2.5){Q.probe=false;
+    if(spd<.55*want||Q.fdt>.045){Q.cap=sim.level-1;Q.capT=40;setQ(sim.level-1);return;}}
+  if(Q.t<2)return;
+  if(sim.level>0&&(Q.fdt>.06||spd<.3*want)){Q.cap=sim.level-1;Q.capT=40;setQ(sim.level-1);return;}
+  if(sim.level<Q.cap&&spd>=.9*want&&Q.fdt<.021){setQ(sim.level+1);Q.probe=true;return;}
+  Q.t=1.2;
+}
+function setQ(L){setLevel(L);Q.t=0;sim.frameSteps=Math.max(1,Math.round(sim.frameSteps/4));spdEma=0;chips();const e=$('qName');if(e)e.textContent=qLabel();}
+function qLabel(){const l=LEVELS[sim.level];return `${l.name} · ${l.nx}×${l.ny}`;}
+function loop(now){
+  const fdt=Math.min(.1,(now-last)/1000);last=now;frame++;
+  if(sim.run&&(mode==='play'||mode==='menu')){
+    const target=(mode==='menu'?1.5:SPEEDS[sim.speedIx])*DAY*fdt;
+    /* adatta i passi al tempo di disegno */
+    const need=Math.ceil(target/sim.dt);
+    if(fdt>.026&&sim.frameSteps>1)sim.frameSteps--;else if(fdt<.019&&sim.frameSteps<60&&need>=sim.frameSteps)sim.frameSteps++;
+    const n=Math.max(1,Math.min(sim.frameSteps,need));
+    for(let k=0;k<n;k++){stepOnce();if(sim.trAcc>=Math.max(600,sim.dt)){advectTracers(sim.trAcc);sim.trAcc=0;}}
+    advanceProbes(n*sim.dt);
+    if(sim.conv){nextStorm-=n*sim.dt;while(nextStorm<0){storm();nextStorm+=DAY/3*(0.4+1.2*Math.random());}}
+    spdEma=spdEma*.95+.05*(n*sim.dt/DAY/Math.max(fdt,1e-3));sim.realSpeed=spdEma;
+    if(frame%12===0){trackAll();if(mode==='play'){chips();checkMission();if(mission)objectives();}}
+    autoQuality(fdt,mode==='menu'?1.5:SPEEDS[sim.speedIx]);
+  }
+  render();drawFx();
+  requestAnimationFrame(loop);
+}
+if(OK){try{initGL();resize();loadPreset('oggi');centerOnGrs();showMenu();requestAnimationFrame(loop);}catch(e){console.error(e);$('err').hidden=false;$('menu').hidden=true;}}
+
+/* ---------- Come funziona: tabella e laboratorio ---------- */
+let docReady=false;
+function docInit(){
+  const f=2*J.OM*Math.sin(22.3*DEG), beta=2*J.OM*Math.cos(22.3*DEG)/J.R;
+  const rows=[['Raggio medio di Giove',fmt(J.R/1000)+' km','Distanze sulla sfera'],
+   ['Periodo di rotazione','9 h 55 min 30 s (Ω = 1,7585·10⁻⁴ s⁻¹)','Forza di Coriolis, 2,4 volte quella della Terra'],
+   ['Gravità alla quota delle nubi','24,79 m/s²','Con la stratificazione dà la gravità ridotta g′'],
+   ['Schiacciamento ai poli','6,5 %','Forma del pianeta nella vista "Pianeta"'],
+   ['f a 22,3° S (latitudine della Macchia)',fmt(Math.abs(f)*1e4,3)+'·10⁻⁴ s⁻¹ (negativo a sud)','Parametro di Coriolis'],
+   ['β a 22,3° S',fmt(beta*1e12,2)+'·10⁻¹² m⁻¹s⁻¹','Variazione di f con la latitudine: onde di Rossby e deriva dei vortici'],
+   ['Raggio di deformazione L_d',fmt(sim.Ld/1000)+' km (regolabile 800–3200)','Dimensione oltre la quale la rotazione domina la stratificazione'],
+   ['Velocità delle onde di gravità c = |f| L_d',fmt(Math.abs(f)*sim.Ld)+' m/s','Fissa il passo di calcolo'],
+   ['Getti ai bordi della Macchia','−56 m/s a 19,7° S; +46 m/s a 26,5° S','Il taglio che alimenta la Macchia'],
+   ['Macchia oggi (scenario)','14 000 × 10 500 km, vento 140 m/s','Condizione iniziale'],
+   ['Numero di Rossby della Macchia','≈ 0,2','Vortice quasi geostrofico'],
+   ['Numero di Reynolds reale','≈ 10¹³','Impossibile da risolvere direttamente: si usa l\'iperviscosità'],
+   ['Griglia del solutore',`${G.NX} × ${G.NY} celle adesso, ~${fmt(J.R*Math.cos(22*DEG)*G.DLAM/1000)} km (da 192 × 64 a 1536 × 512)`,'Definizione progressiva, scelta in base al dispositivo'],
+   ['Getti profondi',`${fmt(sim.alpha*100)}% dei getti visibili`,'Strato profondo in movimento, come indicano le misure di gravità di Juno'],
+   ['Passo di tempo',fmt(sim.dt)+' s','Runge–Kutta del 3° ordine, stabile per onde e vento']];
+  $('numTable').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+  if(!docReady){docReady=true;kelvinUi();addEventListener('resize',()=>{if(!$('teoria').hidden)kelvin();});}
+  kelvin();
+}
+function sci(x){const e=Math.floor(Math.log10(Math.abs(x))),m=x/10**e;return fmt(m,1)+'·10'+(e<0?'⁻':'')+String(Math.abs(e)).split('').map(d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join('');}
+const KPRE=[{n:'Fig. 1: bordo, onda sonora',L:9000,V:140,S:-30,W:0,I:'d',T:62},{n:'Fig. 2: λ = L/300',L:9000,V:140,S:-30,W:100,I:'d',T:62},
+ {n:'Fig. 3: bordo, velocità',L:9000,V:140,S:-30,W:0,I:'ux',T:62},{n:'Fig. 4: interno',L:6000,V:140,S:30,W:0,I:'d',T:80},{n:'Fig. 5: battimenti',L:6000,V:140,S:30,W:0,I:'uy',T:80}];
+function kelvinUi(){$('kPre').innerHTML=KPRE.map((p,i)=>`<button class="tab" data-i="${i}">${p.n}</button>`).join('');
+  $('kPre').querySelectorAll('button').forEach(b=>b.onclick=()=>{const p=KPRE[+b.dataset.i];$('kL').value=p.L;$('kV').value=p.V;$('kS').value=p.S;$('kW').value=p.W;$('kI').value=p.I;$('kT').value=p.T;kelvin();
+    $('kPre').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));});
+  for(const id of ['kL','kV','kS','kW','kT','kI'])$(id).oninput=()=>{$('kPre').querySelectorAll('button').forEach(x=>x.classList.remove('on'));kelvin();};}
+function kelvin(){
+  const L=+$('kL').value*1000, v=+$('kV').value, dv=+$('kS').value*1e-6, frac=1000-700*(+$('kW').value/100), lam=L/frac, Cs=800;
+  const hours=Math.pow(10,-0.3+(+$('kT').value)/100*2.3); // da 0,5 ore a 100 ore
+  $('kLo').textContent=fmt(L/1000)+' km';$('kVo').textContent=v+' m/s';$('kSo').textContent=(dv===0?'0':sci(dv))+' s⁻¹';
+  $('kWo').textContent='L/'+fmt(frac)+' = '+fmt(lam/1000,1)+' km';$('kTo').textContent=hours<10?fmt(hours,1)+' ore':fmt(hours)+' ore';
+  const sc=2*Math.PI/lam*Cs, a1=-(v/L)/sc, a2=dv/sc, G2=-a1*a2;
+  const init=$('kI').value; let y=[init==='ux'?2e-5:0,init==='uy'?2e-5:0,init==='d'?2e-5:0,1,1];
+  const f=y=>[-a1*y[1]+y[3]*y[2],-a2*y[0]+y[4]*y[2],-(y[3]*y[0]+y[4]*y[1]),-a2*y[4],-a1*y[3]];
+  const E0=(y[0]*y[0]+y[1]*y[1]+y[2]*y[2])/2, T=hours*3600*sc;
+  const NB=600, eB=new Float64Array(NB), dMx=new Float64Array(NB).fill(-1e9), dMn=new Float64Array(NB).fill(1e9);
+  let t=0,steps=0,Emax=1,Ecur=1; const y1=new Float64Array(5),y2=new Float64Array(5),y3=new Float64Array(5);
+  while(t<T&&steps<4e6){const kk=Math.hypot(y[3],y[4]);const h=Math.min(.12/kk,T-t);
+    const a=f(y);for(let i=0;i<5;i++)y1[i]=y[i]+h/2*a[i];const b=f(y1);for(let i=0;i<5;i++)y2[i]=y[i]+h/2*b[i];const c=f(y2);for(let i=0;i<5;i++)y3[i]=y[i]+h*c[i];const d=f(y3);
+    for(let i=0;i<5;i++)y[i]+=h/6*(a[i]+2*b[i]+2*c[i]+d[i]);t+=h;steps++;
+    Ecur=(y[0]*y[0]+y[1]*y[1]+y[2]*y[2])/2/E0;if(Ecur>Emax)Emax=Ecur;
+    const bi=Math.min(NB-1,Math.floor(t/T*NB));eB[bi]=Ecur;if(y[2]>dMx[bi])dMx[bi]=y[2];if(y[2]<dMn[bi])dMn[bi]=y[2];}
+  const done=t>=T*0.999;
+  const cvk=$('kg'),r=cvk.getBoundingClientRect(),dp=Math.min(devicePixelRatio||1,2);cvk.width=r.width*dp;cvk.height=r.height*dp;
+  const g=cvk.getContext('2d');g.setTransform(dp,0,0,dp,0,0);const Wd=r.width,Hd=r.height,ml=48,mr=12,gap=26;
+  g.clearRect(0,0,Wd,Hd);g.font='12px system-ui';
+  const h1=(Hd-gap-24)*.55,h2=(Hd-gap-24)-h1,top2=10+h1+gap;
+  let eMx=1;for(let i=0;i<NB;i++)if(eB[i]>eMx)eMx=eB[i];eMx*=1.08;let dA=1e-12;for(let i=0;i<NB;i++){if(dMx[i]>-1e8)dA=Math.max(dA,Math.abs(dMx[i]),Math.abs(dMn[i]));}
+  const X=i=>ml+(Wd-ml-mr)*i/(NB-1);
+  g.strokeStyle='rgba(255,255,255,.12)';g.fillStyle='#a7aebb';
+  for(let q=0;q<=4;q++){const yy=10+h1*(1-q/4);g.beginPath();g.moveTo(ml,yy);g.lineTo(Wd-mr,yy);g.stroke();g.fillText(fmt(eMx*q/4,eMx<5?1:0),6,yy+4);}
+  g.beginPath();g.moveTo(ml,top2+h2/2);g.lineTo(Wd-mr,top2+h2/2);g.stroke();
+  g.strokeStyle='#ff9a62';g.lineWidth=2;g.beginPath();let st=false;for(let i=0;i<NB;i++){if(!eB[i])continue;const yy=10+h1*(1-eB[i]/eMx);st?g.lineTo(X(i),yy):(g.moveTo(X(i),yy),st=true);}g.stroke();
+  g.fillStyle='rgba(143,211,255,.85)';for(let i=0;i<NB;i++){if(dMx[i]<-1e8)continue;const a=top2+h2/2-dMx[i]/dA*h2/2,b=top2+h2/2-dMn[i]/dA*h2/2;g.fillRect(X(i)-.6,a,1.4,Math.max(1,b-a));}
+  g.fillStyle='#ff9a62';g.fillText('E/E₀',ml+6,24);g.fillStyle='#8fd3ff';g.fillText('densità d (onda sonora)',ml+6,top2+12);
+  g.fillStyle='#a7aebb';g.fillText('0',ml,Hd-6);g.textAlign='right';g.fillText((hours<10?fmt(hours,1):fmt(hours))+' ore',Wd-mr,Hd-6);g.textAlign='left';
+  const tauK=1/Math.sqrt(Math.abs(G2))/sc/3600;
+  $('kInfo').innerHTML=`Γ² = ${sci(G2)}: ${G2<0?`<b>regime esponenziale</b>. |k| cresce con tempo caratteristico ${fmt(tauK,1)} ore e il disturbo si accorcia.`:G2>0?`<b>regime armonico</b>. k ruota e torna indietro con periodo ${fmt(2*Math.PI*tauK/24,1)} giorni.`:'nessun taglio.'}
+   Alla fine l'energia vale <b>${fmt(Ecur,Ecur<10?2:0)} volte</b> quella iniziale (massimo ${fmt(Emax,Emax<10?2:0)}), con |k| = ${fmt(Math.hypot(y[3],y[4]),1)} volte il valore iniziale.${done?'':' Il calcolo si è fermato prima della fine perché il disturbo è diventato troppo corto.'}`;
+}
+</script>
+</body>
+</html>
