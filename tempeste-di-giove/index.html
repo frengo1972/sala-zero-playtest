@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jupiter Storms</title>
-<meta name="game-version" content="0.2.1">
+<meta name="game-version" content="0.2.2">
 <meta name="description" content="Explore Jupiter and the Great Red Spot in an interactive atmospheric simulation.">
 <style>
 /* VOICE: laboratorio di planetologia: il pianeta è il protagonista, l'interfaccia è vetro fumé con i numeri veri.
@@ -279,7 +279,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
       <button class="mode" id="mDoc"><span class="ic">∂</span><b data-jove-en="How it works">Come funziona</b><span data-jove-en="Explore the equations, physical parameters and the shear instability lab.">Le equazioni, i numeri di Giove, perché la viscosità vera non serve, il laboratorio dell'instabilità di taglio.</span></button>
     </div>
     <p class="mut" id="total"></p>
-    <p class="mut" data-jove-en="Version 0.2.1 · Progress is saved on this device.">Versione 0.2.1 · Gioco per tutti, i progressi restano su questo dispositivo.</p>
+    <p class="mut" data-jove-en="Version 0.2.2 · Progress is saved on this device.">Versione 0.2.2 · Gioco per tutti, i progressi restano su questo dispositivo.</p>
   </div>
 </section>
 
@@ -303,6 +303,8 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
     <div class="sec" data-jove-en="Tool">Strumento</div>
     <div class="seg" id="tools"></div>
     <div id="toolOpts"></div>
+    <div class="orow"><label for="grsCompare" data-jove-en="A–E comparison">Confronto A–E</label><input id="grsCompare" type="checkbox"></div>
+    <output id="grsCompareReadout" class="mut" aria-live="off" hidden></output>
     <div class="sec" data-jove-en="Display">Mostra</div>
     <div class="seg" id="layers"></div>
     <div class="orow"><label for="rSpeed" data-jove-en="Time speed">Velocità del tempo</label><input type="range" id="rSpeed" min="0" max="5" step="1" value="2"><output id="oSpeed"></output></div>
@@ -344,7 +346,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
       <li data-jove-en="D is dissipation at the smallest grid scales (see section 3).">D è la dissipazione alle scale più piccole della griglia (iperviscosità, sezione 3).</li>
     </ul>
     <p data-jove-en="Juno gravity measurements show that Jupiter’s zonal jets extend to a depth of roughly 3,000 km. In this model, the deep flow is parameterized as a multiple of the cloud-top jets plus the long Rossby-wave speed, βL&lt;sub&gt;d&lt;/sub&gt;². The Deep jets control changes this multiplier. The deep flow affects the stability and drift of the Great Red Spot.">Sotto lo strato attivo l'atmosfera profonda non è ferma: le misure di gravità della sonda Juno (2018) mostrano che i getti continuano fino a circa 3000 km di profondità. Nel modello lo strato profondo scorre con i getti visibili più la velocità delle onde di Rossby lunghe, βL<sub>d</sub>² ≈ 18 m/s: è una taratura, come quella di Dowling e Ingersoll, che porta la deriva della Macchia verso ovest a pochi decimi di grado al giorno, vicino a quella osservata. Il comando "Getti profondi" regola questa velocità (predefinito 100%). Questo stabilizza la Macchia, come avevano trovato Dowling e Ingersoll (1989). Con lo strato profondo fermo (α = 0) la Macchia si inclina, si allunga e genera cicloni attorno: prova a vederlo nell'Osservatorio.</p>
-    <p data-jove-en="The GPU solves the flow in a band 10° north and south of 22.3° S, from 32.3° S to 12.3° S, across all 360° of longitude. Disturbances that cross the map seam remain in the calculation and can meet the vortex again if the flow carries them there. The solver uses an Arakawa C grid and third-order Runge–Kutta time stepping. Resolution starts at 512 × 32 cells and can increase to 1,024 × 64, 2,048 × 128 or 4,096 × 256 without restarting the simulated flow.">Il calcolo usa la scheda grafica e copre 360° di longitudine, da 32,3° S a 12,3° S. Le perturbazioni attraversano il bordo periodico e possono incontrare di nuovo il vortice. Lo schema è quello di Arakawa C, con integrazione Runge–Kutta del terzo ordine. La <b>definizione è progressiva</b>: si parte da 512 × 32 celle e la griglia può passare a 1024 × 64, 2048 × 128 o 4096 × 256 senza ricominciare.</p>
+    <p data-jove-en="The GPU solves the flow in a band 10° north and south of 22.4° S, from 32.4° S to 12.4° S, across all 360° of longitude. Disturbances that cross the map seam remain in the calculation and can meet the vortex again if the flow carries them there. The solver uses an Arakawa C grid and third-order Runge–Kutta time stepping. Resolution starts at 512 × 32 cells and can increase to 1,024 × 64, 2,048 × 128 or 4,096 × 256 without restarting the simulated flow.">Il calcolo usa la scheda grafica e copre 360° di longitudine, da 32,4° S a 12,4° S. Le perturbazioni attraversano il bordo periodico e possono incontrare di nuovo il vortice. Lo schema è quello di Arakawa C, con integrazione Runge–Kutta del terzo ordine. La <b>definizione è progressiva</b>: si parte da 512 × 32 celle e la griglia può passare a 1024 × 64, 2048 × 128 o 4096 × 256 senza ricominciare.</p>
 
     <h3 id="t2" data-jove-en="2. Jupiter’s parameters in the solver">2. I numeri di Giove usati dal solutore</h3>
     <div class="scroll"><table>
@@ -369,6 +371,17 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
 
     <p data-jove-en="The dark incoming lane at about 20° S follows the westward South Equatorial Belt jet. East is to the right in the close-up. At about 25°–26° S, the tracer model transfers some red pigment from the vortex rim to the eastward flow. This represents occasional shedding into the clouds and subsequent transport, rather than a permanent deposit or a prediction of each observed flake.">La banda scura in ingresso, attorno ai 20° S, segue verso ovest il getto al bordo sud della Fascia Equatoriale Sud. Nel primo piano l’est è a destra. Attorno ai 25°–26° S il modello trasferisce parte del tracciante rosso dal bordo della Macchia alla corrente verso est. Rappresenta un rilascio episodico nelle nubi e il successivo trasporto del materiale.</p>
     <p><a href="https://doi.org/10.1029/2020JE006686">Sánchez-Lavega et al. (2021)</a> · <a href="https://mathphys.uva.es/files/2021/12/JGRPlanets-2021-Anguiano%E2%80%90Arteaga.pdf">Anguiano-Arteaga et al. (2021)</a></p>
+
+    <h3 id="compare-ae" data-jove-en="A–E · Observed cloud patterns">A–E · Configurazioni osservate</h3>
+    <ul>
+      <li data-jove-en="&lt;b&gt;A · Inflow&lt;/b&gt; The dark, nearly straight lane east of the Spot in both maps approaches along the westward jet near 19.5°–20° S."><b>A · Ingresso</b> La corsia scura a est, quasi rettilinea in entrambe le immagini, si avvicina sul getto verso ovest a circa 19,5°–20° S.</li>
+      <li data-jove-en="&lt;b&gt;B · Chimney&lt;/b&gt; A pale channel near the northern rim is the candidate. Image 3 shows the oblique northwest connection more clearly. The actual opening cannot be confirmed from these crops."><b>B · Camino</b> Il canale chiaro presso il bordo settentrionale è il candidato. Nella 3 risalta maggiormente il raccordo obliquo a nord-ovest. L’apertura effettiva non è risolvibile con certezza.</li>
+      <li data-jove-en="&lt;b&gt;C · Hook&lt;/b&gt; Following the supplied sketch, the candidate is the filament curling under the west flank. It is faint in image 2 and clearer in image 3. Its identity as the BAA’s Hook is uncertain."><b>C · Uncino</b> Seguendo lo schema allegato, il candidato è il filamento che curva sotto il fianco occidentale. È debole nella 2 e più leggibile nella 3. L’identificazione con l’Hook della BAA resta incerta.</li>
+      <li data-jove-en="&lt;b&gt;D · Wake&lt;/b&gt; Oblique folds and bright cells west and northwest mark the wake. They are clearer in image 3 and distinct from the white ovals A3–A8 well to the south."><b>D · Scia</b> A ovest e nord-ovest, pieghe e celle chiare oblique marcano la scia. Nella 3 la serie è più netta e separabile dalle ovali A3–A8 molto più a sud.</li>
+      <li data-jove-en="&lt;b&gt;E · Great Red Spot&lt;/b&gt; The orange oval is clear in both, near 76° W in System III, with a bright collar. The preset starts at 22.4° S."><b>E · Grande Macchia Rossa</b> L’ovale arancio è evidente in entrambe, vicino a 76° O nel Sistema III, circondato da un collare chiaro. Il preset parte a 22,4° S.</li>
+    </ul>
+    <p data-jove-en="In the A–E preset, a pale channel, a curved collar filament and oblique wake ridges initialise the cloud tracers. Weak alternating vortices seed the wake. The traces then move with the rotating shallow-water solver. Use A–E comparison to locate the features and compare RMS cross-flow speed in equal latitude ranges east and west. The two supplied map crops are compared visually and do not establish a time sequence.">Nel preset A–E un canale chiaro, un filamento curvo e le pieghe oblique inizializzano i traccianti delle nubi. Vortici deboli alternati inizializzano la scia. Il solutore ad acque basse in rotazione trasporta poi il materiale. Con «Confronto A–E» si localizzano le zone e si confronta la velocità trasversale RMS nelle stesse fasce di latitudine a est e a ovest. Le due mappe fornite sono confrontate visivamente e non costituiscono una sequenza temporale verificata.</p>
+    <p><a href="https://doi.org/10.3847/PSJ/ad71d1">Simon et al. (2024), Fig. 1</a> · <a href="https://britastro.org/section_information_/jupiter-section-overview/baa-guide-to-jupiter">BAA Jupiter guide</a></p>
 
     <h3 id="t6" data-jove-en="6. Shear instability lab: Gutishvili and Osmanov">6. Laboratorio: l'instabilità di taglio di Gutishvili e Osmanov</h3>
     <p data-jove-en="Gutishvili and Osmanov (2018, arXiv:1812.07541) describe disturbances of the Great Red Spot by linearizing the fluid and continuity equations about the mean flow. They estimate that viscosity matters below about 1.4 × 10&lt;sup&gt;−4&lt;/sup&gt; cm. At distance L from the centre, wind speed v(r) defines this shear matrix.">Gutishvili e Osmanov (2018, arXiv:1812.07541) studiano i disturbi nel flusso della Macchia con le equazioni di Navier–Stokes e di continuità, linearizzate attorno al moto medio. La viscosità vera, calcolano, conta solo sotto 1,4·10⁻⁴ cm: per tutto il resto si può trascurare (è lo stesso argomento della sezione 3). In un punto a distanza L dal centro il vento v(r) gira attorno alla Macchia e la matrice di taglio è</p>
@@ -438,7 +451,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
 'use strict';
 const $=id=>document.getElementById(id);
 
-const joveWords={"Bozza":"Coarse","Media":"Medium","Alta":"High","Massima":"Maximum","Giove oggi":"Hubble · 10 Dec 2023","Giove 1880":"Jupiter in 1880","Ovali bianche":"White ovals","Senza Macchia":"No Great Red Spot","Sposta":"Pan","Sonda":"Probe","Ovale":"Oval","Ciclone":"Cyclone","Temporale":"Storm","Nubi":"Clouds","Vorticità":"Vorticity","Vento":"Wind","Pressione":"Pressure","Tempo":"Time","Macchia, larghezza":"Spot width","Vento max":"Peak wind","Macchia":"Spot","Fuori vista":"Out of view","Deriva":"Drift","In ricerca":"Searching","Segnale perso":"Signal lost","Velocità":"Speed","Griglia":"Grid","Vorticità relativa ζ/|f|":"Relative vorticity ζ/|f|","ciclone −0,45":"cyclone −0.45","anticiclone +0,45":"anticyclone +0.45","Velocità del vento":"Wind speed","Spessore dello strato (pressione)":"Layer thickness (pressure)","Larghezza":"Width","Vento nel collare":"Collar wind","Un anticiclone: nell'emisfero sud gira in senso antiorario, come la Macchia.":"An anticyclone spins counterclockwise in the southern hemisphere, like the Great Red Spot.","Un ciclone gira in senso opposto alla Macchia.":"A cyclone spins in the opposite direction to the Spot.","Osservatorio":"Observatory","Primo piano":"Close-up","Pianeta":"Planet","spento":"off"," giorni/s":" days/s"," mesi":" months"," anno":" year"," anni":" years"," ore":" hours","Ovale ":"Oval ","Ciclone ":"Cyclone ","ovale":"oval","ciclone":"cyclone","Sonda ":"Probe "," rilasciata":" released"," creato":" created","Nuovo raggio di deformazione: ricomincio lo scenario":"Restarting the scenario with the new deformation radius","Strato profondo che si muove con i getti: ":"Deep layer moving with the jets: ","Strato profondo fermo: guarda che cosa succede alla Macchia":"Deep layer at rest. Watch what happens to the Spot.","Rotazione accesa":"Rotation on","Senza rotazione: niente Coriolis, niente getti in equilibrio":"Rotation off. Coriolis no longer balances the jets.","Fuori dalla zona simulata":"Outside the simulated band","La giostra rossa":"A loop around the Spot","Pasto per la Macchia":"Feed the Spot","Nasce un'ovale":"An oval is born","Una macchia nuova":"A new spot","Lascia le sonde dentro la Macchia e falle girare con il vento. Il vento più forte è nel collare, vicino al bordo; il centro è quasi fermo.":"Release probes inside the Spot and let the wind carry them. The strongest winds are in the collar, while the centre is almost at rest.","Le osservazioni mostrano che la Macchia \"mangia\" i vortici più piccoli che arrivano da est lungo il getto a nord. Crea un'ovale (anticiclone) che venga assorbita entro 150 giorni.":"Observations show that the Spot can absorb smaller vortices arriving from the east along its northern jet. Create an anticyclonic oval that it absorbs within 150 days.","Tra il 1998 e il 2000 tre ovali bianche a 33° sud si fusero in una sola, l'Ovale BA. Metti fino a quattro ovali e falle fondere tra loro (non con la Macchia).":"From 1998 to 2000, three white ovals near 33° S merged to form Oval BA. Deploy up to four ovals and merge them with each other, keeping them clear of the Spot.","Giove senza la Grande Macchia. Scegli dimensioni, vento e latitudine e crea un vortice che sopravviva un anno. Dove e di che segno deve girare per durare?":"Start with Jupiter without the Great Red Spot. Choose a size, wind speed and latitude, and create a vortex that survives one year.","Una sonda compie un giro completo":"A probe completes one orbit","Un giro in meno di 4,5 giorni":"An orbit takes less than 4.5 days","Tre sonde diverse compiono almeno un giro":"Three probes each complete an orbit","Un'ovale assorbita dalla Macchia":"The Spot absorbs an oval","Assorbita usando al massimo 2 ovali":"Absorption using at most two ovals","Assorbita al primo tentativo":"Absorption on the first attempt","Due ovali si fondono":"Two ovals merge","Una fusione entro 120 giorni":"A merger within 120 days","Tre ovali diventano una sola":"Three ovals merge into one","Un vortice è vivo dopo un anno":"A vortex survives one year","Largo almeno 8.000 km dopo un anno":"At least 8,000 km wide after one year","Largo almeno 8.000 km con vento ≥ 100 m/s":"At least 8,000 km wide with winds of at least 100 m/s","Nessuna sonda ha completato un giro: prova più vicino al bordo della Macchia, dove il vento è più forte.":"No probe completed an orbit. Release one nearer the faster outer collar.","Nessuna ovale assorbita. Le ovali a nord, nel getto verso ovest, arrivano alla Macchia da est; quelle troppo lontane vengono portate via o si sfaldano.":"No oval was absorbed. Start in the northern westward jet and east of the Spot, so the jet carries the oval towards it.","Nessuna fusione. Gli anticicloni si fondono quando sono abbastanza vicini, nella stessa fascia di latitudine.":"No merger occurred. Place anticyclones closer together at similar latitudes.","Nessun vortice è sopravvissuto. I vortici durano dove il taglio dei getti gira nel loro stesso verso: nell'emisfero sud gli anticicloni stanno bene tra un getto verso ovest a nord e uno verso est a sud.":"No vortex survived. Southern anticyclones tend to last where background shear supports their rotation, between westward flow to the north and eastward flow to the south.","Raggio medio di Giove":"Jupiter’s mean radius","Distanze sulla sfera":"Distance on the sphere","Periodo di rotazione":"Rotation period","9 h 55 min 30 s (Ω = 1,7585·10⁻⁴ s⁻¹)":"9 h 55 min 30 s (Ω = 1.7585 × 10⁻⁴ s⁻¹)","Forza di Coriolis, 2,4 volte quella della Terra":"Coriolis force and rotation rate","Gravità alla quota delle nubi":"Gravity at cloud level","24,79 m/s²":"24.79 m/s²","Con la stratificazione dà la gravità ridotta g′":"Combined with stratification to give reduced gravity g′","Schiacciamento ai poli":"Oblateness","6,5 %":"6.5%","Forma del pianeta nella vista \"Pianeta\"":"Shape in the planet view","f a 22,3° S (latitudine della Macchia)":"f at 22.3° S (band centre)","Parametro di Coriolis":"Coriolis parameter","·10⁻⁴ s⁻¹ (negativo a sud)":" × 10⁻⁴ s⁻¹ (negative in the south)","β a 22,3° S":"β at 22.3° S","Variazione di f con la latitudine: onde di Rossby e deriva dei vortici":"Controls Rossby waves and influences vortex drift","Raggio di deformazione L_d":"Deformation radius L_d"," km (regolabile 800–3200)":" km (adjustable from 800 to 3,200)","Dimensione oltre la quale la rotazione domina la stratificazione":"Scale at which rotation and stratification matter together","Velocità delle onde di gravità c = |f| L_d":"Gravity-wave speed c = |f| L_d","Fissa il passo di calcolo":"Constrains the time step","Getti ai bordi della Macchia":"Jets beside the Spot","−56 m/s a 19,7° S; +46 m/s a 26,5° S":"−56 m/s at 19.7° S and +46 m/s at 26.5° S","Il taglio che alimenta la Macchia":"Background shear around the Spot","Macchia oggi (scenario)":"Great Red Spot today","14 000 × 10 500 km, vento 140 m/s":"Hubble 2023 geometry and a prescribed collar wind","Condizione iniziale":"Initial condition","Numero di Rossby della Macchia":"Great Red Spot Rossby number","≈ 0,2":"≈ 0.2","Vortice quasi geostrofico":"Nearly geostrophic vortex","Numero di Reynolds reale":"Physical Reynolds number","Impossibile da risolvere direttamente: si usa l'iperviscosità":"Direct resolution is impractical. The solver uses hyperviscosity.","Griglia del solutore":"Solver grid","Definizione progressiva, scelta in base al dispositivo":"Resolution adapts to the device","Getti profondi":"Deep jets","Strato profondo in movimento, come indicano le misure di gravità di Juno":"Parameterized deep flow motivated by Juno gravity measurements","Passo di tempo":"Time step","Runge–Kutta del 3° ordine, stabile per onde e vento":"Third-order Runge–Kutta with a stability limit based on waves and wind","Fig. 1: bordo, onda sonora":"Fig. 1: outer edge, sound wave","Fig. 3: bordo, velocità":"Fig. 3: outer edge, velocity","Fig. 4: interno":"Fig. 4: interior","Fig. 5: battimenti":"Fig. 5: beating","densità d (onda sonora)":"density d (sound wave)","nessun taglio.":"no shear."};
+const joveWords={"Bozza":"Coarse","Media":"Medium","Alta":"High","Massima":"Maximum","Giove oggi":"Hubble · 10 Dec 2023","Giove 1880":"Jupiter in 1880","Ovali bianche":"White ovals","Senza Macchia":"No Great Red Spot","Sposta":"Pan","Sonda":"Probe","Ovale":"Oval","Ciclone":"Cyclone","Temporale":"Storm","Nubi":"Clouds","Vorticità":"Vorticity","Vento":"Wind","Pressione":"Pressure","Tempo":"Time","Macchia, larghezza":"Spot width","Vento max":"Peak wind","Macchia":"Spot","Fuori vista":"Out of view","Deriva":"Drift","In ricerca":"Searching","Segnale perso":"Signal lost","Velocità":"Speed","Griglia":"Grid","Vorticità relativa ζ/|f|":"Relative vorticity ζ/|f|","ciclone −0,45":"cyclone −0.45","anticiclone +0,45":"anticyclone +0.45","Velocità del vento":"Wind speed","Spessore dello strato (pressione)":"Layer thickness (pressure)","Larghezza":"Width","Vento nel collare":"Collar wind","Un anticiclone: nell'emisfero sud gira in senso antiorario, come la Macchia.":"An anticyclone spins counterclockwise in the southern hemisphere, like the Great Red Spot.","Un ciclone gira in senso opposto alla Macchia.":"A cyclone spins in the opposite direction to the Spot.","Osservatorio":"Observatory","Primo piano":"Close-up","Pianeta":"Planet","spento":"off"," giorni/s":" days/s"," mesi":" months"," anno":" year"," anni":" years"," ore":" hours","Ovale ":"Oval ","Ciclone ":"Cyclone ","ovale":"oval","ciclone":"cyclone","Sonda ":"Probe "," rilasciata":" released"," creato":" created","Nuovo raggio di deformazione: ricomincio lo scenario":"Restarting the scenario with the new deformation radius","Strato profondo che si muove con i getti: ":"Deep layer moving with the jets: ","Strato profondo fermo: guarda che cosa succede alla Macchia":"Deep layer at rest. Watch what happens to the Spot.","Rotazione accesa":"Rotation on","Senza rotazione: niente Coriolis, niente getti in equilibrio":"Rotation off. Coriolis no longer balances the jets.","Fuori dalla zona simulata":"Outside the simulated band","La giostra rossa":"A loop around the Spot","Pasto per la Macchia":"Feed the Spot","Nasce un'ovale":"An oval is born","Una macchia nuova":"A new spot","Lascia le sonde dentro la Macchia e falle girare con il vento. Il vento più forte è nel collare, vicino al bordo; il centro è quasi fermo.":"Release probes inside the Spot and let the wind carry them. The strongest winds are in the collar, while the centre is almost at rest.","Le osservazioni mostrano che la Macchia \"mangia\" i vortici più piccoli che arrivano da est lungo il getto a nord. Crea un'ovale (anticiclone) che venga assorbita entro 150 giorni.":"Observations show that the Spot can absorb smaller vortices arriving from the east along its northern jet. Create an anticyclonic oval that it absorbs within 150 days.","Tra il 1998 e il 2000 tre ovali bianche a 33° sud si fusero in una sola, l'Ovale BA. Metti fino a quattro ovali e falle fondere tra loro (non con la Macchia).":"From 1998 to 2000, three white ovals near 33° S merged to form Oval BA. Deploy up to four ovals and merge them with each other, keeping them clear of the Spot.","Giove senza la Grande Macchia. Scegli dimensioni, vento e latitudine e crea un vortice che sopravviva un anno. Dove e di che segno deve girare per durare?":"Start with Jupiter without the Great Red Spot. Choose a size, wind speed and latitude, and create a vortex that survives one year.","Una sonda compie un giro completo":"A probe completes one orbit","Un giro in meno di 4,5 giorni":"An orbit takes less than 4.5 days","Tre sonde diverse compiono almeno un giro":"Three probes each complete an orbit","Un'ovale assorbita dalla Macchia":"The Spot absorbs an oval","Assorbita usando al massimo 2 ovali":"Absorption using at most two ovals","Assorbita al primo tentativo":"Absorption on the first attempt","Due ovali si fondono":"Two ovals merge","Una fusione entro 120 giorni":"A merger within 120 days","Tre ovali diventano una sola":"Three ovals merge into one","Un vortice è vivo dopo un anno":"A vortex survives one year","Largo almeno 8.000 km dopo un anno":"At least 8,000 km wide after one year","Largo almeno 8.000 km con vento ≥ 100 m/s":"At least 8,000 km wide with winds of at least 100 m/s","Nessuna sonda ha completato un giro: prova più vicino al bordo della Macchia, dove il vento è più forte.":"No probe completed an orbit. Release one nearer the faster outer collar.","Nessuna ovale assorbita. Le ovali a nord, nel getto verso ovest, arrivano alla Macchia da est; quelle troppo lontane vengono portate via o si sfaldano.":"No oval was absorbed. Start in the northern westward jet and east of the Spot, so the jet carries the oval towards it.","Nessuna fusione. Gli anticicloni si fondono quando sono abbastanza vicini, nella stessa fascia di latitudine.":"No merger occurred. Place anticyclones closer together at similar latitudes.","Nessun vortice è sopravvissuto. I vortici durano dove il taglio dei getti gira nel loro stesso verso: nell'emisfero sud gli anticicloni stanno bene tra un getto verso ovest a nord e uno verso est a sud.":"No vortex survived. Southern anticyclones tend to last where background shear supports their rotation, between westward flow to the north and eastward flow to the south.","Raggio medio di Giove":"Jupiter’s mean radius","Distanze sulla sfera":"Distance on the sphere","Periodo di rotazione":"Rotation period","9 h 55 min 30 s (Ω = 1,7585·10⁻⁴ s⁻¹)":"9 h 55 min 30 s (Ω = 1.7585 × 10⁻⁴ s⁻¹)","Forza di Coriolis, 2,4 volte quella della Terra":"Coriolis force and rotation rate","Gravità alla quota delle nubi":"Gravity at cloud level","24,79 m/s²":"24.79 m/s²","Con la stratificazione dà la gravità ridotta g′":"Combined with stratification to give reduced gravity g′","Schiacciamento ai poli":"Oblateness","6,5 %":"6.5%","Forma del pianeta nella vista \"Pianeta\"":"Shape in the planet view","f a 22,4° S (latitudine della Macchia)":"f at 22.4° S (band centre)","Parametro di Coriolis":"Coriolis parameter","·10⁻⁴ s⁻¹ (negativo a sud)":" × 10⁻⁴ s⁻¹ (negative in the south)","β a 22,4° S":"β at 22.4° S","Variazione di f con la latitudine: onde di Rossby e deriva dei vortici":"Controls Rossby waves and influences vortex drift","Raggio di deformazione L_d":"Deformation radius L_d"," km (regolabile 800–3200)":" km (adjustable from 800 to 3,200)","Dimensione oltre la quale la rotazione domina la stratificazione":"Scale at which rotation and stratification matter together","Velocità delle onde di gravità c = |f| L_d":"Gravity-wave speed c = |f| L_d","Fissa il passo di calcolo":"Constrains the time step","Getti ai bordi della Macchia":"Jets beside the Spot","−60 m/s a 19,5° S; +50 m/s a 26,5° S":"−56 m/s at 19.7° S and +46 m/s at 26.5° S","Il taglio che alimenta la Macchia":"Background shear around the Spot","Macchia oggi (scenario)":"Great Red Spot today","14 000 × 10 500 km, vento 140 m/s":"Hubble 2023 geometry and a prescribed collar wind","Condizione iniziale":"Initial condition","Numero di Rossby della Macchia":"Great Red Spot Rossby number","≈ 0,2":"≈ 0.2","Vortice quasi geostrofico":"Nearly geostrophic vortex","Numero di Reynolds reale":"Physical Reynolds number","Impossibile da risolvere direttamente: si usa l'iperviscosità":"Direct resolution is impractical. The solver uses hyperviscosity.","Griglia del solutore":"Solver grid","Definizione progressiva, scelta in base al dispositivo":"Resolution adapts to the device","Getti profondi":"Deep jets","Strato profondo in movimento, come indicano le misure di gravità di Juno":"Parameterized deep flow motivated by Juno gravity measurements","Passo di tempo":"Time step","Runge–Kutta del 3° ordine, stabile per onde e vento":"Third-order Runge–Kutta with a stability limit based on waves and wind","Fig. 1: bordo, onda sonora":"Fig. 1: outer edge, sound wave","Fig. 3: bordo, velocità":"Fig. 3: outer edge, velocity","Fig. 4: interno":"Fig. 4: interior","Fig. 5: battimenti":"Fig. 5: beating","densità d (onda sonora)":"density d (sound wave)","nessun taglio.":"no shear."};
 const tr=(it,en)=>document.documentElement.lang==='it'?it:en;
 const l10n=text=>tr(text,joveWords[text]??text);
 const joveStrings=new WeakMap();
@@ -485,7 +498,7 @@ const shortest=(value,period)=>value-period*Math.round(value/period);
 
 /* ---------- Giove ---------- */
 const J={R:69911e3, OM:1.75853e-4, g:24.79, flat:0.06487};
-const BAND_LAT=-22.3*DEG, BAND_HALF_WIDTH=10*DEG;
+const BAND_LAT=-22.4*DEG, BAND_HALF_WIDTH=10*DEG;
 const G={LAT0:BAND_LAT-BAND_HALF_WIDTH, LAT1:BAND_LAT+BAND_HALF_WIDTH, LSPAN:2*Math.PI, H0:1e4};
 /* livelli di definizione: si parte dal piu' grossolano e si affina se il dispositivo tiene il passo */
 const LEVELS=[{nx:512,ny:32,tx:1280,ty:96,name:'Bozza'},{nx:1024,ny:64,tx:1792,ty:144,name:'Media'},{nx:2048,ny:128,tx:2304,ty:192,name:'Alta'},{nx:4096,ny:256,tx:3072,ty:288,name:'Massima'}];
@@ -722,6 +735,23 @@ void main(){vec4 t=texture(T,vu);
    float inner=smoothstep(.55,.85,r)*smoothstep(1.,.88,r);
    t.y=mix(t.y,.82+.55*inner+.5*nz,m);t.z*=1.-m;t.x=mix(t.x,.35+.35*smoothstep(.5,0.,r)+.5*nz2,m);t.w=mix(t.w,.15*smoothstep(.45,0.,r),m);
    t.x=mix(t.x,1.05+.2*nz2,ring*.85);t.z*=1.-ring*.9;}
+ else if(K==4){
+   float x=dl*180./PI,y=ph*180./PI;
+   // Equatorward gap, hooked collar, and oblique SEB wake filaments.
+   float chimney=exp(-.5*pow(abs((x-2.6-.6*(y+19.6))/.68),2.))
+       *smoothstep(-21.0,-19.9,y)*(1.-smoothstep(-17.9,-16.6,y));
+   float hook=exp(-.5*pow(abs((r-1.11)/.11),2.))
+       *(1.-smoothstep(-.86,-.38,q.y))*(1.-smoothstep(.20,.93,q.x));
+   float wavePhase=x-.74*(y+19.)-.13*(y+19.)*(y+19.);
+   float wakeWindow=smoothstep(-43.,-29.,x)*(1.-smoothstep(-8.,-5.,x))
+       *smoothstep(-21.7,-20.4,y)*(1.-smoothstep(-16.5,-15.0,y));
+   float waves=smoothstep(.02,.85,cos(wavePhase*1.05));
+   float folds=wakeWindow*waves, shade=wakeWindow*(1.-waves);
+   t.x=mix(t.x,1.10,clamp(.65*chimney+.78*folds,0.,1.));
+   t.z=mix(t.z,.17,.77*chimney+.48*folds);
+   t.z=max(t.z,.65*hook+.62*shade);
+   t.w=max(t.w,.20*folds);
+ }
  else if(K==1){float m=smoothstep(1.1,.6,r);t.x=mix(t.x,1.1,m);t.z*=1.-m;t.y*=1.-m;t.w=max(t.w,.5*m);
    float ring=smoothstep(.9,1.1,r)*smoothstep(1.6,1.2,r);t.z=mix(t.z,1.,ring*.35);}
  else if(K==2){float m=exp(-.5*r*r);t.w=max(t.w,m);t.x=mix(t.x,1.15,m);t.z*=1.-.7*m;}
@@ -850,7 +880,7 @@ const TAUS=[0.5,1,2,4,8,16,Infinity]; // anni
 let S0,S1,S2,AUX,LAPT,EQ,TR,TR1,TR2,TRN,FLW,FLWN,PW;
 let EQdata;
 function computeEq(){
-  const f0=2*J.OM*Math.sin(22.3*DEG); const c=sim.Ld*Math.abs(f0); sim.c=c; sim.gp=c*c/G.H0;
+  const f0=2*J.OM*Math.sin(22.4*DEG); const c=sim.Ld*Math.abs(f0); sim.c=c; sim.gp=c*c/G.H0;
   const NY=G.NY, u=new Float32Array(NY), h=new Float64Array(NY);
   for(let j=0;j<NY;j++)u[j]=jetU(latc(j)/DEG);
   const om=sim.rot?J.OM:0;
@@ -1128,6 +1158,7 @@ function advanceProbes(dt){
 
 /* ---------- scenari ---------- */
 const PRESETS={
+  observed:{name:'A–E · 22.4° S',grs:{w:13700e3,h:9650e3,v:94,lat:BAND_LAT,lam:284*DEG,ring:.80},matchedWake:true},
   oggi:{name:'Hubble · 10 Dec 2023',grs:{w:13332e3,h:9801e3,v:92,lat:-22.7*DEG,lam:264.4*DEG,ring:.80}},
   y1880:{name:'Giove 1880',grs:{w:39000e3,h:13500e3,v:90}},
   ovali:{name:'Ovali bianche',grs:{w:20000e3,h:11500e3,v:100},ovals:[[168,-28.5,5500e3],[176,-28.5,5500e3],[184,-28.5,5500e3]]},
@@ -1139,6 +1170,15 @@ function loadPreset(key){
   if(pr.grs){
     const {w,h,v,lat=GRS_LAT,lam=G.LSPAN*.5,ring=1}=pr.grs;
     addSpot(lam,lat,w,h,v,1,0,ring);
+    if(pr.matchedWake){
+      // Seed observed morphology once. The periodic solver evolves it freely.
+      addVortex(lam,lat,w/2,h/2,0,0,0,4);
+      for(const [dLon,latitude,size,speed,sign] of [
+        [-9.5,-19.1,3900e3,19,-1],[-13.8,-18.0,4300e3,22,1],
+        [-19.0,-19.2,4700e3,19,-1],[-24.5,-17.8,4800e3,20,1],
+        [-30.3,-19.0,5200e3,17,-1]
+      ])addSpot(wrap(lam+dLon*DEG,G.LSPAN),latitude*DEG,size,.70*size,speed,sign,-1);
+    }
     grs={alive:true,missingSince:null,i:Math.floor(lam/G.DLAM),ci:lam/G.DLAM-.5,j:(lat-G.LAT0)/G.DPHI-.5,
        width:w,height:h,vmax:v,lam,lon:G.L0+lam,lat};
   }
@@ -1191,8 +1231,40 @@ function render(){
   const mpp=sim.view===0?cam.s/DPR:1/(planetR()*DPR); gl.uniform1f(pr.u.LIM,Math.min(900,.9/mpp/6.283*3.0));
   draw(null);
 }
+let featureSampleTime=null;
+function drawGrsComparison(){
+  const output=$('grsCompareReadout');
+  const current=$('grsCompare').checked&&mode==='play'&&grs?.alive;
+  if(output.hidden===Boolean(current))output.hidden=!current;
+  if(!current){featureSampleTime=null;return;}
+  if(featureSampleTime!==rbT){
+    featureSampleTime=rbT;
+    const boxes=[[10,23,-20.5,-18.8],[-29,-9,-20.5,-18.8]];
+    const [incoming,wake]=boxes.map(([x0,x1,y0,y1])=>{
+      let squares=0;
+      for(let i=0;i<9;i++)for(let j=0;j<5;j++){
+        const [u,v]=velAt(wrap(grs.lam+(x0+(x1-x0)*i/8)*DEG,G.LSPAN),(y0+(y1-y0)*j/4)*DEG);
+        squares+=v*v;
+      }
+      return Math.sqrt(squares/45);
+    });
+    output.textContent=tr('Velocità nord–sud RMS','North–south speed RMS')+' · A '+fmt(incoming,1)+' / D '+fmt(wake,1)+' m/s';
+  }
+  if(sim.view!==0)return;
+  const markers=[['A',15,-19.7],['B',2.6,-18.3],['C',-5.0,-25.5],['D',-17,-18.7],['E',0,grs.lat/DEG]];
+  cx.save();
+  cx.font='bold 14px system-ui';cx.textAlign='center';cx.textBaseline='middle';
+  for(const [name,dl,latitude] of markers){
+    const [x,y]=proj(wrap(grs.lam+dl*DEG,G.LSPAN),latitude*DEG);
+    cx.fillStyle='#13202a';cx.beginPath();cx.arc(x,y,11,0,2*Math.PI);cx.fill();
+    cx.strokeStyle='#e3d2a0';cx.stroke();cx.fillStyle='#fff4cd';cx.fillText(name,x,y);
+  }
+  cx.restore();
+}
+addEventListener('jove-language',()=>{featureSampleTime=null;});
 function drawFx(){
   cx.clearRect(0,0,W,H);
+  drawGrsComparison();
   /* sonde e scie */
   for(const p of probes){cx.strokeStyle='rgba(143,211,255,.75)';cx.lineWidth=1.6;cx.beginPath();let pr0=null;
     for(const q of p.trail){const s=proj(q[0],q[1]);if(!s[2]){pr0=null;continue;}if(pr0&&Math.hypot(s[0]-pr0[0],s[1]-pr0[1])<80)cx.lineTo(s[0],s[1]);else cx.moveTo(s[0],s[1]);pr0=s;}
@@ -1438,7 +1510,7 @@ function hideAll(){for(const id of ['menu','levels','ovl','side','hud','legend']
 function showMenu(){joveBrief=null;hideAll();$('menu').hidden=false;mode='menu';mission=null;
   const tot=Object.values(SAVE.stars).reduce((a,b)=>a+b,0);$('total').textContent=`${tr("Stelle","Stars")}: ${tot} / ${MISSIONS.length*3}`;}
 function enterPlay(){hideAll();$('hud').hidden=false;$('side').hidden=false;mode='play';sim.run=true;$('bPause').textContent='II';$('bPause').classList.remove('on');buildSide();physUi();legend();centerOnGrs();chips();}
-$('mObs').onclick=()=>{mission=null;if(sim.preset==='vuoto'||!grs)loadPreset('oggi');centerOnGrs();tool='sposta';enterPlay();};
+$('mObs').onclick=()=>{mission=null;if(sim.preset==='vuoto'||!grs)loadPreset('observed');centerOnGrs();tool='sposta';enterPlay();};
 $('mMis').onclick=showLevels;$('lvBack').onclick=showMenu;
 $('mDoc').onclick=()=>{$('teoria').hidden=false;docInit();};$('tClose').onclick=()=>{$('teoria').hidden=true;};
 
@@ -1731,21 +1803,21 @@ function loop(now){
   render();drawFx();
   requestAnimationFrame(loop);
 }
-if(OK){try{initGL();resize();loadPreset('oggi');centerOnGrs();showMenu();requestAnimationFrame(loop);}catch(e){console.error(e);$('err').hidden=false;$('menu').hidden=true;}}
+if(OK){try{initGL();resize();loadPreset('observed');centerOnGrs();showMenu();requestAnimationFrame(loop);}catch(e){console.error(e);$('err').hidden=false;$('menu').hidden=true;}}
 
 /* ---------- Come funziona: tabella e laboratorio ---------- */
 let docReady=false;
 function docInit(){
-  const f=2*J.OM*Math.sin(22.3*DEG), beta=2*J.OM*Math.cos(22.3*DEG)/J.R;
+  const f=2*J.OM*Math.sin(22.4*DEG), beta=2*J.OM*Math.cos(22.4*DEG)/J.R;
   const rows=[['Raggio medio di Giove',fmt(J.R/1000)+' km','Distanze sulla sfera'],
    ['Periodo di rotazione','9 h 55 min 30 s (Ω = 1,7585·10⁻⁴ s⁻¹)','Forza di Coriolis, 2,4 volte quella della Terra'],
    ['Gravità alla quota delle nubi','24,79 m/s²','Con la stratificazione dà la gravità ridotta g′'],
    ['Schiacciamento ai poli','6,5 %','Forma del pianeta nella vista "Pianeta"'],
-   ['f a 22,3° S (latitudine della Macchia)',fmt(Math.abs(f)*1e4,3)+tr('·10⁻⁴ s⁻¹ (negativo a sud)',' × 10⁻⁴ s⁻¹ (negative in the south)'),'Parametro di Coriolis'],
-   ['β a 22,3° S',fmt(beta*1e12,2)+'·10⁻¹² m⁻¹s⁻¹','Variazione di f con la latitudine: onde di Rossby e deriva dei vortici'],
+   ['f a 22,4° S (latitudine della Macchia)',fmt(Math.abs(f)*1e4,3)+tr('·10⁻⁴ s⁻¹ (negativo a sud)',' × 10⁻⁴ s⁻¹ (negative in the south)'),'Parametro di Coriolis'],
+   ['β a 22,4° S',fmt(beta*1e12,2)+'·10⁻¹² m⁻¹s⁻¹','Variazione di f con la latitudine: onde di Rossby e deriva dei vortici'],
    ['Raggio di deformazione L_d',fmt(sim.Ld/1000)+tr(' km (regolabile 800–3200)',' km (adjustable from 800 to 3,200)'),'Dimensione oltre la quale la rotazione domina la stratificazione'],
    ['Velocità delle onde di gravità c = |f| L_d',fmt(Math.abs(f)*sim.Ld)+' m/s','Fissa il passo di calcolo'],
-   ['Getti ai bordi della Macchia','−56 m/s a 19,7° S; +46 m/s a 26,5° S','Il taglio che alimenta la Macchia'],
+   ['Getti ai bordi della Macchia','−60 m/s a 19,5° S; +50 m/s a 26,5° S','Il taglio che alimenta la Macchia'],
    ['Macchia oggi (scenario)',tr('13.332 × 9.801 km · seme del collare 92 m/s','13,332 × 9,801 km · 92 m/s collar seed'),'Condizione iniziale'],
    ['Numero di Rossby della Macchia','≈ 0,2','Vortice quasi geostrofico'],
    ['Numero di Reynolds reale','≈ 10¹³','Impossibile da risolvere direttamente: si usa l\'iperviscosità'],
