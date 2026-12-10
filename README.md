@@ -4,6 +4,12 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Tempeste solari · versione 0.1.1
+
+[Gioca a Tempeste solari](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.1.1). Candidato del 10 dicembre 2026 (origine `c7bc720`, playtest `d8d51d6`). Osservatorio solare 3D con quattro missioni, rotazione differenziale osservata, convezione procedurale, regioni magnetiche bipolari, brillamenti, espulsioni e pioggia coronale integrata lungo gli archi. Il diario usa la chiave `tempeste-solari-v1-playtest`. Nessun asset esterno. La 0.1.1 inquadra il lembo solare durante gli esperimenti e legge il diario della 0.1.0.
+
+Verificati con una prova numerica JavaScript il periodo di rotazione, la soglia di condensazione, la velocità di caduta, l’innesco e la fine dell’eruzione, il cambio di scenario, il reset e il salvataggio del diario. Su Chromium desktop sono state completate tutte e quattro le missioni nella 0.1.0. Nella 0.1.1 verificati accesso dall’indice, vista della pioggia a 390 px, passaggio al brillamento e riapertura del diario con le osservazioni precedenti. Nessun errore di console in queste prove. Su telefoni fisici resta da verificare la fluidità allo zoom massimo.
+
 ### Tempeste di Giove · versione 0.2.3
 
 [Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=0.2.3) il 10 dicembre 2026 (lab `1c0c71e`, playtest `78c0d6b`). In Osservatorio aprire «Foto e simulazione» per vedere la simulazione accanto al ritaglio Hubble del 10 dicembre 2023 con centri allineati e scala approssimativamente uguale. Nel preset A–E sono stati ricalibrati la corsia scura d’ingresso, la scia e il pigmento. Da osservare al giorno zero e dopo qualche giorno simulato la compattezza del nucleo, il tratto in uscita e la leggibilità delle pieghe. Finestra affiancata verificata a 1280 e 390 px. Salvataggi compatibili.
