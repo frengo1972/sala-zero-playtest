@@ -4,6 +4,12 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Tempeste solari · versione 0.2.0
+
+[Gioca a Tempeste solari](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.2.0). Candidato del 10 dicembre 2026 (origine `a83f40a`, playtest `b112918`). Archi irregolari in oscillazione, pioggia a gruppi, brillamenti confinati e fronti di espulsione con velocità radiale stimata. Il menu Regione attiva inquadra la regione e la seleziona per gli esperimenti. Il cursore Luminosità regola disco, corona e bagliore. Il diario `tempeste-solari-v1-playtest` resta compatibile.
+
+La verifica numerica ha rilevato circa 72 km/s per la pioggia e 680 km/s per il fronte di espulsione nei casi provati. Verificati anche la fine dell’evento, il brillamento confinato, l’oscillazione degli archi e il puntamento sulla regione selezionata.
+
 ### Tempeste solari · versione 0.1.1
 
 [Gioca a Tempeste solari](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.1.1). Candidato del 10 dicembre 2026 (origine `c7bc720`, playtest `d8d51d6`). Osservatorio solare 3D con quattro missioni, rotazione differenziale osservata, convezione procedurale, regioni magnetiche bipolari, brillamenti, espulsioni e pioggia coronale integrata lungo gli archi. Il diario usa la chiave `tempeste-solari-v1-playtest`. Nessun asset esterno. La 0.1.1 inquadra il lembo solare durante gli esperimenti e legge il diario della 0.1.0.
