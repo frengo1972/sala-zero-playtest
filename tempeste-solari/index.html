@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="game-version" content="0.2.1">
+<meta name="game-version" content="0.2.2">
 <meta name="description" content="Osservatorio solare interattivo con rotazione differenziale, macchie, brillamenti e pioggia coronale.">
 <title>Tempeste solari · Sala Zero</title>
 <style>
@@ -18,7 +18,7 @@ aside{border-left:1px solid var(--line);background:var(--panel);padding:1.15rem;
 </style>
 </head>
 <body>
-<header><div><a href="../">Sala Zero Playtest</a><h1>Tempeste solari</h1></div><small class="muted">v0.2.1</small></header>
+<header><div><a href="../">Sala Zero Playtest</a><h1>Tempeste solari</h1></div><small class="muted">v0.2.2</small></header>
 <main class="layout">
   <section class="instrument" aria-label="Telescopio solare">
     <div class="view" id="view">
@@ -541,27 +541,24 @@ function paintEruption(region,g,rgb){
   const detach=clamp((lift-.14)/.31,0,1);
   const scale=clamp(lens.radius/340,.72,2.5), fade=Math.exp(-age/2000)/(1+lift*.65);
   const center=anchor.p.map((x,i)=>x+lift*(anchor.along[i]*.22+anchor.crosswise[i]*.16));
-  for(let strand=0;strand<19;strand++){
-    const seed=region.index*43+strand, phase=TAU*random(seed+344), spread=(strand-9)/9;
-    const drift=age/1640;
-    const points=Array.from({length:37},(_,i)=>{
-      const u=i/36, crest=Math.sin(Math.PI*u);
-      const curl=crest*(.017+expansion*.18)*spread, coil=3.9*u-drift*.6;
-      const side=(2*u-1)*expansion+crest*lift*.22+curl*Math.cos(coil);
-      const across=crest*expansion*(.18+.16*Math.sin(4.5*u))+curl*Math.sin(coil);
-      const shell=crest*(1+.29*(2*u-1)+.09*Math.sin(11*u+drift)*Math.sin(4*u));
-      const r=1+lift*(detach*.42+(1-detach*.42)*shell)+curl*.47*Math.sin(coil+.9);
-      const dir=unit(center.map((x,j)=>x+anchor.along[j]*side+anchor.crosswise[j]*across));
-      return dir.map(x=>x*r);
-    });
-    const intensity=fade*mix(.12,.34,random(seed+66));
-    for(let i=0;i<36;i+=4){
-      const u=(i+2)/36;
-      const density=(.28+.72*Math.sin(Math.PI*u))*(.34+.66*Math.sin(i*.20+phase*.31+drift)**2);
-      const strip=points.slice(i,i+5);
-      trace(strip,`rgba(${rgb},${intensity*density*.66*state.exposure})`,scale*(4.7+lift*16));
-      if((strand+i)%4===0)trace(strip,`rgba(${rgb},${intensity*density*.42})`,scale*.78);
-    }
+  const drift=age/1640;
+  for(let i=0;i<160;i++){
+    const seed=region.index*191+i;
+    const u=(i%40+random(seed+12))/40, crest=Math.sin(Math.PI*u);
+    const thickness=.018+expansion*.29;
+    const coil=TAU*random(seed+38)+4.2*u-drift*.7;
+    const offset=thickness*mix(.20,1,random(seed+492))*Math.pow(crest,.54);
+    const folds=.20*Math.sin(13*u+drift)+.10*Math.sin(24*u-2*drift);
+    const side=(2*u-1)*expansion+crest*lift*.25+offset*Math.cos(coil);
+    const across=crest*expansion*(.28+folds)+offset*Math.sin(coil);
+    const shell=crest*(1+.31*(2*u-1)+folds*.44);
+    const r=1+lift*(detach*.36+(1-detach*.36)*shell)+offset*.95*Math.sin(coil+.9);
+    const direction=unit(center.map((x,j)=>x+anchor.along[j]*side+anchor.crosswise[j]*across));
+    const point=direction.map(x=>x*r);
+    const cloud=scale*mix(6,15,random(seed+47))*(1+lift*1.6);
+    const density=Math.pow(crest,.90)*mix(.15,1,random(seed+82))*(.60+.40*Math.sin(12*u+drift)**2);
+    emission(point,cloud,rgb,fade*density*.19);
+    if(i%4===0)emission(point,cloud*.35,'255,221,154',fade*density*.15);
   }
 }
 
