@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="game-version" content="0.2.0">
+<meta name="game-version" content="0.2.1">
 <meta name="description" content="Osservatorio solare interattivo con rotazione differenziale, macchie, brillamenti e pioggia coronale.">
 <title>Tempeste solari · Sala Zero</title>
 <style>
@@ -18,7 +18,7 @@ aside{border-left:1px solid var(--line);background:var(--panel);padding:1.15rem;
 </style>
 </head>
 <body>
-<header><div><a href="../">Sala Zero Playtest</a><h1>Tempeste solari</h1></div><small class="muted">v0.2.0</small></header>
+<header><div><a href="../">Sala Zero Playtest</a><h1>Tempeste solari</h1></div><small class="muted">v0.2.1</small></header>
 <main class="layout">
   <section class="instrument" aria-label="Telescopio solare">
     <div class="view" id="view">
@@ -63,9 +63,12 @@ aside{border-left:1px solid var(--line);background:var(--panel);padding:1.15rem;
       <h2>Come funziona</h2>
       <h3>Rotazione e convezione</h3><p>La fotosfera e le regioni seguono Ω(λ) = 14,713 − 2,396 sin²λ − 1,787 sin⁴λ, in gradi per giorno. Il flusso superficiale verso i poli usa un picco di 12 m/s. La trama multiscala rappresenta centri convettivi in risalita e corsie discendenti. I granuli sono dell’ordine di 1.000 km e 10 minuti. Le supergranule sono dell’ordine di 30.000 km e 18 ore.</p>
       <h3>Macchie e campo</h3><p>Due concentrazioni di flusso opposto formano ogni regione attiva. Le mappe di intensità simulano la soppressione locale della convezione e distinguono umbra, penombra e facole. Il selettore del ciclo comprime in quattro scenari la variazione di latitudine e frequenza delle regioni. Il magnetogramma mostra il campo radiale sintetico.</p>
-      <h3>Corona e pioggia</h3><p>Gli archi hanno geometria, oscillazione e nodi luminosi diversi. Durante il raffreddamento la temperatura rilassa verso 50.000 K. Sotto 100.000 K compaiono gruppi di condensazioni. La caduta integra la gravità g(r) = 274 (R☉/r)² m/s² lungo il tubo, con un termine di resistenza.</p>
+      <h3>Corona e pioggia</h3><p>Il plasma luminoso traccia alcune parti di una famiglia di archi. Il campo magnetico è invisibile. Durante il raffreddamento la temperatura rilassa verso 50.000 K. Sotto 100.000 K compaiono gruppi di condensazioni. La caduta integra la gravità g(r) = 274 (R☉/r)² m/s² lungo il tubo, con un termine di resistenza.</p>
       <h3>Brillamenti ed espulsioni</h3><p>La rotazione differenziale e i moti prescritti ai piedi degli archi accumulano stress magnetico. Superata la soglia, il modello produce un lampo alla base. Nelle regioni eruttive una struttura magnetica attorcigliata si espande e si separa dal disco. La velocità del fronte integra una spinta iniziale, la gravità e la resistenza relativa a un vento solare schematizzato.</p>
       <h3>Limiti</h3><p>Modello didattico con geometria 3D prescritta, convezione procedurale e dinamica 1D. La riconnessione e l’emissione EUV sono parametrizzate. La simulazione segue l’espulsione vicino al Sole. L’effetto di una CME sulla Terra richiede un modello di propagazione e interazione con la magnetosfera.</p>
+      <h3>Riprese del Sole</h3>
+      <a href="https://svs.gsfc.nasa.gov/11168/">NASA SDO · pioggia coronale del 19 luglio 2012, 304 Å</a><br>
+      <a href="https://svs.gsfc.nasa.gov/11095/">NASA SDO · eruzione del 31 agosto 2012</a>
       <details><summary>Studi e riferimenti</summary>
         <a href="https://ui.adsabs.harvard.edu/abs/1990ApJ...351..309S/abstract">Snodgrass e Ulrich · rotazione differenziale</a><br>
         <a href="https://doi.org/10.3847/1538-4357/abcbfa">Hathaway e Upton · moti fotosferici</a><br>
@@ -193,10 +196,12 @@ void main(){
     float flow=mix(mesh,granules,granuleLod);
     col=mix(vec3(.12,.25,.49),vec3(1.,.62,.24),flow)*(.72+.28*mu)*(1.-spot*.32);
   }else if(mode==2){
-    float euv=.23+.37*bulk+.28*network+facula*.49+glow*.55-filament*.15;
+    float mottling=noise3(p*95.+warp*2.7);
+    float euv=.23+.46*bulk+.20*mottling+.055*network+facula*.49+glow*.55-filament*.15;
     col=palette(vec3(.13,.01,.035),vec3(.80,.19,.075),vec3(1.,.83,.48),euv)*(.72+.28*mu);
   }else if(mode==3){
-    float euv=.18+.27*bulk+.31*network+facula*.47+glow*.67;
+    float clouds=noise3(p*41.+warp*2.3);
+    float euv=.18+.36*bulk+.18*clouds+.038*network+facula*.47+glow*.67;
     col=palette(vec3(.09,.045,.02),vec3(.68,.42,.13),vec3(1.,.95,.64),euv)*(.62+.38*mu);
   }else if(mode==1){
     col=palette(vec3(.13,.06,.04),vec3(.93,.65,.38),vec3(1.,.97,.83),hot)*limb;
@@ -236,8 +241,8 @@ function rebuildRegions() {
     drops:[], fallSpeed:0, nextDrop:0, bunch:0,
     strands:Array.from({length:11},(_,strand)=>{
       const key=index*23+strand;
-      return {phase:TAU*random(key+41), lean:random(key+59)-.5, sway:random(key+9)-.5, scale:mix(.43,1.42,random(key+12)),
-        spread:random(key+27)-.5, pulse:mix(700,2600,random(key+100)), intensity:mix(.23,1,random(key+95))};
+      return {phase:TAU*random(key+41), scale:mix(.72,1.42,strand/10), spread:(strand-5)/10,
+        pulse:mix(2200,3600,random(key+100)), intensity:mix(.34,.95,random(key+95))};
     })
   }));
   state.selected=clamp(state.selected,0,count-1);
@@ -257,10 +262,10 @@ function geometry(region, strand=-1) {
   const {lon,lat}=coordinates(region), p=sphere(lon,lat);
   const east=[Math.cos(lon),0,-Math.sin(lon)], north=cross(p,east);
   const profile=region.strands[strand];
-  const tilt=lat*.52+(profile?profile.spread*.8:0);
+  const tilt=lat*.31+region.sign*mix(.56,1.18,random(region.index+56));
   const along=east.map((x,i)=>x*Math.cos(tilt)+north[i]*Math.sin(tilt));
   const phase=profile?TAU*state.day*DAY/profile.pulse+profile.phase:0;
-  return {p, along, crosswise:cross(p,along), half:(.041+.02*region.flux)*(profile?1+.54*profile.spread:1),
+  return {p, along, crosswise:cross(p,along), half:(.068+.029*region.flux)*(profile?1+.32*profile.spread:1),
     height:region.height*(profile?profile.scale:1), profile, phase};
 }
 
@@ -268,9 +273,9 @@ function arch(g, t) {
   const along=(2*t-1)*g.half, crest=Math.max(0,Math.sin(Math.PI*t));
   const p=g.profile;
   if(!p)return g.p.map((x,i)=>(x*Math.cos(along)+g.along[i]*Math.sin(along))*(1+g.height*crest));
-  const lean=along+crest*(p.lean*.102+.011*Math.sin(TAU*t+g.phase));
-  const across=p.spread*.042+crest*(p.sway*.12+.028*Math.sin(TAU*t+p.phase)+.009*Math.sin(g.phase-t*8));
-  const height=g.height*crest*(1+p.lean*(2*t-1)*1.13+.14*Math.sin(TAU*t+p.phase)+.085*Math.sin(g.phase-t*10));
+  const lean=along+crest*(.025+p.spread*.031+.0025*Math.sin(g.phase-t*5));
+  const across=p.spread*(.020+.067*crest)+crest*(.018+.016*t+.0028*Math.sin(g.phase-t*4));
+  const height=g.height*crest*(1+.33*(2*t-1)+.022*Math.sin(g.phase-t*6));
   const dir=unit(g.p.map((x,i)=>x+g.along[i]*lean+g.crosswise[i]*across));
   return dir.map(x=>x*(1+height));
 }
@@ -437,20 +442,21 @@ function emission(point,radius,rgb,alpha){
   ink.fillStyle=glow;ink.fillRect(p.x-radius,p.y-radius,radius*2,radius*2);
 }
 
-function paintArch(g,rgb,alpha,scale){
-  const step=1/24, p=g.profile;
-  const points=Array.from({length:25},(_,i)=>arch(g,i*step));
-  const glow=clamp(state.exposure,0,1.35);
-  trace(points,`rgba(${rgb},${alpha*.18*glow})`,3.2*scale);
-  for(let i=0;i<24;i+=3){
-    const u=(i+1.5)*step;
-    const pulse=.53+.31*Math.sin(g.phase-u*13)+.16*Math.sin(u*29+p.phase);
-    const knots=.56+.44*Math.sin(u*19+p.phase);
-    const amount=alpha*p.intensity*(.28+.72*pulse)*(.40+.60*knots);
-    trace(points.slice(i,i+4),`rgba(${rgb},${amount})`,scale*(.44+1.6*knots*pulse));
+function paintArcade(paths,rgb,alpha,scale){
+  const samples=28;
+  for(let k=0;k<paths.length;k++){
+    const g=paths[k], profile=g.profile;
+    const points=Array.from({length:samples+1},(_,i)=>arch(g,i/samples));
+    for(let i=0;i<samples;i+=4){
+      const u=(i+2)/samples;
+      const ribbon=.48+.31*Math.sin(u*9+k*.22)+.21*Math.sin(u*17-k*.32);
+      const drift=.65+.35*Math.sin(g.phase-u*13);
+      const opacity=alpha*profile.intensity*(.14+.86*ribbon*ribbon)*drift;
+      const segment=points.slice(i,i+5);
+      trace(segment,`rgba(${rgb},${opacity*.33*state.exposure})`,scale*(4.4+3.1*ribbon));
+      if(ribbon>.39)trace(segment,`rgba(${rgb},${opacity})`,scale*(.49+.53*ribbon));
+    }
   }
-  const u=(g.phase/TAU+p.phase/TAU)%1;
-  emission(arch(g,u),2.7*scale,rgb,alpha*.28*glow);
 }
 
 function surfaceStrength(region){
@@ -491,26 +497,29 @@ function paint(){
   ink.globalCompositeOperation='lighter';ink.lineCap='round';
   const rgb=state.mode===3?'255,183,67':state.mode===2?'255,112,54':'255,107,35';
   for(const region of state.regions){
-    const strength=surfaceStrength(region);
     const g=geometry(region);
-    if(dot(g.p,lens.forward)<-.56)continue;
-    const onLimb=1-clamp(dot(g.p,lens.forward),0,1)*.86;
+    const depth=dot(g.p,lens.forward);
+    if(depth<-.56)continue;
+    const onLimb=1-clamp(depth,0,1)*.86;
     const glow=region.eruption===null?0:Math.exp(-region.eruption/500);
     const scale=clamp(lens.radius/330,.67,2.4);
-    for(let i=0;i<region.strands.length;i++){
-      const strand=geometry(region,i);
-      const alpha=clamp(strength*(onLimb*(state.mode===0?.51:.83)+glow*.46),.015,.95);
-      paintArch(strand,rgb,alpha,scale);
-    }
+    const paths=region.strands.map((_,i)=>geometry(region,i));
+    const cooling=region.rain!==null&&state.mode!==3;
+    const quiet=state.mode===3?.23:state.mode===2?.092:.034;
+    const alpha=surfaceStrength(region)*(onLimb*(quiet+(cooling?.52:0))+glow*.27);
+    paintArcade(paths,rgb,alpha,scale);
     if(region.eruption!==null)paintEruption(region,g,rgb);
     if(state.mode!==3)for(const drop of region.drops){
-      const strand=geometry(region,drop.strand);
-      const tail=drop.u-Math.sign(drop.velocity)*drop.tail*(.5+Math.min(1,Math.abs(drop.velocity)/100000));
-      const points=Array.from({length:5},(_,i)=>arch(strand,clamp(mix(tail,drop.u,i/4),0,1)));
-      const width=drop.size*scale, intensity=mix(.37,.84,drop.warm);
-      trace(points,`rgba(255,76,45,${.22*state.exposure})`,4*width);
-      trace(points,`rgba(255,155,100,${intensity})`,width);
-      emission(points[4],2.65*width,'255,233,193',intensity);
+      const strand=paths[drop.strand];
+      const tail=drop.u-Math.sign(drop.velocity)*drop.tail*(.8+Math.min(1.7,Math.abs(drop.velocity)/64000));
+      const trail=Array.from({length:9},(_,i)=>arch(strand,clamp(mix(tail,drop.u,i/8),0,1)));
+      const width=drop.size*scale, intensity=mix(.36,.82,drop.warm);
+      for(let i=0;i<8;i+=2){
+        const opacity=intensity*mix(.11,1,i/6);
+        const section=trail.slice(i,i+3);
+        trace(section,`rgba(255,83,49,${opacity*.28*state.exposure})`,3.25*width);
+        trace(section,`rgba(255,181,125,${opacity})`,width*.95);
+      }
     }
   }
   ink.globalCompositeOperation='source-over';
@@ -528,34 +537,31 @@ function paintEruption(region,g,rgb){
   }
   const front=region.front;
   if(!front)return;
-  const anchor=front.anchor, lift=front.r-1, expansion=.068+lift*.36;
+  const anchor=front.anchor, lift=front.r-1, expansion=.118+lift*.48;
   const detach=clamp((lift-.14)/.31,0,1);
   const scale=clamp(lens.radius/340,.72,2.5), fade=Math.exp(-age/2000)/(1+lift*.65);
   const center=anchor.p.map((x,i)=>x+lift*(anchor.along[i]*.22+anchor.crosswise[i]*.16));
-  for(let strand=0;strand<17;strand++){
-    const seed=region.index*43+strand, phase=TAU*random(seed+344), drift=age/(600+random(seed+871)*910);
-    const twist=6.2+random(seed+42)*6.5;
-    const length=mix(.41,1,random(seed+327)), start=random(seed+83)*(1-length);
-    const points=Array.from({length:25},(_,i)=>{
-      const u=start+length*i/24, crest=Math.sin(Math.PI*u);
-      const coil=phase+twist*u-drift;
-      const rough=crest*(.56+.31*Math.sin(13*u+phase)+.13*Math.sin(31*u-drift));
-      const curl=(.018+expansion*.25)*crest;
-      const side=(2*u-1)*expansion+curl*Math.cos(coil);
-      const across=rough*(expansion*.47)+curl*Math.sin(coil);
-      const apex=lift*(.73+.27*random(seed+70));
-      const r=1+apex*(detach*.40+(1-detach*.45)*crest)+curl*.55*Math.sin(coil+.75);
+  for(let strand=0;strand<19;strand++){
+    const seed=region.index*43+strand, phase=TAU*random(seed+344), spread=(strand-9)/9;
+    const drift=age/1640;
+    const points=Array.from({length:37},(_,i)=>{
+      const u=i/36, crest=Math.sin(Math.PI*u);
+      const curl=crest*(.017+expansion*.18)*spread, coil=3.9*u-drift*.6;
+      const side=(2*u-1)*expansion+crest*lift*.22+curl*Math.cos(coil);
+      const across=crest*expansion*(.18+.16*Math.sin(4.5*u))+curl*Math.sin(coil);
+      const shell=crest*(1+.29*(2*u-1)+.09*Math.sin(11*u+drift)*Math.sin(4*u));
+      const r=1+lift*(detach*.42+(1-detach*.42)*shell)+curl*.47*Math.sin(coil+.9);
       const dir=unit(center.map((x,j)=>x+anchor.along[j]*side+anchor.crosswise[j]*across));
       return dir.map(x=>x*r);
     });
-    const intensity=fade*mix(.19,.62,random(seed+66));
-    trace(points,`rgba(${rgb},${intensity*.40*state.exposure})`,scale*mix(2.2,6.8,random(seed+442)));
-    for(let i=0;i<24;i+=4){
-      const active=.35+.55*Math.sin(i*.48+phase+drift)**2;
-      trace(points.slice(i,i+5),`rgba(${rgb},${intensity*active})`,scale*(.42+active));
+    const intensity=fade*mix(.12,.34,random(seed+66));
+    for(let i=0;i<36;i+=4){
+      const u=(i+2)/36;
+      const density=(.28+.72*Math.sin(Math.PI*u))*(.34+.66*Math.sin(i*.20+phase*.31+drift)**2);
+      const strip=points.slice(i,i+5);
+      trace(strip,`rgba(${rgb},${intensity*density*.66*state.exposure})`,scale*(4.7+lift*16));
+      if((strand+i)%4===0)trace(strip,`rgba(${rgb},${intensity*density*.42})`,scale*.78);
     }
-    const knot=points[1+Math.floor(((drift*.75+phase/TAU)%1)*22)];
-    emission(knot,scale*mix(3,10,random(seed+47)),'255,202,112',intensity*.50);
   }
 }
 
@@ -601,7 +607,7 @@ function setPause(paused){
 }
 function setMode(mode){state.mode=mode;$('filter').value=mode;dirty=true;}
 function experimentView(mode){
-  state.track='limb';state.zoom=2.35;
+  state.track='limb';state.zoom=mode===2?3.15:2.35;
   setMode(mode);
   if(state.speed<600||state.speed>3600){state.speed=600;$('speed').value='600';}
   setPause(false);
