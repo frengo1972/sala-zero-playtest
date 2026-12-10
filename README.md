@@ -4,11 +4,15 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Tempeste solari · versione 0.2.2
+
+[Gioca a Tempeste solari](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.2.2). Candidato del 10 dicembre 2026 (origine `f3697af`, playtest `7d70825`). Il fronte dell’espulsione usa addensamenti diffusi in 3D. Il pannello Modello collega le riprese NASA SDO del 19 luglio e del 31 agosto 2012. Il diario resta compatibile.
+
 ### Tempeste solari · versione 0.2.1
 
 [Gioca a Tempeste solari](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.2.1). Candidato del 10 dicembre 2026 (origine `6873f5e`, playtest `7b71f82`). Archi raccolti in famiglie, luminosità diffusa e condensazioni con scie localizzate. Il fronte eruttivo si allarga come una struttura coerente. Le viste EUV attenuano il reticolo cromosferico. In Modello sono collegate le riprese SDO del 19 luglio e del 31 agosto 2012. Il diario resta compatibile.
 
-Verificati numericamente gli ancoraggi degli archi, l’oscillazione nel tempo, la fine della pioggia e la velocità del fronte. Nei casi provati circa 55 km/s per la pioggia e 680 km/s per l’espulsione.
+Verificati numericamente gli ancoraggi degli archi, l’oscillazione nel tempo, la fine della pioggia e la velocità del fronte. Nei casi provati circa 55 km/s per la pioggia e 680 km/s per l’espulsione. Su Chromium online osservate la pioggia e l’espulsione, anche su finestra da 390 px, e controllati i link NASA in Modello. Nessun errore di console.
 
 ### Tempeste solari · versione 0.2.0
 
