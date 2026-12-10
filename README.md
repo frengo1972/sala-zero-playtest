@@ -4,11 +4,11 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Tempeste solari · versione 0.1.0
+### Tempeste solari · versione 0.1.1
 
-[Gioca a Tempeste solari](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.1.0). Candidato del 10 dicembre 2026 (origine `ad94e89`, playtest `206fe28`). Osservatorio solare 3D con quattro missioni, rotazione differenziale osservata, convezione procedurale, regioni magnetiche bipolari, brillamenti, espulsioni e pioggia coronale integrata lungo gli archi. Il diario usa la chiave `tempeste-solari-v1-playtest`. Nessun asset esterno.
+[Gioca a Tempeste solari](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.1.1). Candidato del 10 dicembre 2026 (origine `c7bc720`, playtest `d8d51d6`). Osservatorio solare 3D con quattro missioni, rotazione differenziale osservata, convezione procedurale, regioni magnetiche bipolari, brillamenti, espulsioni e pioggia coronale integrata lungo gli archi. Il diario usa la chiave `tempeste-solari-v1-playtest`. Nessun asset esterno. La 0.1.1 inquadra il lembo solare durante gli esperimenti e legge il diario della 0.1.0.
 
-Verificati con una prova numerica JavaScript il periodo di rotazione, la soglia di condensazione, la velocità di caduta, l’innesco e la fine dell’eruzione, il cambio di scenario, il reset e il salvataggio del diario. Da provare su telefoni fisici fluidità allo zoom massimo e leggibilità delle strutture coronali in movimento.
+Verificati con una prova numerica JavaScript il periodo di rotazione, la soglia di condensazione, la velocità di caduta, l’innesco e la fine dell’eruzione, il cambio di scenario, il reset e il salvataggio del diario. Completate tutte e quattro le missioni su Chromium desktop nella 0.1.0. Da provare su telefoni fisici fluidità allo zoom massimo e leggibilità delle strutture coronali in movimento.
 
 ### Tempeste di Giove · versione 0.2.3
 
