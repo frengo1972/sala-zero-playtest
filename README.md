@@ -4,10 +4,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Tempeste solari · versione 0.2.2
-
-[Gioca a Tempeste solari](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.2.2). Candidato del 10 dicembre 2026 (origine `f3697af`, playtest `7d70825`). Il fronte dell’espulsione usa addensamenti diffusi in 3D. Il pannello Modello collega le riprese NASA SDO del 19 luglio e del 31 agosto 2012. Il diario resta compatibile. Su Chromium online osservata l’espulsione nella 0.2.2, con velocità mostrata di 586 km/s e senza errori di console.
-
 ### Tempeste solari · versione 0.2.1
 
 [Gioca a Tempeste solari](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.2.1). Candidato del 10 dicembre 2026 (origine `6873f5e`, playtest `7b71f82`). Archi raccolti in famiglie, luminosità diffusa e condensazioni con scie localizzate. Il fronte eruttivo si allarga come una struttura coerente. Le viste EUV attenuano il reticolo cromosferico. In Modello sono collegate le riprese SDO del 19 luglio e del 31 agosto 2012. Il diario resta compatibile.
@@ -52,6 +48,12 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 [Gioca a Impero a luci rosse V2](https://frengo1972.github.io/sala-zero-playtest/impero-luci-rosse-v2/) e prova la classifica ospite. Il sito di test viene pubblicato dal ramo `playtest`. Le partite e i profili ospite di prova hanno chiavi di salvataggio dedicate.
 
 ## Esiti
+
+### Tempeste solari · versione 0.2.2
+
+[Gioca a Tempeste solari](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.2.2). Candidato del 10 dicembre 2026 (origine `f3697af`, playtest `7d70825`). Il fronte dell’espulsione usa addensamenti diffusi in 3D. Il pannello Modello collega le riprese NASA SDO del 19 luglio e del 31 agosto 2012. Il diario resta compatibile. Su Chromium online osservata l’espulsione nella 0.2.2, con velocità mostrata di 586 km/s e senza errori di console.
+
+Pubblicata nel [catalogo Sala Zero](https://frengo1972.github.io/sala-zero/tempeste-solari/?v=0.2.2) il 10 dicembre 2026 con il commit `29addf2`.
 
 ### Tempeste di Giove 0.2.2 · rilasciata il 10 dicembre 2026
 
