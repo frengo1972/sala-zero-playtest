@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="game-version" content="0.1.0">
+<meta name="game-version" content="0.1.1">
 <meta name="description" content="Osservatorio solare interattivo con rotazione differenziale, macchie, brillamenti e pioggia coronale.">
 <title>Tempeste solari · Sala Zero</title>
 <style>
@@ -17,7 +17,7 @@ aside{border-left:1px solid var(--line);background:var(--panel);padding:1.15rem;
 </style>
 </head>
 <body>
-<header><div><a href="../">Sala Zero Playtest</a><h1>Tempeste solari</h1></div><small class="muted">v0.1.0</small></header>
+<header><div><a href="../">Sala Zero Playtest</a><h1>Tempeste solari</h1></div><small class="muted">v0.1.1</small></header>
 <main class="layout">
   <section class="instrument" aria-label="Telescopio solare">
     <div class="view" id="view">
@@ -92,7 +92,7 @@ void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); gl_Pos
 const fragment = `#version 300 es
 precision highp float;
 out vec4 outColor;
-uniform vec2 size;
+uniform vec2 center;
 uniform float radius, day, fleck, cycle;
 uniform int mode, count, gridded;
 uniform mat3 camera;
@@ -121,7 +121,7 @@ float cell(vec3 p){
 }
 vec3 palette(vec3 dark,vec3 amber,vec3 bright,float x){return mix(mix(dark,amber,smoothstep(0.,.65,x)),bright,smoothstep(.57,1.14,x));}
 void main(){
-  vec2 q=(gl_FragCoord.xy-size*.5)/radius;
+  vec2 q=(gl_FragCoord.xy-center)/radius;
   float r=length(q), angle=atan(q.y,q.x);
   vec3 bg=vec3(.018,.009,.017);
   if(r>1.){
@@ -177,7 +177,7 @@ void main(){
     filament+=bursts[i/2].y*exp(-core*core*.035)*(.4+.6*network);
   }
   float limb=.42+.58*pow(mu,.52);
-  float hot=bulk-spot*.60+facula*(.23+.16*(1.-mu))+glow*.42;
+  float hot=bulk-spot*.60+facula*(.32+.30*(1.-mu))+glow*.42;
   vec3 col;
   if(mode==4){
     signedField+=.067*cos(lat)*(.5+cycle)*sin(lat)+(.28*detail-.14)*network;
@@ -194,7 +194,7 @@ void main(){
   }else if(mode==1){
     col=palette(vec3(.13,.06,.04),vec3(.93,.65,.38),vec3(1.,.97,.83),hot)*limb;
   }else{
-    col=palette(vec3(.12,.012,.016),vec3(.92,.24,.048),vec3(1.,.91,.54),hot)*limb;
+    col=palette(vec3(.12,.012,.016),vec3(1.,.31,.048),vec3(1.,.94,.58),hot)*limb;
     col+=vec3(.40,.078,.018)*exp(-mu*21.)*(.44+network);
   }
   if(gridded==1){
@@ -324,24 +324,31 @@ try {
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const names=['size','radius','day','fleck','cycle','mode','count','gridded','camera','poles[0]','bursts[0]'];
+  const names=['center','radius','day','fleck','cycle','mode','count','gridded','camera','poles[0]','bursts[0]'];
   uniforms=Object.fromEntries(names.map(name=>[name,gl.getUniformLocation(program,name)]));
 } catch (error) {
   console.warn(error.message);$('error').hidden=false;
 }
 
-const lens={w:0,h:0,dpr:1,radius:1,forward:[0,0,1],right:[1,0,0],up:[0,1,0]};
+const lens={w:0,h:0,dpr:1,radius:1,x:0,y:0,forward:[0,0,1],right:[1,0,0],up:[0,1,0]};
 let dirty=true, lastUI=0, frameMS=16, budget=1, resizeNeeded=true;
 new ResizeObserver(()=>{resizeNeeded=true;dirty=true;}).observe(stage);
 function updateCamera(){
+  const limb=state.track==='limb';
   if(state.track){
     const target=coordinates(state.regions[state.selected]);
-    state.lon=target.lon+(state.track==='limb'?.98:0);state.lat=target.lat;
+    state.lon=target.lon+(limb?1.49:0);state.lat=limb?0:target.lat;
   }
   lens.forward=sphere(state.lon,state.lat);
   lens.right=[Math.cos(state.lon),0,-Math.sin(state.lon)];
   lens.up=cross(lens.forward,lens.right);
   lens.radius=Math.min(lens.w,lens.h)*.381*state.zoom;
+  lens.x=lens.w/2;lens.y=lens.h/2;
+  if(limb){
+    const target=geometry(state.regions[state.selected]).p;
+    lens.x=lens.w*.38-lens.radius*dot(target,lens.right);
+    lens.y=lens.h*.49+lens.radius*dot(target,lens.up);
+  }
 }
 
 function resize(){
@@ -357,7 +364,7 @@ function resize(){
 
 function project(p){
   const x=dot(p,lens.right),y=dot(p,lens.up),z=dot(p,lens.forward);
-  return {x:lens.w/2+lens.radius*x,y:lens.h/2-lens.radius*y,visible:z>=0||x*x+y*y>1};
+  return {x:lens.x+lens.radius*x,y:lens.y-lens.radius*y,visible:z>=0||x*x+y*y>1};
 }
 
 function trace(points,color,width){
@@ -390,7 +397,7 @@ function paint(){
   }
   if(program){
     gl.viewport(0,0,canvas.width,canvas.height);
-    gl.uniform2f(uniforms.size,canvas.width,canvas.height);
+    gl.uniform2f(uniforms.center,lens.x*canvas.width/Math.max(1,lens.w),(lens.h-lens.y)*canvas.height/Math.max(1,lens.h));
     gl.uniform1f(uniforms.radius,lens.radius*canvas.width/Math.max(1,lens.w));
     gl.uniform1f(uniforms.day,state.day);
     gl.uniform1f(uniforms.fleck,state.day*DAY/600);
@@ -494,7 +501,7 @@ function setPause(paused){
 }
 function setMode(mode){state.mode=mode;$('filter').value=mode;dirty=true;}
 function experimentView(mode,tracking){
-  state.track=tracking;state.zoom=tracking==='limb'?1.13:1.55;
+  state.track=tracking;state.zoom=tracking==='limb'?2.35:1.55;
   setMode(mode);
   if(state.speed<600||state.speed>3600){state.speed=600;$('speed').value='600';}
   setPause(false);
