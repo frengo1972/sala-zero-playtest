@@ -8,7 +8,7 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 [Gioca a Tempeste solari](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.2.0). Candidato del 10 dicembre 2026 (origine `a83f40a`, playtest `b112918`). Archi irregolari in oscillazione, pioggia a gruppi, brillamenti confinati e fronti di espulsione con velocità radiale stimata. Il menu Regione attiva inquadra la regione e la seleziona per gli esperimenti. Il cursore Luminosità regola disco, corona e bagliore. Il diario `tempeste-solari-v1-playtest` resta compatibile.
 
-La verifica numerica ha rilevato circa 72 km/s per la pioggia e 680 km/s per il fronte di espulsione nei casi provati. Verificati anche la fine dell’evento, il brillamento confinato, l’oscillazione degli archi e il puntamento sulla regione selezionata.
+La verifica numerica ha rilevato circa 72 km/s per la pioggia e 680 km/s per il fronte di espulsione nei casi provati. Verificati anche la fine dell’evento, il brillamento confinato, l’oscillazione degli archi e il puntamento sulla regione selezionata. Su Chromium online verificati il puntamento di RS 02, il cursore dal 10% al 160%, la visualizzazione di pioggia ed espulsione, il brillamento confinato di RS 03 e i comandi a 390 px, senza errori di console. La fluidità su telefoni fisici resta da verificare.
 
 ### Tempeste solari · versione 0.1.1
 
