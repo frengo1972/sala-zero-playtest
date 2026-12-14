@@ -6,7 +6,7 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ### Atlante cosmico · versione 0.1.0
 
-[Esplora l’Atlante cosmico](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.0). Candidata del 14 dicembre 2026, origine `3f21c76`, playtest `2be360a`. Sistema solare con pianeti in scala e posizioni JPL a epoca fissa; 18.862 stelle HYG, otto figure di costellazioni, Via Lattea esterna, otto galassie, Sagittarius A*, M87* e 3C 273. Volo libero, orbita, catalogo e autopilota. Tempo proprio relativistico per v<c; FTL immaginario con registro separato. Dati e ricostruzioni distinti nella guida. Nessun tracking o salvataggio.
+[Esplora l’Atlante cosmico](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.0). Candidata del 14 dicembre 2026, origine `3be799f`, playtest `13e5882`. Sistema solare con pianeti in scala e posizioni JPL a epoca fissa; 18.862 stelle HYG, otto figure di costellazioni, Via Lattea esterna, otto galassie, Sagittarius A*, M87* e 3C 273. Volo libero, orbita, catalogo e autopilota. Tempo proprio relativistico per v<c; FTL immaginario con registro separato. Dati e ricostruzioni distinti nella guida. Nessun tracking o salvataggio.
 
 Controllati numericamente gli orologi (0,8c: 10 anni di riferimento → 6 a bordo), limite c e otto orbite. Nel browser locale verificati Terra, Via Lattea, M31, volo e autopilota di ritorno alla Terra, registro FTL e layout 390×844 tramite iframe. Il browser cloud non offre un contesto WebGL: funzionamento verificato nel fallback Canvas, renderer WebGL e fluidità su telefoni fisici ancora da provare. Da valutare navigazione fra scale, facilità dei comandi e resa visiva. Rilascio nel catalogo definitivo in attesa del feedback.
 
