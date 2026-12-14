@@ -1,6 +1,6 @@
 import * as T from './js/vendor/three.module.js';
-import {CanvasRenderer} from './canvas-renderer.mjs';
-import {LY_KM,AU,YEAR,DEG,eq,ecliptic,properFactor,orbit,planets,formatDistance,formatTime} from './physics.mjs';
+import {CanvasRenderer} from './canvas-renderer.mjs?v=0.1.0-2';
+import {LY_KM,AU,YEAR,DEG,eq,ecliptic,properFactor,orbit,planets,formatDistance,formatTime} from './physics.mjs?v=0.1.0-2';
 const $=s=>document.getElementById(s), V=a=>new T.Vector3(...a), clamp=T.MathUtils.clamp;
 const epoch=new Date('2026-12-14T12:00:00Z'), centuries=(epoch.getTime()/86400000+2440587.5-2451545)/36525;
 const objects=[], byId=new Map(), E=V([0,0,0]), pos=new T.Vector3(), q=new T.Quaternion(), keys=new Set();
