@@ -49,6 +49,13 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 ## Esiti
 
+### Atlante cosmico · versione 0.1.2 · rilascio del 15 dicembre 2026
+
+[Versione candidata](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.2), commit `b8a0f148d0e96a84ae4b0b77462e226738c256b6`, derivata dalla base pubblica `897f2829` e dall’anteprima 0.1.2 approvata dal proprietario. [Versione su Sala Zero](https://frengo1972.github.io/sala-zero/atlante-cosmico/?v=0.1.2), commit `a930d516d26cf361f01f519cbcfd6f95e33ccc7c`. File del simulatore uguali tra i due rami; aggiornato il link nel catalogo. Nessun account, salvataggio, classifica o dato da migrare.
+
+Test automatici con DOM simulato: avvio con 18.862 stelle, aggancio a Terra, Luna e Marte con calendario in movimento, rotellina, pinch e rotazione, cambio fra mappa osservata Gaia e ricostruzione 3D, frenata FTL. Nel candidato online controllati il link di catalogo, i file aggiornati e i crediti ESA/Gaia/DPAC. Fluidità e gesti su telefoni fisici non misurati.
+
+
 ### Atlante cosmico · versione 0.1.0 · rilasciata il 15 dicembre 2026
 
 [Esplora l’Atlante cosmico](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.0). Candidata del 14 dicembre 2026, origine `175e23a`, playtest `b703016`. Sistema solare con pianeti in scala e posizioni JPL a epoca fissa; 18.862 stelle HYG, otto figure di costellazioni, Via Lattea esterna, otto galassie, Sagittarius A*, M87* e 3C 273. Volo libero, orbita, catalogo e autopilota. Tempo proprio relativistico per v<c; FTL immaginario con registro separato. Dati e ricostruzioni distinti nella guida. Nessun tracking o salvataggio.
