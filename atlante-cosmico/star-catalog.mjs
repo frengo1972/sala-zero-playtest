@@ -11,7 +11,7 @@ export function catalogPage(objects,{filter='featured',query='',visibleIds=new S
   if(filter==='naked')return o.kind==='star'&&visibleIds.has(o.id)&&(!term||match);
   if(term)return !!match;
   if(filter==='featured')return o.featured;
-  if(filter==='planet')return ['planet','moon','sun'].includes(o.kind);
+  if(filter==='planet')return ['planet','moon','sun','comet'].includes(o.kind);
   return o.kind===filter;
  });
  if(filter==='naked'||(!term&&filter==='star'))entries.sort((a,b)=>a.mag-b.mag||a.name.localeCompare(b.name));

@@ -1,7 +1,7 @@
 import {comparisons} from './compact.mjs?v=0.1.7';
 import {bindPointers,wheelPixels} from './navigation.mjs?v=0.1.7';
 import {makeSizeVisual} from './size-visual.mjs?v=0.1.7';
-import {solarInfo,buildInfo} from './object-info.mjs?v=0.1.7';
+import {solarInfo,buildInfo} from './object-info.mjs?v=0.1.11';
 const $=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat('it-IT',{maximumSignificantDigits:5});
 const sci=new Intl.NumberFormat('it-IT',{notation:'scientific',maximumSignificantDigits:4});
