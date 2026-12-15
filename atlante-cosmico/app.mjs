@@ -224,7 +224,7 @@ function updateSolar(dt,reset=false){
    o.body.rotation.y=solarSpin(id,sceneSeconds);
  }
  moon.pos.fromArray(moonOffset(sceneSeconds)).add(earth.pos);
- if(reset||performance.now()>=nextSolarUpdate){
+ if(reset||cometCycle?.done||performance.now()>=nextSolarUpdate){
    const label=sceneCalendar(sceneSeconds,sceneDate);$('solarDate').textContent=label;$('sceneCalendar').textContent=label;updateCometCycle();
    nextSolarUpdate=performance.now()+100;
  }
