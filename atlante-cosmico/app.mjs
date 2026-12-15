@@ -1,5 +1,5 @@
 import {COMETS,NEBULAE,cometPosition} from './new-objects.mjs?v=0.1.11';
-import {makeComet,updateComet,makeNebula,makeQuasar} from './object-visuals.mjs?v=0.1.11';
+import {makeComet,updateComet,makeNebula,makeQuasar} from './object-visuals.mjs?v=0.1.11-r1';
 import {signedSpeed} from './flight-speed.mjs?v=0.1.11';
 import {TIME_RATES,rateAt,positionFor,rateLabel} from './time-controls.mjs?v=0.1.10';
 import {sampleMilkyWay,MILKY_WAY} from './milky-way.mjs?v=0.1.10';
