@@ -153,7 +153,7 @@ Rifinitura finale: salto alle nebulose dalla direzione osservativa terrestre, pe
 Pubblicata su [Sala Zero](https://frengo1972.github.io/sala-zero/atlante-cosmico/?v=0.1.11-r1), commit `5d6347e2b60650010d35e4f50511c9659affee28`. La candidata resta disponibile come riferimento.
 
 
-### Atlante cosmico 0.1.12 · esito positivo (15 dicembre 2026)
+### Atlante cosmico 0.1.12 · rilasciata (15 dicembre 2026)
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.12), commit `f7d24467c5402f22300bf458a07c90937e974da1`; origine lab `974081272282f7aaac5075f296b7ba01453f241c`.
 
@@ -164,3 +164,5 @@ Prove numeriche superate: superamento del vecchio blocco, un periodo di Halley e
 48 file runtime identici per SHA alla versione destinata al pubblico: cinque aggiornati (app.mjs, index.html, style.css, solar-time.mjs, CREDITI.md), 43 invariati. Nessun asset/catalogo o salvataggio aggiunto, nessuna migrazione; crediti e fonti invariati con nota sul calendario. Nessuna classifica/fine partita applicabile al simulatore. Nessun problema bloccante emerso nella prova.
 
 Verifica finale: data aggiornata anche nel frame conclusivo, senza ritardo dell’indicatore a 10 Hz; pausa e calendario sincronizzati alla fase finale.
+
+Pubblicata su [Sala Zero](https://frengo1972.github.io/sala-zero/atlante-cosmico/?v=0.1.12-r1), commit `2645d3148687208d12a84e1aa504c93729ccfaee`. Verifica candidata finale online: giro di Halley completato al 07/06/2102, 22:23 UTC con indicatore e pausa sincronizzati. La candidata resta disponibile come riferimento.
