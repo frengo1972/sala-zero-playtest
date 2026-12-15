@@ -10,7 +10,7 @@ import * as T from './js/vendor/three.module.js';
 import {CanvasRenderer} from './canvas-renderer.mjs?v=0.1.11';
 import {LY_KM,AU,YEAR,DEG,eq,ecliptic,properFactor,orbit,planets,formatDistance,formatTime} from './physics.mjs?v=0.1.0-2';
 import {approachStep,entryDistance,damp,bindPointers,wheelPixels} from './navigation.mjs?v=0.1.7';
-import {DAY,SCENE_EPOCH,MAX_SECONDS,centuriesAt,moonOffset,solarSpin,solarPole} from './solar-time.mjs?v=0.1.7';
+import {DAY,SCENE_EPOCH,centuriesAt,planetPosition,stepScene,sceneCalendar,moonOffset,solarSpin,solarPole} from './solar-time.mjs?v=0.1.12';
 import {holes,neutronStars,TON_DISTANCE_NOTE,SCHWARZSCHILD_KM_PER_SOLAR_MASS} from './compact.mjs?v=0.1.7';
 import {bindSizeCompare} from './size-compare.mjs?v=0.1.11';
 import {bindLens} from './lens-dialog.mjs?v=0.1.7';
@@ -20,8 +20,8 @@ import {figures} from './constellations-data.mjs?v=0.1.7';
 import {stellarDopplerFactor,dopplerTemperature,stellarTint,atmosphericTwinkle} from './stellar-appearance.mjs?v=0.1.7';
 const $=s=>document.getElementById(s), V=a=>new T.Vector3(...a), clamp=T.MathUtils.clamp;
 const centuries=centuriesAt(0);
-let sceneSeconds=0,sceneRate=0,nextSolarUpdate=0;
-const sceneDate=new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'});
+let sceneSeconds=0,sceneRate=0,nextSolarUpdate=0,cometCycle=null;
+const sceneDate=new Intl.DateTimeFormat('it-IT',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
 const objects=[], byId=new Map(), E=V([0,0,0]), pos=new T.Vector3(), q=new T.Quaternion(), keys=new Set();
 let renderer,scene,camera,selected,mode='orbit',moving=false,autopilot=false,earthTime=0,shipTime=0,warpTime=0,filter='featured',distance=1,theta=0.5,phi=1.2,unit=1,toastTimer,starPoints,lineObject,stars=[],ready=false;
 let inlineLens=null,inlineTarget='',lensObjects=[];
@@ -212,13 +212,12 @@ function initializeObjects(){
 
 }
 function updateSolar(dt,reset=false){
- if(reset)sceneSeconds=0;else if(sceneRate)sceneSeconds=Math.min(MAX_SECONDS,sceneSeconds+dt*sceneRate);
+ if(reset){sceneSeconds=0;cometCycle=null}else if(sceneRate)sceneSeconds=stepScene(sceneSeconds,dt,sceneRate,cometCycle?.end??Infinity);
  if(!reset&&!sceneRate)return;
- if(sceneSeconds>=MAX_SECONDS)setSolarRate(0);
+ if(cometCycle&&sceneSeconds>=cometCycle.end){cometCycle.done=true;setSolarRate(0,true);tell('Giro completo di '+byId.get(cometCycle.id).name+': orbita terminata.')}
  // Positions and axial rotation use one calendar, not the ship clocks or animation time.
- const t=centuriesAt(sceneSeconds);
  for(const c of COMETS){const o=byId.get(c.id);o.pos.fromArray(cometPosition(c,(SCENE_EPOCH+sceneSeconds*1000)/86400000+2440587.5));updateComet(o,sceneSeconds)}
- for(const [id] of planets){const o=byId.get(id);o.pos.fromArray(orbit(...o.elements,t))}
+ for(const [id] of planets){const o=byId.get(id);o.pos.fromArray(planetPosition(...o.elements,sceneSeconds))}
  const earth=byId.get('earth'),moon=byId.get('moon');
  for(const id of ['sun','moon',...planets.map(p=>p[0])]){
    const o=byId.get(id);
@@ -226,11 +225,11 @@ function updateSolar(dt,reset=false){
  }
  moon.pos.fromArray(moonOffset(sceneSeconds)).add(earth.pos);
  if(reset||performance.now()>=nextSolarUpdate){
-   $('solarDate').textContent=sceneDate.format(new Date(SCENE_EPOCH+sceneSeconds*1000))+' UTC';
+   const label=sceneCalendar(sceneSeconds,sceneDate);$('solarDate').textContent=label;$('sceneCalendar').textContent=label;updateCometCycle();
    nextSolarUpdate=performance.now()+100;
  }
 }
-function select(o){clearPair();stop();pointing=false;if(selected!==o)resetPan();selected=o;if(o.distanceKnown===false&&mode!=='sky')setMode('flight');$('targetBadge').textContent=(mode==='orbit'?'Segui: ':'Punta: ')+o.name;$('objectKind').textContent=kindNames[o.kind].toUpperCase()+(o.con?' · '+o.con:'');$('objectName').textContent=o.name;$('objectDesc').textContent=o.desc;$('objectNote').textContent=o.note||'';$('horizonLink').hidden=o.kind!=='blackhole';$('targetSource').hidden=!o.source;if(o.source)$('targetSource').href=o.source;$('gaiaLink').hidden=o.id!=='milkyway';$('coords').textContent=o.ra!==undefined?'α '+o.ra.toFixed(4)+' h · δ '+o.dec.toFixed(3)+'°':'Eliocentriche · J2000';$('visit').disabled=o.distanceKnown===false;$('travel').disabled=o.distanceKnown===false;for(const l of labels)l.el.classList.toggle('selected',l.o===o);markPairTargets();if(mode==='orbit'){distance=Math.max(pos.distanceTo(o.pos),minOrbit(o));const a=pos.clone().sub(o.pos);if(o.id==='milkyway')a.set(a.dot(galX),a.dot(galY),a.dot(galZ));theta=Math.atan2(a.y,a.x);phi=Math.acos(clamp(a.z/Math.max(a.length(),1e-25),-1,1));syncOrbit();}updateHud()}
+function select(o){if(cometCycle&&cometCycle.id!==o.id)setSolarRate(0);$('cometCycleControls').hidden=o.kind!=='comet';clearPair();stop();pointing=false;if(selected!==o)resetPan();selected=o;if(o.distanceKnown===false&&mode!=='sky')setMode('flight');$('targetBadge').textContent=(mode==='orbit'?'Segui: ':'Punta: ')+o.name;$('objectKind').textContent=kindNames[o.kind].toUpperCase()+(o.con?' · '+o.con:'');$('objectName').textContent=o.name;$('objectDesc').textContent=o.desc;$('objectNote').textContent=o.note||'';$('horizonLink').hidden=o.kind!=='blackhole';$('targetSource').hidden=!o.source;if(o.source)$('targetSource').href=o.source;$('gaiaLink').hidden=o.id!=='milkyway';$('coords').textContent=o.ra!==undefined?'α '+o.ra.toFixed(4)+' h · δ '+o.dec.toFixed(3)+'°':'Eliocentriche · J2000';$('visit').disabled=o.distanceKnown===false;$('travel').disabled=o.distanceKnown===false;for(const l of labels)l.el.classList.toggle('selected',l.o===o);markPairTargets();if(mode==='orbit'){distance=Math.max(pos.distanceTo(o.pos),minOrbit(o));const a=pos.clone().sub(o.pos);if(o.id==='milkyway')a.set(a.dot(galX),a.dot(galY),a.dot(galZ));theta=Math.atan2(a.y,a.x);phi=Math.acos(clamp(a.z/Math.max(a.length(),1e-25),-1,1));syncOrbit();}updateHud()}
 function pointStarInSky(o){
  select(o);
  if(!skyBasis)return;
@@ -288,8 +287,13 @@ function framePair(initial=false){
  }
  distance=pairFrameDistance()*1.04;syncOrbit();orbitCamera();
 }
-function setSolarRate(rate){
- sceneRate=rate;$('solarTime').value=String(positionFor(rate));$('solarValue').textContent=rateLabel(rate);$('solarTime').setAttribute('aria-valuetext',rateLabel(rate));$('pairRate').value=String(rate);
+function updateCometCycle(){
+ const progress=cometCycle?Math.min(1,Math.max(0,(sceneSeconds-cometCycle.start)/(cometCycle.end-cometCycle.start))):0;
+ $('cometCycle').textContent=cometCycle&&!cometCycle.done?'Pausa giro':cometCycle?.done?'Ripeti giro completo · 20 s':'Un giro completo · 20 s';
+ $('cometCycleState').textContent=cometCycle?(cometCycle.done?'Giro completato · in pausa':Math.round(progress*100)+'% dell’orbita'):'Orbita kepleriana dimostrativa';
+}
+function setSolarRate(rate,keepCycle=false){
+ if(!keepCycle)cometCycle=null;updateCometCycle();sceneRate=rate;$('solarTime').value=String(positionFor(rate));$('solarValue').textContent=rateLabel(rate);$('solarTime').setAttribute('aria-valuetext',rateLabel(rate));$('pairRate').value=String(rate);
  $('pairPlay').textContent=rate?'Pausa orbite':'Avvia orbite';
 }
 function pickTarget(o){
@@ -506,6 +510,7 @@ function bind(){
  $('orbitMode').onclick=()=>{if(secondTarget)framePair();else if(mode==='orbit'){panGoal.set(0,0,0)}else setMode('orbit')};$('recenterOrbit').onclick=()=>{if(secondTarget)framePair();else panGoal.set(0,0,0)};$('flightMode').onclick=()=>setMode('flight');$('play').onclick=()=>{if(moving){stop();return}setMode('flight');moving=true;setPlayState()};
  $('catalogPrev').onclick=()=>{catalogIndex--;list();$('catalog').scrollTop=0};$('catalogNext').onclick=()=>{catalogIndex++;list();$('catalog').scrollTop=0};$('search').oninput=()=>{catalogIndex=0;list()};$('filters').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.kind;catalogIndex=0;for(const x of $('filters').children)x.classList.toggle('active',x===b);$('search').value='';list()};$('speed').oninput=updateSpeed;$('drive').onchange=()=>{stop();updateSpeed();if(!$('drive').checked)tell('FTL immaginario: orologi relativistici sospesi; durata in un registro separato.')};
  $('resetClock').onclick=()=>{earthTime=shipTime=warpTime=0;updateHud()};$('catalogToggle').onclick=()=>setDrawer(drawer==='catalog'?'':'catalog',true);$('commandsToggle').onclick=()=>setDrawer(drawer==='commands'?'':'commands',true);$('catalogClose').onclick=$('commandsClose').onclick=$('drawerShade').onclick=()=>setDrawer('',true);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawer){e.preventDefault();e.stopPropagation();setDrawer('',true);}});$('help').onclick=()=>{stop();$('guide').showModal()};$('closeGuide').onclick=()=>$('guide').close();$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>tell('Schermo intero non supportato'))};
+ $('cometCycle').onclick=()=>{if(selected.kind!=='comet')return;if(cometCycle&&!cometCycle.done){setSolarRate(0);return}const o=selected;if(mode!=='orbit')visit(o);const duration=360/o.n*DAY;cometCycle={id:o.id,start:sceneSeconds,end:sceneSeconds+duration,done:false};setSolarRate(duration/20,true);tell('Un giro completo di '+o.name+' in circa 20 secondi.');};
  $('solarTime').oninput=()=>setSolarRate(rateAt($('solarTime').value));
  $('timeScale').oninput=updateTimeScale;updateTimeScale();setSolarRate(sceneRate);
  $('resetSolar').onclick=()=>{setSolarRate(0);updateSolar(0,true)};

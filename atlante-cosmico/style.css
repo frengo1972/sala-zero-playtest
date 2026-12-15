@@ -266,3 +266,5 @@ body.size-screen-open > :not(#sizeView){visibility:hidden!important;pointer-even
 #flightDock[hidden],#showDock[hidden]{display:none!important}#hideDock{position:absolute;right:5px;top:-43px;min-width:44px;min-height:44px;padding:4px 10px;background:#0d1729ec;font-size:23px}#showDock{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--dock-bottom);z-index:11;padding:8px 14px;min-height:44px;color:#c8f3fa}.dock-hidden{--dock-gap:56px}#zeroSpeed{min-height:28px;min-width:66px;padding:2px 6px;font-size:10px}#flightDock .range-labels{align-items:center;gap:6px}#flightDock #speed{min-height:44px}#flightDock{padding-top:5px}:root{--dock-gap:310px}body.dock-hidden{--dock-gap:56px}
 
 #zeroSpeed{min-height:44px}:root{--dock-gap:330px}body.dock-hidden{--dock-gap:56px}
+
+#cometCycleControls{margin-top:5px}#cometCycleControls[hidden]{display:none}#cometCycle{width:100%;min-height:44px}#cometCycleState{display:block;color:#abc9db;font-size:11px;margin:4px 0}.scene-calendar{display:block;color:#b1ccdf;font-size:10px;line-height:1.35;margin-top:4px}:root{--dock-gap:365px}body.dock-hidden{--dock-gap:56px}
