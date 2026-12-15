@@ -49,6 +49,14 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 ## Esiti
 
+### Atlante cosmico 0.1.8 · catalogo delle 6.000 più luminose
+
+Candidata `51400f6ac1ed828d32a19f82aa50b80b43815ed5`, origine lab `bc22e36bc61fcadaaeadf39a6859a7bdb80a8bf5`. Riutilizza i 18.862 record HYG della 0.1.7: aggiunge selezione delle 6.000 stelle più luminose dalla Terra (limite V=6,16), 75 pagine da 80 voci, ricerca, conteggio e ordinamento. Nessun dato duplicato o nuovo download del catalogo. Il sottoinsieme equivalente occuperebbe 475.103 byte JSON / 202.632 gzip. Compatibilità: nessun salvataggio.
+
+Esito numerico: 6.000 ID unici in 75 pagine, estremi di pagina, ricerca Sirio, Proxima esclusa dal sottoinsieme ma disponibile nel catalogo generale, tutti superati. UI desktop e iframe 390×844: apertura filtro, navigazione pagina 2, ricerca e pulsanti visibili superati. Browser cloud con WebGL disabilitato: verificato fallback Canvas; renderer WebGL non rivalidato. Le altre funzioni della 0.1.7 sono preservate. La forma a croce della Via Lattea segnalata dal proprietario deriva dal modello procedurale, non è corretta in questo aggiornamento al catalogo.
+
+[Prova la 0.1.8](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.8).
+
 ### Atlante cosmico · versione 0.1.7 · 15 dicembre 2026
 
 [Versione candidata](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.7), commit `dbc9fda1e3d1b8955ee9f9099521843fa13ef6c3`, [modifiche](https://github.com/frengo1972/sala-zero-playtest/pull/41) e [rifinitura per telefono](https://github.com/frengo1972/sala-zero-playtest/pull/42).
