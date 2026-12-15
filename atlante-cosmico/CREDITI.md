@@ -71,3 +71,7 @@ Sole e Luna: NASA/GSFC SDO/AIA e NASA/Apollo 8. Mercurio: NASA/Johns Hopkins Uni
 ## Inquadratura doppia
 
 La vista segue il punto medio geometrico (non il baricentro fisico), senza alterare raggi o distanze. Orbite planetarie JPL approssimate e orbita lunare dimostrativa già descritte. I segnalini non indicano la dimensione fisica. Nel confronto la luce non ruota con la superficie, e il contorno dei buchi neri rappresenta un diametro di orizzonte, non il disco o l’ombra.
+
+## Catalogo delle 6.000 stelle più luminose (0.1.8)
+
+Selezione deterministica dei 6.000 record HYG con magnitudine V apparente dalla Terra più bassa, senza duplicare i dati esistenti. Nel campione la magnitudine limite è 6,16. Il numero non è un limite fisiologico universale e non rappresenta stelle tutte simultaneamente visibili. Il sottoinsieme, se esportato con gli stessi campi, occupa 475.103 byte JSON o 202.632 byte gzip. Non viene scaricato separatamente. La paginazione di 80 risultati rende consultabile tutto il catalogo. Fonte concettuale sulla variabilità della visibilità a occhio nudo: https://www.cambridge.org/core/books/abs/patrick-moores-data-book-of-astronomy/stars/198D9E236459BABA9BDFD6231613F7F0 . Dati HYG e licenza CC BY-SA 4.0 come sopra.
