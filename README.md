@@ -136,7 +136,7 @@ Corretto il fuso verticale del nucleo della Via Lattea; modello volumetrico illu
 Pubblicata su [Sala Zero](https://frengo1972.github.io/sala-zero/atlante-cosmico/?v=0.1.10), commit `b73b0277721a7165c48a21fa4c62f8a8bf600cc8`. La candidata resta disponibile come riferimento.
 
 
-### Atlante cosmico 0.1.11 · esito positivo (15 dicembre 2026)
+### Atlante cosmico 0.1.11 · rilasciata (15 dicembre 2026)
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.11), commit `8230a2b3f35316fd7d748ed16eb839eb4027bda2`; origine lab `c808f4925f8caf57f720253fad8f3ce51676aa30`.
 
@@ -149,3 +149,5 @@ Desktop e iframe telefono 390×844: dock hide/show senza perdita del valore, zer
 48 file runtime identici per SHA alla versione destinata al pubblico: 14 modificati/aggiunti, 34 invariati. Nuove immagini 234.920 byte complessivi, nessun download di cataloghi stellari aggiuntivi. Nessun blocco emerso nelle prove; resta il limite di collaudo WebGL su dispositivo compatibile.
 
 Rifinitura finale: salto alle nebulose dalla direzione osservativa terrestre, per mostrare inizialmente la foto di riferimento frontalmente; particelle del volume attenuate. Aspetto della candidata finale verificato online.
+
+Pubblicata su [Sala Zero](https://frengo1972.github.io/sala-zero/atlante-cosmico/?v=0.1.11-r1), commit `5d6347e2b60650010d35e4f50511c9659affee28`. La candidata resta disponibile come riferimento.
