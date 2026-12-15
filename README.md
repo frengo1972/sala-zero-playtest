@@ -134,3 +134,18 @@ Corretto il fuso verticale del nucleo della Via Lattea; modello volumetrico illu
 42 file runtime identici alla versione destinata al pubblico (confronto SHA completo), 6 modificati/aggiunti e 36 invariati; nessun catalogo o asset esterno aggiunto, nessun salvataggio da migrare. Collegamenti e crediti presenti. Nessuna classifica o conclusione di partita applicabile al simulatore. Nessun errore applicativo osservato; rendering provato in fallback Canvas, WebGL non disponibile nell’ambiente e da verificare su dispositivo compatibile. Nessun problema bloccante emerso nella prova.
 
 Pubblicata su [Sala Zero](https://frengo1972.github.io/sala-zero/atlante-cosmico/?v=0.1.10), commit `b73b0277721a7165c48a21fa4c62f8a8bf600cc8`. La candidata resta disponibile come riferimento.
+
+
+### Atlante cosmico 0.1.11 · esito positivo (15 dicembre 2026)
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.11), commit `8230a2b3f35316fd7d748ed16eb839eb4027bda2`; origine lab `c808f4925f8caf57f720253fad8f3ce51676aa30`.
+
+Retromarcia con zero al centro, dock richiudibile, Halley, 67P, M42, M1, pulsar del Granchio e getto/disco di 3C 273. Comete: elementi JPL al 14 dicembre 2026 TDB e propagazione kepleriana approssimata; geometrie e luminosità illustrative dichiarate. Immagini Hubble locali con attribuzione, profondità delle nebulose non ricostruita dai dati.
+
+Prove numeriche superate: simmetria avanti/indietro e tempo proprio, zero, Keplero fino a e=0,968, perielio/afelio e periodo, punti finiti, attività solare. Confronto indipendente all’epoca con vettori JPL: errore 4,31e−14 UA Halley, 4,79e−16 UA 67P, senza pretesa di precisione futura a due corpi. Regressione su 88 costellazioni, Via Lattea e barre temporali superata.
+
+Desktop e iframe telefono 390×844: dock hide/show senza perdita del valore, zero e velocità negativa, filtri Comete/Nebulose, salto a 67P, M42 e M1, schede e getto del quasar; in allontanamento da 67P distanza da 10 a 72.455 km. Immagini Hubble caricate e centrate; corretto drawImage prima del caricamento e gestione delle dimensioni nel renderer Canvas. Nessun errore applicativo nella prova finale; WebGL indisponibile nel browser, rendering provato in fallback Canvas. Nessuna classifica o fine partita applicabile al simulatore. Nessun salvataggio da migrare. Crediti, fonti e collegamenti presenti; nessuna modifica al catalogo portale.
+
+48 file runtime identici per SHA alla versione destinata al pubblico: 14 modificati/aggiunti, 34 invariati. Nuove immagini 234.920 byte complessivi, nessun download di cataloghi stellari aggiuntivi. Nessun blocco emerso nelle prove; resta il limite di collaudo WebGL su dispositivo compatibile.
+
+Rifinitura finale: salto alle nebulose dalla direzione osservativa terrestre, per mostrare inizialmente la foto di riferimento frontalmente; particelle del volume attenuate. Aspetto della candidata finale verificato online.
