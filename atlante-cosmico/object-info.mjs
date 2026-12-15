@@ -24,6 +24,8 @@ const special={
 };
 const ext='https://assets.science.nasa.gov/dynamicimage/assets/science/';
 const observations={
+ m42:['./assets/m42.webp','Mosaico Hubble di Orione · NASA, ESA, M. Robberto (STScI/ESA) e Hubble Space Telescope Orion Treasury Project Team',NASA+'mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-42/'],
+ m1:['./assets/m1.webp','Mosaico Hubble del Granchio · NASA, ESA, J. Hester e A. Loll (Arizona State University)',NASA+'mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-1/'],
  sun:[ext+'cds/svs/a000000/a003700/a003716/AIA304FullDisk100.jpg?w=720','Disco solare a 304 Å · SDO/AIA, NASA/GSFC',NASA+'svs/sdoaia-full-disk-view-of-launching-filament-band-304/'],
  moon:[ext+'psd/solar/internal_resources/5583/Earthrise-4.jpeg?w=720','Superficie lunare e levata della Terra · Apollo 8 / NASA',NASA+'moon/facts/'],
  betelgeuse:[ext+'missions/hubble/releases/1996/12/STScI-01EVTASFNAT35WSB0DW9XR49ZX.jpg?w=720','Betelgeuse in ultravioletto e schema di orientamento · NASA/ESA/STScI',NASA+'asset/hubble/hubble-space-telescope-captures-first-direct-image-of-a-star/'],
@@ -35,7 +37,7 @@ export function buildInfo(row,o,formatDistance){
  const key=row?.[0]||o?.id;
  if(!key)return null;
  const p=solarInfo[key],s=special[key];
- const type=p?.[0]||s?.[0]||({blackhole:'Buco nero',neutron:'Stella di neutroni',galaxy:'Galassia',quasar:'Quasar',star:'Stella'})[o?.kind]||'Oggetto astronomico';
+ const type=p?.[0]||s?.[0]||({blackhole:'Buco nero',neutron:'Stella di neutroni',galaxy:'Galassia',quasar:'Quasar',comet:'Cometa',nebula:'Nebulosa',star:'Stella'})[o?.kind]||'Oggetto astronomico';
  const desc=p?.[1]||s?.[1]||o?.desc||'';
  const primary=p?NASA+key+'/facts/':s?.[2]||o?.source||row?.[5];
  const attrs=[];
@@ -43,6 +45,6 @@ export function buildInfo(row,o,formatDistance){
  if(o?.mass)attrs.push(['Massa stimata',new Intl.NumberFormat('it-IT',{maximumSignificantDigits:4}).format(o.mass)+' M☉']);
  if(o?.ra!==undefined)attrs.push(['Coordinate J2000','α '+o.ra.toFixed(4)+' h · δ '+o.dec.toFixed(3)+'°']);
  if(o?.distanceKnown===false)attrs.push(['Distanza','Non determinata']);
- else if(o?.pos&&formatDistance)attrs.push([o.kind==='planet'||o.kind==='moon'?'Distanza attuale dal Sole':'Distanza dal Sole',formatDistance(o.pos.length())]);
+ else if(o?.pos&&formatDistance)attrs.push([['planet','moon','comet'].includes(o.kind)?'Distanza attuale dal Sole':'Distanza dal Sole',formatDistance(o.pos.length())]);
  return {key,name:row?.[1]||o.name,type,desc,primary,photo:(()=>{const pht=p?photo(p[3],p[4],key):observations[key];return pht?[observationsOffline[key]||pht[0],...pht.slice(1)]:null})(),attrs,note:o?.note};
 }

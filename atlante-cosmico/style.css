@@ -262,3 +262,7 @@ body.size-screen-open > :not(#sizeView){visibility:hidden!important;pointer-even
 @media(max-height:650px){#flightDock{padding:4px 10px}.drive-row label{min-height:32px}.dock-time input[type=range]{min-height:24px}:root{--dock-gap:224px}}
 
 :root{--dock-gap:270px}.dock-time input[type=range]{min-height:44px}@media(max-height:650px){:root{--dock-gap:270px}}
+
+#flightDock[hidden],#showDock[hidden]{display:none!important}#hideDock{position:absolute;right:5px;top:-43px;min-width:44px;min-height:44px;padding:4px 10px;background:#0d1729ec;font-size:23px}#showDock{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--dock-bottom);z-index:11;padding:8px 14px;min-height:44px;color:#c8f3fa}.dock-hidden{--dock-gap:56px}#zeroSpeed{min-height:28px;min-width:66px;padding:2px 6px;font-size:10px}#flightDock .range-labels{align-items:center;gap:6px}#flightDock #speed{min-height:44px}#flightDock{padding-top:5px}:root{--dock-gap:310px}body.dock-hidden{--dock-gap:56px}
+
+#zeroSpeed{min-height:44px}:root{--dock-gap:330px}body.dock-hidden{--dock-gap:56px}
