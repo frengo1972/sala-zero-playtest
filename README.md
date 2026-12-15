@@ -151,3 +151,14 @@ Desktop e iframe telefono 390×844: dock hide/show senza perdita del valore, zer
 Rifinitura finale: salto alle nebulose dalla direzione osservativa terrestre, per mostrare inizialmente la foto di riferimento frontalmente; particelle del volume attenuate. Aspetto della candidata finale verificato online.
 
 Pubblicata su [Sala Zero](https://frengo1972.github.io/sala-zero/atlante-cosmico/?v=0.1.11-r1), commit `5d6347e2b60650010d35e4f50511c9659affee28`. La candidata resta disponibile come riferimento.
+
+
+### Atlante cosmico 0.1.12 · esito positivo (15 dicembre 2026)
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.12), commit `39456295c267a986d02594be54eb08bf0bf34b61`; origine lab `515cc43247ed5245db526685efa628cc6ea5d2f4`.
+
+Corretto arresto automatico del calendario al 1° gennaio 2050: il tempo del cielo continua. Pianeti oltre il confine su ellissi a elementi fissi e fase continua, con avviso visibile «Orbite dimostrative oltre il 2050»; non efemeridi accurate. Nuovo comando Un giro completo · 20 s sulle comete con progresso e pausa dichiarata al termine. Data con anno completo nel dock; tempo di viaggio e orologi relativistici indipendenti.
+
+Prove numeriche superate: superamento del vecchio blocco, un periodo di Halley e 67P iniziato prima del 2050 e concluso oltre, ritorno alla stessa fase entro 1e−8 UA; continuità planetaria, posizioni finite fino a 300.000 anni, date remote senza RangeError. Regressioni su Keplero/vettori JPL, 88 costellazioni e barre tempo superate. Browser desktop Canvas: Halley completa il giro fino al maggio 2102 e si mette in pausa; ripartenza manuale oltre il 2050 verificata. Iframe telefono 390×844: 67P completa fino al 14/05/2033, comando Ripeti e avanzamento visibili. Nessun errore applicativo osservato; WebGL indisponibile nel browser, limite di collaudo dichiarato.
+
+48 file runtime identici per SHA alla versione destinata al pubblico: cinque aggiornati (app.mjs, index.html, style.css, solar-time.mjs, CREDITI.md), 43 invariati. Nessun asset/catalogo o salvataggio aggiunto, nessuna migrazione; crediti e fonti invariati con nota sul calendario. Nessuna classifica/fine partita applicabile al simulatore. Nessun problema bloccante emerso nella prova.
