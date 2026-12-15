@@ -49,6 +49,12 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 ## Esiti
 
+### Atlante cosmico · versione 0.1.7 · 15 dicembre 2026
+
+[Versione candidata](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.7), commit `dbc9fda1e3d1b8955ee9f9099521843fa13ef6c3`, [modifiche](https://github.com/frengo1972/sala-zero-playtest/pull/41) e [rifinitura per telefono](https://github.com/frengo1972/sala-zero-playtest/pull/42).
+
+Prove nella versione modulare: pulsante Play e velocità visibili; puntamento senza spostamento, viaggio e salto espliciti; camera sul punto medio per Terra–Luna e Sole–Terra, con tempo orbitale e pausa; elenco con 26 oggetti, gruppo Sistema solare con 10, superficie lunare animata, foto ufficiale e ritorno all’Atlante. Chromium desktop e viewport touch da 390 px, compatibilità Canvas2D; prova anche con WebGL software sul browser desktop. Nessun salvataggio da migrare. [Rilascio pubblico](https://github.com/frengo1972/sala-zero/pull/9).
+
 ### Atlante cosmico · versione 0.1.2 · rilascio del 15 dicembre 2026
 
 [Versione candidata](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.2), commit `b8a0f148d0e96a84ae4b0b77462e226738c256b6`, derivata dalla base pubblica `897f2829` e dall’anteprima 0.1.2 approvata dal proprietario. [Versione su Sala Zero](https://frengo1972.github.io/sala-zero/atlante-cosmico/?v=0.1.2), commit `a930d516d26cf361f01f519cbcfd6f95e33ccc7c`. File del simulatore uguali tra i due rami; aggiornato il link nel catalogo. Nessun account, salvataggio, classifica o dato da migrare.
