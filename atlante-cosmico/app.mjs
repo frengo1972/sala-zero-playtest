@@ -1,3 +1,4 @@
+import {buildConstellationSky,aboveOrEnabled,horizonSegments} from './constellation-sky.mjs?v=0.1.9';
 import {nakedEyeIds,catalogPage} from './star-catalog.mjs?v=0.1.8';
 const TEXTURE_ASSETS={"venus_surface":"./assets/venus_surface.jpg","uranus":"./assets/uranus.jpg","sun":"./assets/sun.jpg","saturn":"./assets/saturn.jpg","neptune":"./assets/neptune.jpg","moon":"./assets/moon.jpg","mercury":"./assets/mercury.jpg","mars":"./assets/mars.jpg","jupiter":"./assets/jupiter.jpg","earth_daymap":"./assets/earth_daymap.jpg"};
 import * as T from './js/vendor/three.module.js';
@@ -123,13 +124,11 @@ function createStars(data){
  const m=new T.ShaderMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{exposure:{value:1.3},pixel:{value:renderer.getPixelRatio()}},vertexShader:`attribute float size;varying vec3 c;uniform float pixel;void main(){c=color;gl_PointSize=size*pixel;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 c;uniform float exposure;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;float a=exp(-r*r*4.5)*(1.-smoothstep(.8,1.,r));gl_FragColor=vec4(vec3(1.)-exp(-c*exposure),a);}`});starPoints=new T.Points(g,m);starPoints.frustumCulled=false;scene.add(starPoints);
  for(const o of stars.filter(x=>x.featured))addLabel(o);
  for(const o of stars)if(o.hip!=null&&!hipStars.has(Number(o.hip)))hipStars.set(Number(o.hip),o);
- const pairs=[];
- for(const [code,name,edges] of figures){
-   const members=new Map();
-   for(const [a,b] of edges){const x=hipStars.get(a),y=hipStars.get(b);if(x&&y){pairs.push([x,y,code]);members.set(a,x);members.set(b,y)}}
-   const group=[...members.values()].sort((a,b)=>a.mag-b.mag);
-   const center=group.reduce((v,o)=>v.add(o.pos.clone().normalize()),new T.Vector3()).normalize();
-   skyFigures.set(code,{name,members:group,ids:new Set(group.map(o=>o.id)),center});
+ const skyData=buildConstellationSky(figures,hipStars),pairs=skyData.pairs;
+ skyFigures.clear();$('constellationLabels').replaceChildren();
+ for(const [code,fig]of skyData.groups){
+  const label=document.createElement('span');label.className='constellation-name';label.textContent=fig.name;label.dataset.code=code;label.hidden=true;
+  $('constellationLabels').append(label);skyFigures.set(code,{...fig,center:V(fig.center),label});
  }
  const lg=new T.BufferGeometry();lg.setAttribute('position',new T.BufferAttribute(new Float32Array(pairs.length*4*6),3));
  lineObject=new T.LineSegments(lg,new T.LineBasicMaterial({color:0x78b5e1,transparent:true,opacity:.48,depthWrite:false}));
@@ -306,11 +305,11 @@ function selectFigure(code,resetTarget){
  const dir=altitudeAzimuth(skyBasis,fig.center.toArray());
  skyAz=dir.az;skyAlt=clamp(dir.el,-1.48,1.48);
  if(resetTarget&&fig.members[0]){select(fig.members[0]);opts.value=fig.members[0].id;}
- if(dir.el<0)tell(fig.name+' è sotto l’orizzonte a quest’ora: cambia data, ora o luogo.');
+ if(dir.el<0)tell(fig.name+($('skyBelow').checked?' è sotto l’orizzonte: la stai esplorando in modalità didattica.':' è sotto l’orizzonte: attiva «Anche sotto l’orizzonte» per esplorarla.'));
 }
 function openSky(){
  stop();setMode('sky');skyBasis=getSkyBasis();
- $('showLines').checked=true;$('skyFigure').value='Ori';selectFigure('Ori',true);
+ $('showLines').checked=$('skyLines').checked;$('skyFigure').value='';selectFigure('',false);syncSkyOptions();
  renderSkyCamera();updateHud();
 }
 function drawHorizon(){
@@ -321,8 +320,23 @@ function drawHorizon(){
  const ctx=layer.getContext('2d');if(!ctx)return;
  const basis=cameraBasis(),pts=groundPolygon(w,h,Math.tan(camera.fov*DEG*.5),basis,skyBasis.up);
  ctx.clearRect(0,0,w,h);if(!pts.length)return;
+ if($('skyBelow').checked){ctx.beginPath();for(const [a,b]of horizonSegments(pts,w,h)){ctx.moveTo(...a);ctx.lineTo(...b)}ctx.setLineDash([9,6]);ctx.strokeStyle='#e2b971bb';ctx.lineWidth=1.5;ctx.stroke();ctx.setLineDash([]);return;}
  ctx.beginPath();for(let i=0;i<pts.length;i++){const [x,y]=pts[i];if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)}ctx.closePath();
  const grad=ctx.createLinearGradient(0,h*.45,0,h);grad.addColorStop(0,'#101d2e');grad.addColorStop(1,'#04080f');ctx.fillStyle=grad;ctx.fill();ctx.strokeStyle='#5b88a88c';ctx.lineWidth=1;ctx.stroke();
+}
+function syncSkyOptions(){
+ $('showLines').checked=$('skyLines').checked;
+ $('skyViewState').textContent=$('skyBelow').checked?'Cielo completo · nomi sotto l’orizzonte in ambra. La parte sottostante non è osservabile da terra.':'Solo cielo sopra l’orizzonte locale.';
+}
+function updateConstellationLabels(ground){
+ const container=$('constellationLabels');container.hidden=!ground||!$('skyNames').checked;
+ if(container.hidden)return;
+ for(const [code,fig]of skyFigures){
+  const height=fig.center.dot(zenithV),below=height<0,screen=fig.center.clone().multiplyScalar(195).project(camera);
+  const visible=aboveOrEnabled(height,$('skyBelow').checked)&&screen.z>-1&&screen.z<1&&Math.abs(screen.x)<.97&&Math.abs(screen.y)<.94;
+  const label=fig.label;label.hidden=!visible;label.dataset.below=String(below);label.classList.toggle('constellation-selected',skyCode===code);
+  if(visible){label.style.left=((screen.x+1)*innerWidth/2)+'px';label.style.top=((-screen.y+1)*innerHeight/2)+'px';}
+ }
 }
 function cameraBasis(){return {r:V([1,0,0]).applyQuaternion(q).toArray(),u:V([0,1,0]).applyQuaternion(q).toArray(),f:V([0,0,-1]).applyQuaternion(q).toArray()}}
 function setPlayState(){ $('play').textContent=moving?'■ Ferma':'▶ Play';$('play').setAttribute('aria-label',moving?'Ferma volo':'Avvia volo libero');$('travel').disabled=moving||selected?.distanceKnown===false;$('visit').disabled=selected?.distanceKnown===false; }
@@ -412,7 +426,8 @@ function updateWorld(){
    const tint=factor!==1?stellarTint(dopplerTemperature(o.temperature,factor)):null;
    const height=up?nx*up[0]+ny*up[1]+nz*up[2]:1;
    const motion=twinkle&&height>0&&mag<4.2?atmosphericTwinkle({altitudeKm:.002,zenithCos:height,timeSeconds:t0,seed:i,strength:.82}):1;
-   const light=clamp(Math.sqrt(flux),.002,50)*(height>=0?motion:0);
+   const visible=aboveOrEnabled(height,ground&&$('skyBelow').checked);
+   const light=clamp(Math.sqrt(flux),.002,50)*(visible?(height<0?.65:motion):0);
    c[i*3]=(tint?.[0]??o.color.r)*light;c[i*3+1]=(tint?.[1]??o.color.g)*light;c[i*3+2]=(tint?.[2]??o.color.b)*light;
    s[i]=clamp(2+Math.log2(1+flux)*1.1,1,18);
    if(o===selected){
@@ -428,7 +443,7 @@ function updateWorld(){
  if(show){
    const buf=lineObject.geometry.attributes.position.array;let k=0;
    for(const [x,y,code] of lineObject.userData.pairs){
-     if(ground&&skyCode&&code!==skyCode)continue;
+     // Tutte le 88 figure restano visibili anche quando si centra una singola figura.
      const a0=x.pos.clone().normalize(),b0=y.pos.clone().normalize();
      for(let j=0;j<4;j++){
        for(const n of [j,j+1]){
@@ -442,7 +457,7 @@ function updateWorld(){
 
  const worldLit=([selected,secondTarget]).find(o=>o?.kind==='planet'||o?.kind==='moon');const reference=worldLit?.pos||pos;const sunDirection=reference.clone().negate().normalize();scene.userData.sunlight.position.copy(sunDirection.multiplyScalar(10));
  for(const o of [selected,secondTarget])if(o?.kind==='star'&&o.distanceKnown!==false&&!o.mesh){makeBody(o,null,true)}
- camera.updateMatrixWorld();for(const {o,el}of labels){const rel=o.pos.clone().sub(pos),d=rel.length(),pairMember=!!secondTarget&&(o===selected||o===secondTarget),screen=rel.clone().divideScalar(unit).project(camera);let visible=(pairMember||$('showLabels').checked)&&screen.z<1&&screen.z>-1&&Math.abs(screen.x)<.95&&Math.abs(screen.y)<.94;if(ground&&(o.kind!=='star'||rel.clone().normalize().dot(zenithV)<0||(!o.featured&&o!==selected&&!skyFigures.get(skyCode)?.ids.has(o.id))))visible=false;if(!pairMember){if(['planet','moon'].includes(o.kind)&&pos.length()>.01)visible=false;if(o.kind==='neutron'&&o!==selected)visible=false;if(o.kind==='galaxy'&&o.radius/Math.max(d,1)<.0002&&o!==selected)visible=false;if(o.kind==='star'&&d>10000&&o!==selected)visible=false;if(o.kind==='blackhole'&&o!==selected)visible=false;}el.hidden=!visible;if(visible){el.classList.toggle('paired-left',pairMember&&screen.x>.57);el.style.left=((screen.x+1)*innerWidth/2)+'px';el.style.top=((-screen.y+1)*innerHeight/2)+'px';}}
+ camera.updateMatrixWorld();updateConstellationLabels(ground);for(const {o,el}of labels){const rel=o.pos.clone().sub(pos),d=rel.length(),pairMember=!!secondTarget&&(o===selected||o===secondTarget),screen=rel.clone().divideScalar(unit).project(camera);let visible=(pairMember||$('showLabels').checked)&&screen.z<1&&screen.z>-1&&Math.abs(screen.x)<.95&&Math.abs(screen.y)<.94;if(ground&&(o.kind!=='star'||!aboveOrEnabled(rel.clone().normalize().dot(zenithV),$('skyBelow').checked)||(!o.featured&&o!==selected&&!skyFigures.get(skyCode)?.ids.has(o.id))))visible=false;if(!pairMember){if(['planet','moon'].includes(o.kind)&&pos.length()>.01)visible=false;if(o.kind==='neutron'&&o!==selected)visible=false;if(o.kind==='galaxy'&&o.radius/Math.max(d,1)<.0002&&o!==selected)visible=false;if(o.kind==='star'&&d>10000&&o!==selected)visible=false;if(o.kind==='blackhole'&&o!==selected)visible=false;}el.hidden=!visible;if(visible){el.classList.toggle('paired-left',pairMember&&screen.x>.57);el.style.left=((screen.x+1)*innerWidth/2)+'px';el.style.top=((-screen.y+1)*innerHeight/2)+'px';}}
 }
 function bind(){
  $('visit').onclick=()=>visit();
@@ -459,6 +474,8 @@ function bind(){
  $('openSky').onclick=()=>{setDrawer('');openSky()};$('exitSky').onclick=()=>{setMode('flight');stop()};
  for(const [code,fig] of [...skyFigures].sort((a,b)=>a[1].name.localeCompare(b[1].name,'it'))){const o=document.createElement('option');o.value=code;o.textContent=fig.name;$('skyFigure').append(o);}
  $('skyFigure').onchange=e=>selectFigure(e.target.value,true);
+ $('skyLines').onchange=syncSkyOptions;$('skyBelow').onchange=syncSkyOptions;
+ $('showLines').onchange=()=>{$('skyLines').checked=$('showLines').checked;};
  $('skyStars').onchange=e=>{const o=byId.get(e.target.value);if(o)pointStarInSky(o)};
  for(const id of ['skyUTC','skyLat','skyLon'])$(id).onchange=()=>{skyBasis=getSkyBasis();selectFigure(skyCode,false)};
 
