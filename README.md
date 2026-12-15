@@ -55,6 +55,8 @@ Candidata `221badc53f41029da6c39c071722177bd2997122`, sorgenti lab `e55ee9920350
 
 Esito numerico: 88 gruppi, 674 coppie HIP, tutti i centri finiti e unitari; Ottante sotto Torino e Orsa Minore sopra; ritaglio del vero orizzonte corretto. Browser desktop: 88 etichette; nell’inquadratura Ottante 21 nomi sottostanti visibili con il flag attivo e zero disattivandolo. Verificati flag nomi e linee indipendenti. UI e interruttori verificati anche in iframe 390×844. Rendering provato in fallback Canvas, WebGL disabilitato nell’ambiente. Cinque file runtime identici fra candidata e rilascio, nessuna differenza negli altri file del gioco.
 
+Pubblicata su [Sala Zero](https://frengo1972.github.io/sala-zero/atlante-cosmico/?v=0.1.9), commit `8dfe73460e838eb248953c29cbc9cf7db114e6e2`. Controllo online della candidata: 88 nomi disponibili; Ottante con 21 nomi sotto l’orizzonte visibili, zero disattivando il flag.
+
 [Prova la 0.1.9](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.9).
 
 ### Atlante cosmico 0.1.8 · catalogo delle 6.000 più luminose
