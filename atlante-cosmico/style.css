@@ -6,3 +6,20 @@
 
 /* Aree touch comode per filtri, etichette e opzioni. */
 .filters button,.label,.view-options label{min-height:44px}#resetClock{min-height:44px;min-width:44px}
+
+.solar-time{border-top:1px solid #34516a;margin-top:.55rem;padding-top:.45rem;display:grid;gap:.22rem}.solar-time label{font-size:.77rem}.solar-time .footnote{margin:0}
+.object-reference{color:#82d8ff;font-size:.81rem}.object-reference[hidden]{display:none}
+/* Two views: desktop buttons and an image-first viewer on touch screens. */
+#viewTabs{display:flex;gap:6px;align-items:center;margin-bottom:3px;pointer-events:auto}
+#viewTabs button{background:#121e2c;color:#cde2f4;padding:6px 10px;border:1px solid #53677d;border-radius:20px;font-size:12px}
+#viewTabs button:first-child{border-color:#7fd2ff;color:#e3f6ff;background:#18384b}
+#targetBadge{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#b9e8ff}
+#gaiaView{color:#eaf3ff;background:#0c1322;border:1px solid #4b627b;border-radius:16px;width:min(1140px,94vw);max-width:94vw;max-height:92dvh;box-sizing:border-box;padding:0;overflow:auto}
+#gaiaView::backdrop{background:#02060de0}
+#gaiaView .gaia-head{position:static;height:auto;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:15px 20px 10px;border:0;background:#0c1322;backdrop-filter:none}
+.gaia-head h2{margin:4px 0;font-size:clamp(20px,4vw,36px)}.gaia-head p{margin:2px 0;font-size:13px;color:#c2cede}.gaia-head .gaia-eyebrow{letter-spacing:.13em;color:#94d9ff;font-size:11px}
+#gaiaStage{position:relative;background:#030508;overflow:hidden;height:min(60vh,570px);height:min(60dvh,570px);touch-action:none;user-select:none;cursor:grab}
+#gaiaStage:active{cursor:grabbing}#gaiaStage:focus-visible{outline:2px solid #7fd2ff;outline-offset:-2px}
+#gaiaMap{position:absolute;left:50%;top:50%;object-fit:contain;max-width:none;transform-origin:center;pointer-events:none}
+.gaia-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 20px}.gaia-zoom{display:flex;align-items:center;gap:7px}.gaia-credit{font-size:11px;color:#a8becd;padding:2px 20px 15px}.gaia-credit a{color:#a1dbff}
+@media(max-width:760px){#sceneInfo{top:73px;gap:4px}#viewTabs button{font-size:10px;padding:5px 8px}#targetBadge{font-size:9px}#gaiaView .gaia-head,.gaia-bar,.gaia-credit{padding-left:12px;padding-right:12px}#gaiaStage{height:min(52dvh,450px)}}
