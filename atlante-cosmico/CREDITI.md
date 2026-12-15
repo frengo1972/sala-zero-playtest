@@ -13,3 +13,61 @@
 
 La modalità Canvas è una rappresentazione software di compatibilità con meno particelle e illuminazione approssimata. La modalità principale usa WebGL. Nessuna immagine generata con IA. Nessun tracciamento, servizio online, cookie o salvataggio personale. I numeri degli orologi sono tempi trascorsi di missione; mentre si orbita o si usa il trasferimento istantaneo della camera, la missione è in pausa.
 
+
+## Anteprima 0.1.3
+- Lente: shader e integrazione delle geodetiche di Schwarzschild riusati dall’esperienza Sala Zero [Orizzonte](https://frengo1972.github.io/sala-zero/orizzonte/). Vista locale in raggi di Schwarzschild. Il cielo e l’emissione dell’accrescimento sono illustrativi. In Canvas vengono integrati raggi a risoluzione ridotta; la resa non è la stessa del renderer WebGL2.
+- Stime delle masse, diametri e fonti specifiche sono accessibili nel catalogo e in Dimensioni. Catalogo compatto: [BlackCAT](https://www.sc.eso.org/~jcorral/BlackCAT/), [BHCAT](https://mkenne15.github.io/BHCAT/index.html), SIMBAD, pubblicazioni collegate. Per TON 618 la distanza di posizionamento è una proxy da tempo di viaggio della luce, non distanza comovente. Per i buchi neri ciò che si affianca è il diametro di Schwarzschild, non la dimensione osservata dell’ombra o del disco. Raggi di Betelgeuse e pulsar dipendono dal modello.
+
+
+The MIT License
+
+Copyright © 2010-2024 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+## Anteprima 0.1.5
+Figure tradizionali: Stellarium Skycultures, Western, 92df9e4c48c7a3b21d4b0cfc6ce088dd8ce2f2df, https://github.com/Stellarium/stellarium-skycultures/blob/92df9e4c48c7a3b21d4b0cfc6ce088dd8ce2f2df/western/index.json . Dati sotto CC BY-SA come indicato in description.md adiacente. Adattamento del dataset: dalle polilinee a 674 intagli/coppie HIP e traduzione dei nomi; nessuna illustrazione copiata. I 691 nodi HIP sono già presenti in HYG.
+Tempo siderale medio approssimato: USNO https://aa.usno.navy.mil/faq/GAST . L’orientamento J2000 non applica precessione o nutazione alla precisione del catalogo.
+Colore da temperatura stimata B−V e Doppler relativistico; curva CIE analitica da Wyman, Sloan, Shirley, https://jcgt.org/published/0002/02/01/ . Scintillazione didattica solo nello strato atmosferico. Nessuna corrispondenza diretta fra colore del disco e combustibile nel nucleo.
+
+## Schede degli oggetti: immagini ridimensionate e compresse in WebP
+
+NASA: https://www.nasa.gov/nasa-brand-center/images-and-media/ (uso informativo; nessuna affiliazione o approvazione).
+ESO: https://www.eso.org/public/outreach/copyright/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/, salvo diversa indicazione).
+
+- Superficie lunare e levata della Terra · Apollo 8 / NASA: https://science.nasa.gov/moon/facts/ (file: https://assets.science.nasa.gov/dynamicimage/assets/science/psd/solar/internal_resources/5583/Earthrise-4.jpeg?w=720).
+- Mercurio ripreso da MESSENGER: https://science.nasa.gov/solar-system/planets/planet-sizes-and-locations-in-our-solar-system/ (file: https://science.nasa.gov/wp-content/uploads/2024/03/pia15162-mercury-basins-messenger-16x9-1.jpg?w=768).
+- Venere ripreso da Mariner 10: https://science.nasa.gov/solar-system/planets/planet-sizes-and-locations-in-our-solar-system/ (file: https://science.nasa.gov/wp-content/uploads/2024/03/venus-mariner-10-pia23791-fig2-16x9-1.jpg?w=768).
+- La Terra vista dall’Apollo 17: https://science.nasa.gov/solar-system/planets/planet-sizes-and-locations-in-our-solar-system/ (file: https://science.nasa.gov/wp-content/uploads/2024/03/blue-marble-apollo-17-16x9-1.jpg?w=768).
+- Mosaico di Marte e delle Valles Marineris: https://science.nasa.gov/solar-system/planets/planet-sizes-and-locations-in-our-solar-system/ (file: https://science.nasa.gov/wp-content/uploads/2024/03/mars-full-globe-16x9-1.jpg?w=768).
+- Nubi e Grande Macchia Rossa riprese da Juno: https://science.nasa.gov/solar-system/planets/planet-sizes-and-locations-in-our-solar-system/ (file: https://science.nasa.gov/wp-content/uploads/2024/03/jupiter-marble-pia22946-16x9-1.jpg?w=768).
+- Saturno e gli anelli ripresi da Cassini: https://science.nasa.gov/solar-system/planets/planet-sizes-and-locations-in-our-solar-system/ (file: https://science.nasa.gov/wp-content/uploads/2024/03/saturn-farewell-pia21345.jpg?w=768).
+- Urano ripreso da Voyager 2: https://science.nasa.gov/solar-system/planets/planet-sizes-and-locations-in-our-solar-system/ (file: https://science.nasa.gov/wp-content/uploads/2024/03/uranus-pia18182-16x9-1.jpg?w=768).
+- Nettuno ripreso da Voyager 2 · colori elaborati: https://science.nasa.gov/solar-system/planets/planet-sizes-and-locations-in-our-solar-system/ (file: https://science.nasa.gov/wp-content/uploads/2024/03/pia01492-neptune-full-disk-16x9-1.jpg?w=768).
+- Disco solare a 304 Å · SDO/AIA, NASA/GSFC: https://science.nasa.gov/svs/sdoaia-full-disk-view-of-launching-filament-band-304/ (file: https://assets.science.nasa.gov/dynamicimage/assets/science/cds/svs/a000000/a003700/a003716/AIA304FullDisk100.jpg?w=720).
+- Betelgeuse in ultravioletto e schema di orientamento · NASA/ESA/STScI: https://science.nasa.gov/asset/hubble/hubble-space-telescope-captures-first-direct-image-of-a-star/ (file: https://assets.science.nasa.gov/dynamicimage/assets/science/missions/hubble/releases/1996/12/STScI-01EVTASFNAT35WSB0DW9XR49ZX.jpg?w=720).
+- Sagittarius A*: immagine radio ricostruita · EHT Collaboration: https://www.eso.org/public/images/eso2208-eht-mwa/ (file: https://cdn.eso.org/images/screen/eso2208-eht-mwa.jpg).
+- M87*: immagine radio ricostruita · EHT Collaboration: https://www.eso.org/public/images/eso1907a/ (file: https://cdn.eso.org/images/screen/eso1907a.jpg).
+- Mappe dei punti caldi ricostruite dai dati di NICER · non una fotografia: https://science.nasa.gov/svs/nasas-nicer-sizes-up-a-pulsar-reveals-first-ever-surface-map/ (file: https://assets.science.nasa.gov/dynamicimage/assets/science/cds/svs/a010000/a013200/a013240/Two_NS_Model_Still.jpg?w=720).
+
+Sole e Luna: NASA/GSFC SDO/AIA e NASA/Apollo 8. Mercurio: NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington. Venere, Saturno, Urano e Nettuno: NASA/JPL-Caltech. Terra e Marte: NASA. Giove: Kevin M. Gill (CC BY), da immagini NASA/JPL-Caltech/SwRI/MSSS. Betelgeuse: NASA/ESA/STScI, vedi crediti integrali alla fonte. J0030: NASA Goddard/NICER, mappa elaborata. EHT Collaboration tramite ESO per M87* e Sagittarius A*.
+
+## Inquadratura doppia
+
+La vista segue il punto medio geometrico (non il baricentro fisico), senza alterare raggi o distanze. Orbite planetarie JPL approssimate e orbita lunare dimostrativa già descritte. I segnalini non indicano la dimensione fisica. Nel confronto la luce non ruota con la superficie, e il contorno dei buchi neri rappresenta un diametro di orizzonte, non il disco o l’ombra.

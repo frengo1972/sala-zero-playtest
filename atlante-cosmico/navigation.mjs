@@ -47,13 +47,13 @@ export function bindPointers(surface,handlers){
    const dx=next.x-prior.x,dy=next.y-prior.y;
    if(tap&&Math.hypot(next.x-tap.x,next.y-tap.y)>5)tap=null;
    if(before){const after=pair();if(before.span>=4&&after.span>=4)handlers.pinch?.(after.span/before.span,after.x,after.y,after.x-before.x,after.y-before.y)}
-   else handlers.drag?.(dx,dy);
+   else handlers.drag?.(dx,dy,e);
  };
  const end=(e,cancelled)=>{
    if(!pointers.has(e.pointerId))return;
    const canTap=!cancelled&&pointers.size===1&&tap?.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<5;
    pointers.delete(e.pointerId);tap=null;
-   if(canTap)handlers.tap?.(e.clientX,e.clientY);
+   if(canTap)handlers.tap?.(e.clientX,e.clientY,e);
  };
  surface.onpointerup=e=>end(e,false);
  surface.onpointercancel=surface.onlostpointercapture=e=>end(e,true);
