@@ -124,3 +124,11 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Partita nuova, salvataggio, ripresa e compatibilità dichiarata con la versione precedente.
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
+
+### Atlante cosmico 0.1.10 · esito positivo (15 dicembre 2026)
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.10), commit `73d014d686cd140dd0a3e3e212e6bfdd302d16dc`, origine lab `d7f5aee4fdb2f70e352d83cceca0cda9b612e868`.
+
+Corretto il fuso verticale del nucleo della Via Lattea; modello volumetrico illustrativo con riferimenti NASA/WISE ed ESO/VVV. Flag relativistico e barre indipendenti di tempo del viaggio/cielo sempre visibili. Esito: test numerici su 52.000 particelle e tre proiezioni, distribuzione ai livelli di dettaglio, nessun anello al bordo; conversioni temporali, frazioni, monotonia e unità superati. Regressione sulle 88 costellazioni e 674 collegamenti superata. Browser desktop e iframe 390×844: dock leggibile senza menu, relativistico/FTL, ora, giorno, mese, anno e 2,7 mesi/s verificati. Candidata online: versione 0.1.10, anno/s, mese/s e selezione Via Lattea verificate.
+
+42 file runtime identici alla versione destinata al pubblico (confronto SHA completo), 6 modificati/aggiunti e 36 invariati; nessun catalogo o asset esterno aggiunto, nessun salvataggio da migrare. Collegamenti e crediti presenti. Nessuna classifica o conclusione di partita applicabile al simulatore. Nessun errore applicativo osservato; rendering provato in fallback Canvas, WebGL non disponibile nell’ambiente e da verificare su dispositivo compatibile. Nessun problema bloccante emerso nella prova.
