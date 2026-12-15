@@ -245,3 +245,5 @@ body.size-screen-open > :not(#sizeView){visibility:hidden!important;pointer-even
 #commandDrawer #controls .mode-switch{flex-wrap:wrap}
 @media(min-width:1050px){#destination{bottom:var(--dock-bottom)}}
 @media(max-width:760px){#touchFlight{max-width:80px;bottom:calc(var(--dock-gap) + var(--dock-bottom) + 125px)}#pairBanner button,#pairBanner select{min-height:36px}}
+
+#catalogPager{position:sticky;bottom:-13px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;background:#0d1828;border-top:1px solid var(--line);z-index:2}#catalogPager[hidden]{display:none}#catalogPage{font-size:14px;white-space:nowrap}#catalogCount{margin:8px 0}#nakedEyeNote{margin:8px 0;padding:9px;border-left:2px solid var(--cyan)}#catalogPager button:disabled{opacity:.4;cursor:default}
