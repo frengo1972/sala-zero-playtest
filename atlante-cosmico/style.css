@@ -249,3 +249,16 @@ body.size-screen-open > :not(#sizeView){visibility:hidden!important;pointer-even
 #catalogPager{position:sticky;bottom:-13px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;background:#0d1828;border-top:1px solid var(--line);z-index:2}#catalogPager[hidden]{display:none}#catalogPage{font-size:14px;white-space:nowrap}#catalogCount{margin:8px 0}#nakedEyeNote{margin:8px 0;padding:9px;border-left:2px solid var(--cyan)}#catalogPager button:disabled{opacity:.4;cursor:default}
 
 #constellationLabels{position:fixed;inset:0;pointer-events:none;z-index:2}#constellationLabels[hidden]{display:none}.constellation-name{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;color:#b9daf6;font-size:14px;letter-spacing:.5px;text-shadow:0 1px 5px #000,0 1px 5px #000;font-weight:550;padding:4px 7px}.constellation-name[data-below="true"]{color:#e6bd7e;text-decoration:underline dotted;text-underline-offset:5px}.constellation-name.constellation-selected{font-weight:750;color:#fff4d8}.sky-flags{display:flex;flex-wrap:wrap;gap:0 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:7px 0}.sky-flags label{display:flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:#d9e7f6}.sky-flags input{accent-color:var(--cyan)}#skyViewState{font-size:12px;line-height:1.4;margin:6px 0}#skyControls .sky-help{line-height:1.4}@media(max-width:760px){.sky-flags{gap:0 10px}.sky-flags label{font-size:12px}.constellation-name{font-size:12px}#skyViewState{font-size:11px}}
+
+/* Propulsione e tempo sempre disponibili nella barra di viaggio. */
+:root{--dock-gap:254px}
+#flightDock{width:min(510px,calc(100% - 16px));display:block;padding:8px 12px}
+.flight-main{display:flex;gap:12px;align-items:center}.flight-main .speed-control{flex:1}
+.drive-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.drive-row label{display:flex;align-items:center;gap:7px;min-height:44px;white-space:nowrap}#drive{flex:none;accent-color:var(--cyan);width:18px;height:18px;max-width:none}
+#driveHint{color:#aac0dc;font-size:11px;text-align:right}.dock-time label{display:flex;justify-content:space-between;gap:10px;font-size:12px;align-items:center}.dock-time output{color:#b7e9ef;font-variant-numeric:tabular-nums}.dock-time input[type=range]{width:100%;display:block;min-height:30px;margin:0;accent-color:var(--cyan)}.dock-time .range-labels{font-size:10px;color:#93a9c1}
+@media(max-width:760px){#flightDock #play{flex:none}#driveHint{max-width:125px}.drive-row{font-size:11px}.dock-time label{font-size:11px}}
+@media(min-width:1050px) and (max-width:1230px){#flightDock{left:10px;transform:none;width:460px}}
+@media(max-height:650px){#flightDock{padding:4px 10px}.drive-row label{min-height:32px}.dock-time input[type=range]{min-height:24px}:root{--dock-gap:224px}}
+
+:root{--dock-gap:270px}.dock-time input[type=range]{min-height:44px}@media(max-height:650px){:root{--dock-gap:270px}}

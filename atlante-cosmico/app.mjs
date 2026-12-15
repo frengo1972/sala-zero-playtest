@@ -1,4 +1,6 @@
-import {buildConstellationSky,aboveOrEnabled,horizonSegments} from './constellation-sky.mjs?v=0.1.9';
+import {TIME_RATES,rateAt,positionFor,rateLabel} from './time-controls.mjs?v=0.1.10';
+import {sampleMilkyWay,MILKY_WAY} from './milky-way.mjs?v=0.1.10';
+import {buildConstellationSky,aboveOrEnabled,horizonSegments} from './constellation-sky.mjs?v=0.1.10';
 import {nakedEyeIds,catalogPage} from './star-catalog.mjs?v=0.1.8';
 const TEXTURE_ASSETS={"venus_surface":"./assets/venus_surface.jpg","uranus":"./assets/uranus.jpg","sun":"./assets/sun.jpg","saturn":"./assets/saturn.jpg","neptune":"./assets/neptune.jpg","moon":"./assets/moon.jpg","mercury":"./assets/mercury.jpg","mars":"./assets/mars.jpg","jupiter":"./assets/jupiter.jpg","earth_daymap":"./assets/earth_daymap.jpg"};
 import * as T from './js/vendor/three.module.js';
@@ -145,9 +147,10 @@ function milkyTexture(u,v,radius,angle){
  const lane=Math.exp(-((Math.sin(phase-.22))**2)*105);
  const arm=Math.exp(-(Math.sin(phase)**2)*13);
  const clumps=.5+.24*Math.sin(u*155+Math.sin(v*53)*3)+.19*Math.sin(v*137+Math.sin(u*65));
- const bx=.91*u+.42*v,by=-.42*u+.91*v;
- const bar=.54*Math.exp(-(bx*bx*47+by*by*275));
- const bulge=.55*Math.exp(-radius*radius*160);
+ const c=Math.cos(MILKY_WAY.barAngle),s=Math.sin(MILKY_WAY.barAngle);
+ const bx=c*u+s*v,by=-s*u+c*v;
+ const bar=.20*Math.exp(-(bx*bx*25+by*by*400));
+ const bulge=.08*Math.exp(-radius*radius*160); // Il nucleo è soprattutto volumetrico, non dipinto sul disco.
  const dust=(.8*lane+.2*clumps)*Math.min(1,radius*6)*(1-radius);
  const spiral=(.22+arm*.78)*Math.exp(-radius*3.1)*(.46+.74*clumps)*(1-dust);
  const knots=arm*Math.max(0,clumps-.61)*Math.exp(-radius*2.7);
@@ -157,6 +160,12 @@ function milkyTexture(u,v,radius,angle){
 function galaxyTexture(o){const type=o.id==='m87'?'elliptical':o.id==='ngc5128'?'dustlane':o.id==='lmc'||o.id==='smc'?'irregular':o.arms;const key=o.id==='milkyway'?'mw-structure':String(type);if(galaxyMaps.has(key))return galaxyMaps.get(key);const canvas=document.createElement('canvas');canvas.width=canvas.height=512;const cx=canvas.getContext('2d'),im=cx.createImageData(512,512);for(let y=0;y<512;y++)for(let x=0;x<512;x++){const u=(x-255.5)/256,v=(y-255.5)/256,r=Math.hypot(u,v),a=Math.atan2(v,u);if(r>1)continue;if(o.id==='milkyway'){im.data.set(milkyTexture(u,v,r,a),(y*512+x)*4);continue}const noise=.5+.25*Math.sin(u*115+Math.sin(v*47)*2)+.18*Math.sin(v*179+Math.sin(u*71));const phase=Math.sin((a-Math.log(Math.max(.02,r))*2.7)*o.arms/2);const arm=Math.exp(-phase*phase*18);let disk=Math.exp(-r*4)*(0.13+arm*.9)*(0.6+noise*.4);if(type==='elliptical'||type==='dustlane')disk=Math.exp(-r*5)*.8;if(type==='irregular')disk*=.4+noise;const bulge=Math.exp(-r*r*180)*.75;let density=(disk+bulge)*Math.pow(1-r,1.3);if(type==='dustlane')density*=1-.88*Math.exp(-v*v*350);const k=(y*512+x)*4;im.data[k]=Math.min(255,155+bulge*100);im.data[k+1]=Math.min(255,155+bulge*66);im.data[k+2]=Math.min(255,170-bulge*30);im.data[k+3]=Math.min(210,density*210)}cx.putImageData(im,0,0);const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;galaxyMaps.set(key,map);return map}
 function galaxy(o,count=12000,basis=null){
  const p=[],c=[];for(let i=0;i<count;i++){
+  if(o.id==='milkyway'){
+   const v=sampleMilkyWay(random);p.push(v.x,v.y,v.z);
+   const central=v.population!=='disk';
+   const color=new T.Color(central?0xffd5a5:random()<.18?0xaacbff:0xb8a7ae);
+   color.multiplyScalar(central?.30:.20+random()*.35);c.push(color.r,color.g,color.b);continue;
+  }
   let r,a,z,bulge=random()<.25;
   if(bulge){r=Math.pow(random(),1.7)*.25;a=random()*Math.PI*2;z=normal()*.07}else{r=Math.min(.99,-Math.log(Math.max(1e-5,random()*random()))*.17);a=(i%o.arms)*Math.PI*2/o.arms+Math.log(Math.max(.015,r))*2.7+normal()*.17;z=normal()*.013*(1+r)}
   let x=r*Math.cos(a),y=r*Math.sin(a);if(o.id==='m87'||o.id==='ngc5128'){r=Math.pow(random(),1.4)*.7;a=random()*Math.PI*2;x=r*Math.cos(a);y=r*Math.sin(a);z=normal()*.12*(1-r)}if(o.id==='lmc'||o.id==='smc'){x+=normal()*.1;y+=normal()*.08}p.push(x,y,z);let color=new T.Color(bulge?0xffd5a5:random()<.18?0xaacbff:0xb8a7ae);let k=bulge?.5:.2+random()*.35;color.multiplyScalar(k);c.push(color.r,color.g,color.b);
@@ -175,7 +184,7 @@ function initializeObjects(){
  const sun=add({id:'sun',name:'Sole',kind:'sun',pos:new T.Vector3(),radius:solRadius,color:0xffe6ad,featured:true,desc:'La nostra stella. Raggio medio 695.700 km; una unità astronomica separa circa il Sole dalla Terra.',note:'Texture fotografica, granulazione animata illustrativa in WebGL. Data della scena controllabile separatamente dai tempi di missione.'});makeBody(sun,'sun',true);addLabel(sun);
  for(const [id,name,r,el,rate,map,color]of planets){const o=add({id,name,kind:'planet',pos:V(orbit(el,rate,centuries)),radius:r/LY_KM,color,featured:true,desc:'Raggio medio '+r.toLocaleString('it-IT')+' km. Orbita calcolata con il modello kepleriano approssimato JPL.',note:'Posizione alla data della scena. Dimensioni fisiche; nessun ingrandimento dei pianeti.'});makeBody(o,map);addLabel(o);const points=[];for(let i=0;i<=256;i++)points.push(V(orbit(el,rate,centuries,i/256*Math.PI*2)));const g=new T.BufferGeometry().setFromPoints(points);o.orbit=new T.Line(g,new T.LineBasicMaterial({color,transparent:true,opacity:.16}));o.orbit.frustumCulled=false;scene.add(o.orbit);o.orbitReal=points;o.elements=[el,rate];}
  const earth=byId.get('earth'),moon=add({id:'moon',name:'Luna',kind:'moon',featured:true,pos:earth.pos.clone().add(V(moonOffset(0))),radius:1737.4/LY_KM,color:0xb8b8b5,desc:'Il satellite naturale della Terra. Raggio medio 1.737 km.',note:'Orbita lunare dimostrativa: il periodo è realistico, la fase iniziale è illustrativa.'});makeBody(moon,'moon');addLabel(moon);
- const mw=add({id:'milkyway',name:'Via Lattea',kind:'galaxy',pos:galaxyCenter.clone(),radius:52000,color:0xddbea0,arms:4,featured:true,desc:'La galassia che ci ospita. Il Sole è a circa 26.700 anni luce dal centro, vicino al braccio di Orione.',note:'Ricostruzione procedurale nel piano galattico J2000. Le particelle non sono stelle censite.'});galaxy(mw,52000,[galX,galY,galZ]);addLabel(mw);
+ const mw=add({id:'milkyway',name:'Via Lattea',kind:'galaxy',pos:galaxyCenter.clone(),radius:52000,color:0xddbea0,arms:4,featured:true,desc:'La galassia che ci ospita. Il Sole è a circa 26.700 anni luce dal centro, vicino al braccio di Orione.',source:'https://www.jpl.nasa.gov/news/x-marks-the-spot-for-milky-way-formation/',note:'Modello illustrativo: disco, barra e rigonfiamento box/peanut ispirati a NASA/WISE ed ESO/VVV. Parametri visivi approssimati, non una ricostruzione dei dati né una simulazione NASA. Le particelle non sono stelle censite.'});galaxy(mw,52000,[galX,galY,galZ]);addLabel(mw);
  const gs=[['m31','Andromeda · M31',0.7123194444444444,41.26905555555555,2540000,110000,2,77.5,37.7],['m33','Triangolo · M33',1.5641361111111112,30.66022222222222,2730000,30000,2,54,23],['lmc','Grande Nube di Magellano',5.3911,-69.7561,163000,14000,1,35,170],['smc','Piccola Nube di Magellano',.8772,-72.8286,200000,8000,1,70,40],['m81','Bode · M81',9.925880555555555,69.06530555555555,11800000,45000,2,59,157],['m82','Sigaro · M82',9.931313888888889,69.6793888888889,12000000,19000,2,80,65],['m87','Virgo A · M87',12.513727777777778,12.39111111111111,55000000,65000,3,10,0],['ngc5128','Centaurus A',13.424338888888888,-43.01911111111111,13000000,48000,2,60,35]];
  for(const[id,name,ra,dec,d,r,arms,inc,pa]of gs){const o=add({id,name,kind:'galaxy',pos:V(eq(ra,dec,d)),ra,dec,radius:r,color:0xc2b6d2,arms,inc,pa,featured:id==='m31',desc:'Distanza indicativa dal Sole: '+formatDistance(d)+'. Centro in coordinate equatoriali J2000.',note:id==='m31'?'Disco ricostruito: inclinazione 77,5°, angolo di posizione 37,7°.':'Aspetto procedurale illustrativo; forma, orientazione e polvere non ricostruite da immagini.'});galaxy(o,9000);addLabel(o);}
  for(const [id,name,ra,dec,d,mass,source,diskDefault] of holes){
@@ -271,7 +280,7 @@ function framePair(initial=false){
  distance=pairFrameDistance()*1.04;syncOrbit();orbitCamera();
 }
 function setSolarRate(rate){
- sceneRate=rate;$('solarTime').value=String(rate);$('pairRate').value=String(rate);
+ sceneRate=rate;$('solarTime').value=String(positionFor(rate));$('solarValue').textContent=rateLabel(rate);$('solarTime').setAttribute('aria-valuetext',rateLabel(rate));$('pairRate').value=String(rate);
  $('pairPlay').textContent=rate?'Pausa orbite':'Avvia orbite';
 }
 function pickTarget(o){
@@ -350,15 +359,16 @@ function orbitCamera(dt=0){
  let v=V([Math.sin(phi)*Math.cos(theta),Math.sin(phi)*Math.sin(theta),Math.cos(phi)]);if(selected.id==='milkyway'&&!secondTarget)v=galX.clone().multiplyScalar(v.x).addScaledVector(galY,v.y).addScaledVector(galZ,v.z);panNow.lerp(panGoal,a);const pivot=midpoint().add(panNow);pos.copy(pivot).add(v.multiplyScalar(distance));lookAt(pivot)}
 function lookAt(target){const m=new T.Matrix4().lookAt(pos,target,V([0,0,1]));q.setFromRotationMatrix(m)}
 function setMode(m){if(m!=='orbit')clearPair();if(m==='orbit'&&selected?.distanceKnown===false){tell('Distanza non determinata: puoi puntare la direzione, ma non orbitarle attorno.');return}if(mode!==m)resetPan();mode=m;pointing=false;document.body.classList.toggle('atlas-sky',m==='sky');$('skyControls').hidden=m!=='sky';$('openSky').setAttribute('aria-pressed',String(m==='sky'));if(m!=='sky'){$('skyHorizon').hidden=true;camera.fov=55;camera.updateProjectionMatrix();}else{camera.fov=66;camera.updateProjectionMatrix();}$('recenterOrbit').hidden=m!=='orbit';if(selected)$('targetBadge').textContent=(m==='orbit'?'Segui: ':'Punta: ')+selected.name;$('orbitMode').classList.toggle('active',m==='orbit');$('flightMode').classList.toggle('active',m==='flight');$('reticle').hidden=m!=='flight';$('touchFlight').hidden=m!=='flight';$('navHelp').textContent=m==='orbit'?'Trascina per orbitare · rotella o pizzico: zoom · Shift + trascina o due dita: spostamento':'WASD spostamento · R/F quota · Q/E rollio · trascina per guardare · Spazio stop';if(m==='orbit'){stop();if(selected){distance=Math.max(pos.distanceTo(selected.pos),minOrbit(selected));let a=pos.clone().sub(selected.pos);if(selected.id==='milkyway')a.set(a.dot(galX),a.dot(galY),a.dot(galZ));theta=Math.atan2(a.y,a.x);phi=Math.acos(clamp(a.z/Math.max(a.length(),1e-25),-1,1));syncOrbit()}}}
-function beta(){const s=+$('speed').value/100;return $('drive').value==='warp'?Math.pow(10,s*12):s*.999999}
-function updateSpeed(){const b=beta();$('speedValue').textContent=b.toLocaleString('it-IT',{maximumFractionDigits:b<1?6:1})+' c';$('speedMax').textContent=$('drive').value==='warp'?'10¹² c':'0,999999 c';$('timeMode').textContent=$('drive').value==='warp'?'FTL · convenzione immaginaria':'Relatività speciale';$('gamma').textContent=$('drive').value==='warp'?'γ non definito':'γ = '+(1/properFactor(b)).toLocaleString('it-IT',{maximumFractionDigits:4});}
-function integrate(dt,b){if($('drive').value==='warp')warpTime+=dt;else{earthTime+=dt;shipTime+=dt*properFactor(b)}}
+function updateTimeScale(){const label=rateLabel(rateAt($('timeScale').value));$('timeValue').textContent=label;$('timeScale').setAttribute('aria-valuetext',label)}
+function beta(){const s=+$('speed').value/100;return !$('drive').checked?Math.pow(10,s*12):s*.999999}
+function updateSpeed(){$('driveHint').textContent=$('drive').checked?'Sotto la velocità della luce':'Superluminale · fantasia';const b=beta();$('speedValue').textContent=b.toLocaleString('it-IT',{maximumFractionDigits:b<1?6:1})+' c';$('speedMax').textContent=!$('drive').checked?'10¹² c':'0,999999 c';$('timeMode').textContent=!$('drive').checked?'FTL · convenzione immaginaria':'Relatività speciale';$('gamma').textContent=!$('drive').checked?'γ non definito':'γ = '+(1/properFactor(b)).toLocaleString('it-IT',{maximumFractionDigits:4});}
+function integrate(dt,b){if(!$('drive').checked)warpTime+=dt;else{earthTime+=dt;shipTime+=dt*properFactor(b)}}
 function finishApproach(){
  stop();setMode('orbit');orbitCamera();tell('Arrivo a '+selected.name+' · orbita attiva');
 }
 function advance(dt,realDt){
  shipVector.set(0,0,0);
- const direction=new T.Vector3(),b=beta(),warp=$('drive').value==='warp';
+ const direction=new T.Vector3(),b=beta(),warp=!$('drive').checked;
  if(!(moving||keys.size))return;
  let limit=Infinity,epsilon=0,center=null;
  if(autopilot){
@@ -468,7 +478,7 @@ function bind(){
  };
  $('pairClear').onclick=()=>{clearPair();visit();};
  $('pairFrame').onclick=()=>framePair(true);
- $('pairRate').replaceChildren(...Array.from($('solarTime').options,o=>o.cloneNode(true)));
+ $('pairRate').replaceChildren(...TIME_RATES.map(rate=>new Option(rateLabel(rate),String(rate))));
  $('pairRate').onchange=()=>setSolarRate(+$('pairRate').value);
  $('pairPlay').onclick=()=>setSolarRate(sceneRate?0:earthMoon()?86400:2592000);$('aim').onclick=()=>pickTarget(selected);
  $('openSky').onclick=()=>{setDrawer('');openSky()};$('exitSky').onclick=()=>{setMode('flight');stop()};
@@ -481,9 +491,10 @@ function bind(){
 
  $('travel').onclick=()=>{if(selected.distanceKnown===false)return;const d=pos.distanceTo(selected.pos);arrivalDistance=selected.kind==='galaxy'?(d<selected.radius*2?Math.min(100,d*.1):selected.radius*2):standoff(selected);setMode('flight');lookAt(selected.pos);autopilot=true;moving=true;setPlayState();tell('Navigazione verso '+selected.name+'. In FTL la camera rallenta prima dell’arrivo.')};
  $('orbitMode').onclick=()=>{if(secondTarget)framePair();else if(mode==='orbit'){panGoal.set(0,0,0)}else setMode('orbit')};$('recenterOrbit').onclick=()=>{if(secondTarget)framePair();else panGoal.set(0,0,0)};$('flightMode').onclick=()=>setMode('flight');$('play').onclick=()=>{if(moving){stop();return}setMode('flight');moving=true;setPlayState()};
- $('catalogPrev').onclick=()=>{catalogIndex--;list();$('catalog').scrollTop=0};$('catalogNext').onclick=()=>{catalogIndex++;list();$('catalog').scrollTop=0};$('search').oninput=()=>{catalogIndex=0;list()};$('filters').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.kind;catalogIndex=0;for(const x of $('filters').children)x.classList.toggle('active',x===b);$('search').value='';list()};$('speed').oninput=updateSpeed;$('drive').onchange=()=>{stop();updateSpeed();if($('drive').value==='warp')tell('FTL immaginario: orologi relativistici sospesi; durata in un registro separato.')};
+ $('catalogPrev').onclick=()=>{catalogIndex--;list();$('catalog').scrollTop=0};$('catalogNext').onclick=()=>{catalogIndex++;list();$('catalog').scrollTop=0};$('search').oninput=()=>{catalogIndex=0;list()};$('filters').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.kind;catalogIndex=0;for(const x of $('filters').children)x.classList.toggle('active',x===b);$('search').value='';list()};$('speed').oninput=updateSpeed;$('drive').onchange=()=>{stop();updateSpeed();if(!$('drive').checked)tell('FTL immaginario: orologi relativistici sospesi; durata in un registro separato.')};
  $('resetClock').onclick=()=>{earthTime=shipTime=warpTime=0;updateHud()};$('catalogToggle').onclick=()=>setDrawer(drawer==='catalog'?'':'catalog',true);$('commandsToggle').onclick=()=>setDrawer(drawer==='commands'?'':'commands',true);$('catalogClose').onclick=$('commandsClose').onclick=$('drawerShade').onclick=()=>setDrawer('',true);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawer){e.preventDefault();e.stopPropagation();setDrawer('',true);}});$('help').onclick=()=>{stop();$('guide').showModal()};$('closeGuide').onclick=()=>$('guide').close();$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>tell('Schermo intero non supportato'))};
- $('solarTime').onchange=()=>setSolarRate(+$('solarTime').value);
+ $('solarTime').oninput=()=>setSolarRate(rateAt($('solarTime').value));
+ $('timeScale').oninput=updateTimeScale;updateTimeScale();setSolarRate(sceneRate);
  $('resetSolar').onclick=()=>{setSolarRate(0);updateSolar(0,true)};
  const canvas=$('universe');
  bindPointers(canvas,{
@@ -561,7 +572,7 @@ function animate(now){requestAnimationFrame(animate);if(!ready)return;const dt=M
      const target=selected.distanceKnown===false?pos.clone().add(selected.pos.clone().normalize()):selected.pos;
      if(pos.distanceToSquared(target)>1e-28)q.slerp(tempQ.setFromRotationMatrix(tempMat.lookAt(pos,target,V([0,0,1]))),damp(dt,9));
    }
-   advance(dt*+$('timeScale').value,dt);
+   advance(dt*rateAt($('timeScale').value),dt);
  }
  if(mode!=='sky'&&$('autoLensToggle').checked){
    const basis=cameraBasis();
@@ -574,5 +585,5 @@ async function start(){try{try{renderer=new T.WebGLRenderer({canvas:$('universe'
   moonGuide.userData.offsets=offsets;moonGuide.userData.pairGuide=true;moonGuide.frustumCulled=false;moonGuide.visible=false;scene.add(moonGuide);}
  
  inlineLens=attachInlineLens($('inlineLensCanvas'),$('inlineLensStatus'),()=>$('autoLensToggle').checked);
- updateSolar(0,true);renderer.objects=objects;const chunks=await Promise.all(Array.from({length:6},async(_,i)=>{const response=await fetch('./data/stars-'+i+'.json');if(!response.ok)throw Error('Catalogo stellare non disponibile');return response.json()}));createStars(chunks.flat());visibleStarIds=nakedEyeIds(stars);bind();select(byId.get('earth'));visit();list();updateSpeed();ready=true;last=performance.now();$('loading').style.display='none';requestAnimationFrame(animate);window.sim={visit:id=>visit(byId.get(id)),select:id=>select(byId.get(id)),snapshot:()=>({ready,renderMode:renderer.isFallback?"Canvas2D":"WebGL",selected:selected.id,pair:secondTarget?.id??null,midpoint:midpoint().toArray(),pairScreen:secondTarget?[selected,secondTarget].map(o=>o.pos.clone().sub(pos).divideScalar(unit).project(camera).toArray()):null,mode,moving,pointing,skyCode,constellations:skyFigures.size,earthTime,shipTime,warpTime,sceneSeconds,inlineTarget,locked:mode==='orbit',pan:panNow.toArray(),offset:pos.clone().sub(selected.pos).toArray(),position:pos.toArray(),starCount:stars.length,objects:objects.length,drawCalls:renderer.info.render.calls}),advance:(dt,displayDt)=>advance(dt,displayDt??dt/+$('timeScale').value),objects,renderer};}catch(e){$('loadingText').textContent='Avvio non riuscito: '+e.message+'. Apri con un server web e verifica il supporto WebGL.';console.error(e)}}
+ updateSolar(0,true);renderer.objects=objects;const chunks=await Promise.all(Array.from({length:6},async(_,i)=>{const response=await fetch('./data/stars-'+i+'.json');if(!response.ok)throw Error('Catalogo stellare non disponibile');return response.json()}));createStars(chunks.flat());visibleStarIds=nakedEyeIds(stars);bind();select(byId.get('earth'));visit();list();updateSpeed();ready=true;last=performance.now();$('loading').style.display='none';requestAnimationFrame(animate);window.sim={visit:id=>visit(byId.get(id)),select:id=>select(byId.get(id)),snapshot:()=>({ready,renderMode:renderer.isFallback?"Canvas2D":"WebGL",selected:selected.id,pair:secondTarget?.id??null,midpoint:midpoint().toArray(),pairScreen:secondTarget?[selected,secondTarget].map(o=>o.pos.clone().sub(pos).divideScalar(unit).project(camera).toArray()):null,mode,moving,pointing,skyCode,constellations:skyFigures.size,earthTime,shipTime,warpTime,sceneSeconds,inlineTarget,locked:mode==='orbit',pan:panNow.toArray(),offset:pos.clone().sub(selected.pos).toArray(),position:pos.toArray(),starCount:stars.length,objects:objects.length,drawCalls:renderer.info.render.calls}),advance:(dt,displayDt)=>advance(dt,displayDt??dt/rateAt($('timeScale').value)),objects,renderer};}catch(e){$('loadingText').textContent='Avvio non riuscito: '+e.message+'. Apri con un server web e verifica il supporto WebGL.';console.error(e)}}
 start();

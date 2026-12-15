@@ -1,0 +1,5 @@
+// Secondi simulati per secondo reale. Il mese è convenzionale: 1/12 anno giuliano.
+export const TIME_RATES=[0,.1,.25,.5,1,5,15,30,60,300,900,1800,3600,21600,86400,604800,2629800,31557600,315576000];
+export function rateAt(position){const p=Math.max(0,Math.min(TIME_RATES.length-1,Number(position)||0)),i=Math.floor(p),a=TIME_RATES[i],b=TIME_RATES[Math.min(i+1,TIME_RATES.length-1)];return i===0?a+(b-a)*(p-i):a*Math.pow(b/a,p-i)}
+export function positionFor(rate){if(rate<=0)return 0;for(let i=0;i<TIME_RATES.length-1;i++){const a=TIME_RATES[i],b=TIME_RATES[i+1];if(rate<=b)return i+(a?Math.log(rate/a)/Math.log(b/a):rate/b)}return TIME_RATES.length-1}
+export function rateLabel(rate){if(!rate)return 'Pausa';const units=[[31557600,'anni'],[2629800,'mesi'],[86400,'giorni'],[3600,'ore'],[60,'min'],[1,'s']];const [unit,label]=units.find(([n])=>rate>=n)||units.at(-1);const name=Math.abs(rate/unit-1)<1e-10?({anni:'anno',mesi:'mese',giorni:'giorno',ore:'ora'}[label]||label):label;return '1 s = '+(rate/unit).toLocaleString('it-IT',{maximumFractionDigits:2})+' '+name}
