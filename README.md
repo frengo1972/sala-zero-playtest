@@ -55,6 +55,8 @@ Candidata `51400f6ac1ed828d32a19f82aa50b80b43815ed5`, origine lab `bc22e36bc61fc
 
 Esito numerico: 6.000 ID unici in 75 pagine, estremi di pagina, ricerca Sirio, Proxima esclusa dal sottoinsieme ma disponibile nel catalogo generale, tutti superati. UI desktop e iframe 390×844: apertura filtro, navigazione pagina 2, ricerca e pulsanti visibili superati. Browser cloud con WebGL disabilitato: verificato fallback Canvas; renderer WebGL non rivalidato. Le altre funzioni della 0.1.7 sono preservate. La forma a croce della Via Lattea segnalata dal proprietario deriva dal modello procedurale, non è corretta in questo aggiornamento al catalogo.
 
+Pubblicata su [Sala Zero](https://frengo1972.github.io/sala-zero/atlante-cosmico/?v=0.1.8), commit `e5206ef635cc96919583e4eab01b4b6ddea37562`. Verificato online il filtro nella candidata: 6.000 risultati, prima pagina 1–80.
+
 [Prova la 0.1.8](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.8).
 
 ### Atlante cosmico · versione 0.1.7 · 15 dicembre 2026
