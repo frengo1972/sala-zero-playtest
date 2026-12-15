@@ -49,6 +49,14 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 ## Esiti
 
+### Atlante cosmico 0.1.9 · 88 costellazioni complete
+
+Candidata `221badc53f41029da6c39c071722177bd2997122`, sorgenti lab `e55ee9920350c89d323a45cb14da883acf2b2572`. Apertura del Cielo da Terra su tutte le 88 figure Stellarium; centrare una figura non nasconde le altre. Tre flag indipendenti, inizialmente attivi: Linee, Nomi costellazioni, Anche sotto l’orizzonte. Nomi sotto l’orizzonte in ambra, terreno trasparente nella vista didattica completa, orizzonte tratteggiato. Il flag disattivato ripristina il terreno. Nessun nuovo catalogo, nessun salvataggio o migrazione.
+
+Esito numerico: 88 gruppi, 674 coppie HIP, tutti i centri finiti e unitari; Ottante sotto Torino e Orsa Minore sopra; ritaglio del vero orizzonte corretto. Browser desktop: 88 etichette; nell’inquadratura Ottante 21 nomi sottostanti visibili con il flag attivo e zero disattivandolo. Verificati flag nomi e linee indipendenti. UI e interruttori verificati anche in iframe 390×844. Rendering provato in fallback Canvas, WebGL disabilitato nell’ambiente. Cinque file runtime identici fra candidata e rilascio, nessuna differenza negli altri file del gioco.
+
+[Prova la 0.1.9](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.9).
+
 ### Atlante cosmico 0.1.8 · catalogo delle 6.000 più luminose
 
 Candidata `51400f6ac1ed828d32a19f82aa50b80b43815ed5`, origine lab `bc22e36bc61fcadaaeadf39a6859a7bdb80a8bf5`. Riutilizza i 18.862 record HYG della 0.1.7: aggiunge selezione delle 6.000 stelle più luminose dalla Terra (limite V=6,16), 75 pagine da 80 voci, ricerca, conteggio e ordinamento. Nessun dato duplicato o nuovo download del catalogo. Il sottoinsieme equivalente occuperebbe 475.103 byte JSON / 202.632 gzip. Compatibilità: nessun salvataggio.
