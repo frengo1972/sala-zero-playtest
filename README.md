@@ -4,6 +4,13 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Nadir 1.4.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=1.4.0) del 18 dicembre 2026, commit `dc53c3fa811041100c1bfd300c75492aadb2451f`, origine `f7e61f517ea866301a4d627181751cc3ec455956`. Gioco in un solo file `nadir/index.html`, blob `b5900de2a54c33d8fe7921831152fc49572b073f`.
+
+Prova superata in Chromium locale. Avvio diretto e da copia del catalogo playtest con HTML recuperato dal ramo playtest. Desktop 1440×900, touch emulato 390×844 e 844×390. Controllati trascinamento, tastiera, pausa e ripresa, comandi, crediti, fuoco e difesa automatici, persistenza record. Entrambi i finali in simulazioni accelerate con passi da 1/30 e 1/60 s. Verificata la posizione fissa sullo scafo di tutte le 25 barriere, il bonus A FILO e il potenziamento di 4 s. Nessun errore applicativo osservato nella candidata. Nessuna classifica online. Chiavi v1 compatibili e separate, punteggi soggetti ai nuovi bonus. Prestazioni su telefono fisico da confermare.
+
+
 
 
 
