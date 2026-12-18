@@ -32,13 +32,13 @@ aside{position:fixed;top:4%;left:5%;width:55%;line-height:1.8;text-shadow:0 2px 
 <button id="full" aria-label="Schermo intero"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
 </nav></header>
 <main><small id="tag">MISSIONE 01 &nbsp; / &nbsp; ORBITA DI ELYA</small><h1>NADIR</h1>
-<p id="desc">Pilota con un dito. I cannoni sparano da soli. Attraversa la trincea e distruggi il nucleo per salvare Elya.</p>
+<p id="desc">Sfreccia lungo l’equatore della stazione. Schiva i laser e distruggi il nucleo. Pilota con un dito, il fuoco è automatico.</p>
 <button id="go"><span>DECOLLA</span> ▶</button><button id="help">COMANDI</button></main>
 <footer><span id="record"></span><button id="credits">CREDITI</button></footer>
-<div hidden id="emp"></div><aside hidden><div id="phase"></div><div id="bar"><div></div></div><div id="intel"></div></aside><div id="stats" hidden></div>
+<div hidden id="emp"></div><aside hidden><div id="arc" style="font:900 clamp(15px,2.1vw,25px) monospace;letter-spacing:1px"></div><div id="phase"></div><div id="bar"><div></div></div><div id="intel"></div></aside><div id="stats" hidden></div>
 <dialog><small></small><div></div><button>CHIUDI ×</button></dialog>
 <script>
-// NADIR 1.3.0 · © Sala Zero 2026. Grafica e suono originali, tutti i diritti riservati.
+// NADIR 1.4.0 · © Sala Zero 2026. Grafica e suono originali, tutti i diritti riservati.
 const $=q=>document.querySelector(q),cv=$('canvas'),ctx=cv.getContext('2d'),pi=Math.PI,T=pi*2,{sin,cos,min,max,abs,hypot}=Math
 let c=ctx,w,h,u,mobile,sky,planet,sphere,seed=1
 const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),cl=(v,a=0,b=1)=>max(a,min(v,b)),smooth=v=>cl(v)**2*(3-2*cl(v))
@@ -195,7 +195,7 @@ if(step%2===0)tone(100,.22,.33,'sine',28)}
 function menu(show){for(let q of ['main','footer','#home','#shade'])$(q).hidden=!show;for(let q of ['aside','#stats','#pause','#emp'])$(q).hidden=show}
 let beam=null,bolts=[],pulse=0,cool=0,kills=0,streak=0
 function sortie(){
-beam=null;bolts=[];pulse=cool=kills=streak=0
+beam=null;bolts=[];turbo=ticker=dodges=pulse=cool=kills=streak=0
 let flip=Math.random()<.5?1:-1
 function add(t,type,x,y,life=1,dir=1){
 objects.push({rear:objects.length%3===0,type,x:x*flip,y,bx:x*flip,by:y,dir:dir*flip,life,t,fired:0})}
@@ -209,9 +209,10 @@ for(let [t,x,y,dir,armour] of [
 [48.5,.4,.32,-1,4],[50.3,-.33,.3,1,4],[53,-.42,-.22,1,4],
 [53.4,.42,.23,-1,4],[56,0,0,1,6],[58,-.34,.33,-1,4],[58.5,.34,-.33,1,4]
 ])add(t,'f',x,y,armour,dir)
-for(let [t,v] of [[10.5,'r'],[14,'u'],[17.5,'l'],[21.3,'b'],[23.6,'r'],[26,'l'],[29.6,'u'],[31,'b'],[33.6,'r'],[36.4,'l'],[38.5,'b'],[41,'r'],[44.5,'u'],[47,'l'],[49.5,'r'],[51,'u'],[54.4,'b'],[55.65,'l'],[56.95,'r']])
+for(let [t,v] of [[10.5,'r'],[12.25,'l'],[14,'u'],[16.1,'b'],[17.5,'l'],[19.8,'r'],[21.3,'b'],[23.6,'r'],[26,'l'],[27.85,'b'],[29.6,'u'],[31,'b'],[33.6,'r'],[36.4,'l'],[38.5,'b'],[41,'r'],[42.65,'l'],[44.5,'u'],[47,'l'],[49.5,'r'],[51,'u'],[52.75,'r'],[54.4,'b'],[55.65,'l'],[56.95,'r']])
 add(t,'lr'.includes(v)?'v':'h',v==='l'?-.65:.65,v==='u'?-.6:.6)
 for(let [t,x,y] of [[15.4,.55,.44],[27.5,-.4,-.46],[39.5,.42,-.33],[52.3,.45,.5],[56.4,-.41,.4]])add(t,'s',x,y)
+for(let [t,x,y] of [[8.35,.04,.45],[18.7,.54,.25],[29,-.45,.32],[40,-.18,-.28],[49.9,.45,.26]])add(t,'boost',x,y)
 objects.sort((a,b)=>a.t-b.t)
 }
 function emp(){
@@ -251,7 +252,7 @@ return cl((z-3.38)/pass)}
 function loc(o){
 if(o===core)return targetPoint()
 let z=o.t-time,f=o.type==='f',p=project(o.x,o.y,f?1/(1+z*.28):1/(1+z*.82))
-if(!f)return p
+if(!f)return roadPoint(o.x,o.y,max(.1,separation(o)))
 if(z<0){let fly=-z/.55;p.x+=o.dir*w*fly*fly*1.6;p.y-=h*fly*fly*1.6;return p}
 let q=ingress(o),bend=q*q*(2-q)
 if(o.rear){
@@ -314,14 +315,14 @@ let o=focusObj,a=sight()
 if(!o&&time<60)return
 let p=o?loc(o):{x:a.x,y:time<60?h*.37:a.y}
 let fast=o&&aimDist(p)<.44
-shot=o===core?.235:o?fast?.135:.56:.23
+shot=o===core?.235:o?turbo?.089:fast?.12:.49:.23
 beam={x:p.x,y:p.y,age:0,lock:!!o}
 tone(o?850:520,.132,o?.125:.056,'triangle',140)
 if(!o)return
 o.life--;points+=50
 if(!o.life){
 if(o.type==='f'){kills++;streak=.6}
-burst(p.x,p.y,'#ffb358');points+=200*combo;combo=min(5,combo+1);boom();if(o===core)finish(true)}}
+burst(p.x,p.y,'#ffb358');points+=200*combo;combo=min(8,combo+1);boom();if(o===core)finish(true)}}
 function ringLine(x,y,r,k,width,from=0,len=T){
 c.beginPath();c.arc(x,y,r,from,from+len);c.strokeStyle=k;c.lineWidth=width;c.stroke()}
 function reactor(p){
@@ -355,7 +356,7 @@ let p=beam.lock&&focusObj?loc(focusObj):beam
 c.save();c.globalAlpha=cl(1-beam.age/.14)
 for(let j of [-1,1]){
 let x=player.x+j*u*(mobile?.056:.046),y=player.y-.014*u
-line(x,y,p.x,p.y,'#04caff6e',6);line(x,y,p.x,p.y,'#cdffff',2);glow(x,y,u*.037,'#38cfff')}
+line(x,y,p.x,p.y,turbo?'#ff8b22a8':'#04caff6e',turbo?10:6);line(x,y,p.x,p.y,turbo?'#ffffa3':'#cdffff',2);glow(x,y,u*.037,turbo?'#ffab16':'#38cfff')}
 glow(p.x,p.y,u*.047,beam.lock?'#ff8b38':'#10bfff');c.restore()}
 
 function update(dt){
@@ -368,7 +369,7 @@ if(old<3&&end>=3)for(let f of (won?[220,330,440,554]:[55,82,116]))tone(f,3,.19,'
 if(end>6.55){mode='result';menu(true);$('#tag').textContent=won?'ELYA È SALVA':'ELYA È CADUTA';$('h1').textContent=won?'EROE':'KO';$('#desc').textContent=(won?'Superlaser neutralizzato.':hp<=0?'Scudo esaurito. Schiva le raffiche rosa e le barriere rosse.':'Tempo scaduto. Tieni il mirino sul nucleo fino allo 0%.')+' Caccia abbattuti '+kills+' · Punti '+score(points)+'.';$('#go span').textContent='RIGIOCA'}
 return}
 if(mode!=='play')return
-time+=dt;if(fire.length<30&&time>fire.length*.18)warm();music();flash=max(0,flash-dt);hit=max(0,hit-dt);shot-=dt
+time+=dt;cam=orbitCamera();turbo=max(0,turbo-dt);ticker=max(0,ticker-dt);if(fire.length<30&&time>fire.length*.18)warm();music();flash=max(0,flash-dt);hit=max(0,hit-dt);shot-=dt
 let mx=+(keys.ArrowRight||keys.KeyD||0)-(keys.ArrowLeft||keys.KeyA||0),my=+(keys.ArrowDown||keys.KeyS||0)-(keys.ArrowUp||keys.KeyW||0)
 tx=cl(tx+mx*dt*2.42,-1,1);ty=cl(ty+my*dt*2.35,-1,1)
 vx=(tx-px)*13;vy=(ty-py)*13;px+=vx*min(dt,.065);py+=vy*min(dt,.065)
@@ -379,7 +380,16 @@ let z=o.t-time;if(!o.life||z>0)continue
 let dist=hypot(px-o.x,py-o.y)
 if(z<=0){
 if(o===core)return finish(false)
-let bad=(o.type==='d'||o.type==='f')?dist<.29:o.type==='v'?px*Math.sign(o.x||1)>-.09:o.type==='h'?py*Math.sign(o.y||1)>-.09:false
+if(o.type==='boost'&&dist<.53){turbo=4;award('RAFFICA',350);tone(300,.36,.25,'sine',1300)}
+if(o.type==='v'||o.type==='h'){
+if(!o.crossed){
+let margin=-(o.type==='v'?px*Math.sign(o.x):py*Math.sign(o.y))
+if(margin<.09)damage()
+else{dodges++;if(margin<.32){award('A FILO',150*combo);combo=min(8,combo+1)}else points+=40*combo}
+o.crossed=true;if(mode!=='play')return}
+if(separation(o)<.11)o.life=0
+continue}
+let bad=(o.type==='d'||o.type==='f')&&dist<.29
 if(o.type==='s'&&dist<.5){hp=min(5,hp+1);points+=250;tone(460,.5,.3,'sine',980);flash=.28}
 if(bad&&!o.passed){damage();if(mode!=='play')return}
 if(o.type==='d'||o.type==='f')combo=1
@@ -526,107 +536,175 @@ if(!game)ship(w*(mobile?.26:.58),h*(mobile?.394:.718)+4*sin(t*1.4),u*(mobile?.00
 }
 const sx=()=>min(w*.39,h*.59),sy=()=>h*.305
 function project(x,y,s){return {x:w/2+sx()*(x*s-px*.22*(1-s)),y:h*.43+sy()*(y*s-py*.18*(1-s))+.084*h*s}}
-// Posizione longitudinale della camera in sezioni di scafo.
-const rail=t=>3.8*t+.041*t*t,gateIn=21,gateOut=356
-function cameraZ(t){let z=rail(t);return z-.145*max(0,5-t)**3}
-function turn(){return smooth((time-57.5)/2.5)}
+// La distanza percorsa è un arco sull'equatore. Anche ostacoli e raccolte
+// hanno una longitudine fissa. Il contatto avviene un'unità davanti alla camera.
+const radius=31,runner=t=>2.58*t+.022*t*t,turn=()=>smooth((time-57)/3)
+let projection=null,lookup=null
+let mapCanvas=document.createElement('canvas'),mc=mapCanvas.getContext('2d'),surface,metal,wall,deck,cam
+function buildPanel(floor){
+let old=c,s=layer(1024,256)
+rect(0,0,1024,256,'#101929')
+for(let i=0;i<8;i++){
+let x=i*128
+for(let j=0;j<8;j++){
+let y=j*32
+rect(x+1,y+1,126,30,['#425971','#33465d','#25334b','#50647b'][(i*3+j*j+i*j)%4])
+rect(x+2,y+2,124,1,'#849ab0')
+for(let k=0;k<8;k++)rect(x+4+rand()*83,y+5+rand()*19,rand()*36,rand()*6,'#0e1e2c66')}
+if(floor){
+for(let j of [16,54,200,238])rect(x,j,128,4,'#0a1422')
+for(let j of [34,218])rect(x+5,j,115,3,'#65e6fc')
+poly('#90b7c8',x+44,100,x+91,128,x+44,156,x+65,156,x+112,128,x+65,100)
+}else{
+rect(x+5,72,118,75,'#152034')
+rect(x+10,78,105,60,'#253c52')
+for(let k=0;k<6;k++)rect(x+17,86+k*8,86,4,'#091625')
+rect(x,0,10,256,'#111a2b');rect(x+10,0,4,256,'#8a9eb0')
+for(let j of [15,196,219]){rect(x,j-3,128,11,'#08101a');rect(x+14,j,109,4,j===196?'#ff8b38':'#a5eaff')}
+for(let j=0;j<4;j++)rect(x+17+j*26,53,18,5,i%3?'#cafbff':'#ff9640')
+}}
+let data=c.getImageData(0,0,1024,256).data;c=old;return data}
+function orbitCamera(){
+let lift=1-smooth(time/5.05),out=turn(),l=lift+out
+let F=.76*u,sy0=sy()/F,sw=1.23*sx()/F
+let pitch=.11+1.46*(1-(1-l)**2),roll=1.42*l
+let altitude=sy0*.27+radius*1.3*l*l
+return {F,sw,pitch,roll,cs:cos(pitch),sn:sin(pitch),co:cos(roll),si:sin(roll),H:radius+altitude,
+top:radius+sy0*1.11,base:radius-sy0*1.53,ox:0,cy:h*(.44-.02*l),l,arc:runner(time)}}
 function backdrop(){
-let s=turn(),shift=w*s*1.6,offset=shift%w
+let s=runner(min(time,60))/(radius*T),shift=s*w,offset=shift%w
 for(let j=0;j<2;j++){c.save();let mirror=(Math.floor(shift/w)+j)%2;c.translate((j+mirror)*w-offset,0);if(mirror)c.scale(-1,1);c.drawImage(sky,-1,0,w+2,h);c.restore()}
-let R=mobile?w*.92:w*.59
-let x=w*.93+w*.76*smooth(time/4),y=(mobile?h*.24+R:h*.78+R*.68)+h*.78*smooth(time/4)
-if(y-R<h){glow(x-R*.32,y-R*.81,R*.75,'#1c75da');c.drawImage(planet,x-R,y-R,2*R,2*R)}
-if(time>42){
-let d=cl((time-42)/15),r=u*(.09+.18*d*d),X=w*.5+.17*w*d-shift,Y=h*.45+.07*h*d
-if(X+r>0)c.drawImage(planet,X-r,Y-r,2*r,2*r)}
-if(time>57.5){
-// Virata verso l'emisfero opposto. Proiezione prospettica del centro della stazione.
-let angle=pi*(1-s),dist=1.1+1.55*s,depth=dist*cos(angle)
-if(depth>.16){
-let focal=.972*u,r=focal/Math.sqrt(dist*dist-1)
-let x=w*.5+focal*dist*sin(angle)/depth
-if(x-r<w){c.save();c.globalAlpha=1;station(x,h*.42,r,time,-.19+.45*(1-s));c.restore()}}
-}}
+let x=w*(1.15-.95*s),y=h*(.16+.065*cos(s*T)),r=u*(.15+.09*sin(s*pi))
+glow(x,y,r*1.3,'#12437e');c.drawImage(planet,x-r,y-r,2*r,2*r)}
+// Intersezione dei raggi con le due calotte, i fianchi e il fondo della gola.
 function trench(){
-let zcam=cameraZ(time)
-if(zcam>=gateOut)return
-let A=1.23,B=1.27,top=-1.42
-let first=max(gateIn,Math.floor(zcam)),last=min(gateOut,first+40)
-let d=(gateIn-zcam)*.29,entry=d>.12,k=1-smooth(time/4.55)
-c.save()
-let roll=-.19*k+.074*sin(time*1.1)*sin(pi*cl(time/5))-.06*px
-let centerX=w/2+w*(mobile?.05:.236)*k,centerY=h*.43+h*(mobile?-.127:.05)*k
-c.translate(centerX,centerY);c.rotate(roll);c.translate(-w/2,-h*.43)
-function frame(s,pad=0){
-let l=project(-A-pad,top-pad,s),r=project(A+pad,B+pad,s)
-return [l.x,l.y,r.x-l.x,r.y-l.y]}
-function rim(s){
-let [x,y,a,b]=frame(s)
-for(let [pad,col] of [[.155,'#0b111c'],[.122,'#6b8193'],[.088,'#161e28'],[.054,'#fe7828'],[.042,'#333f4d'],[.012,'#8fa9b6']]){
-let t=min(a,b)*pad
-rect(x-t,y-t,a+2*t,t,col);rect(x-t,y+b,a+2*t,t,col);rect(x-t,y,t,b,col);rect(x+a,y,t,b,col)}
-for(let j of [-1,1])for(let i=0;i<10;i++){
-let X=x+a*(.05+i*.1),Y=y+b*(j>0?1.08:-.08)
-rect(X-a*.024,Y-b*.012,a*.048,b*.024,i%3?'#98efff':'#ffb074')}}
-if(entry){
-let f=1/d,r=10*max(sx(),sy())/Math.sqrt(d*(d+20))
-let p=project(0,0,f)
-station(p.x,p.y-.141*r,r,time,0)
-rim(f)
-c.beginPath();c.rect(...frame(f));c.clip()
-rect(-w,-h,3*w,3*h,'#030916')}
-if(last<gateOut)rect(...frame(1/((last-zcam)*.29)),'#040b19')
-else if(zcam<gateOut-.12)rim(1/((gateOut-zcam)*.29))
-for(let id=last-1;id>=first;id--){
-let near=(id-zcam)*.29,far=near+.29
-if(far<=.05)continue
-let a=1/max(.05,near),b=1/far
-function tile(x,y,X,Y,k,p=a,q=b){let l=project(x,y,p),r=project(X,Y,p),m=project(X,Y,q),n=project(x,y,q);poly(k,l.x,l.y,r.x,r.y,m.x,m.y,n.x,n.y)}
-tile(-A,top,A,top,id%2?'#101b2a':'#192637')
-for(let j of [-1,1]){
-tile(j*.95,top,j*.99,top,'#40526b')
-tile(j*.23,top,j*.33,top,id%5?'#b4e5ff':'#ff7633',a,b+(a-b)*.62)
-tile(j*.54,top,j*.92,top,'#080e16',a,b+(a-b)*.2)}
-tile(-A,B,A,B,id%2?'#17273a':'#1c2f44')
-for(let j of [-1,1]){
-tile(j*A,top,j*A,B,j===1?'#182939':'#304459')
-tile(j*A,-1.16,j*A,1.14,id%3?'#101b2c':time>40?'#6a302b':time>23?'#224b63':'#24354a',a,b+(a-b)*.05)
-for(let l=0;l<6;l++){
-let v=-1.05+l*.36;tile(j*A,v,j*A,v+.31,['#26394e','#40556a','#1c2b40','#122234'][(id*17+l*l+id*l)%4],a-(a-b)*.12,b+(a-b)*.15)}
-if(id%3===0){
-tile(j*A,-.82,j*A,.84,'#09111c',a,b+(a-b)*.66)
-for(let t=0;t<6;t++)tile(j*A,-.65+t*.11,j*A,-.62+t*.11,t===2?'#ffa952':'#486479',a,b+(a-b)*.78)
-}
-if(id%2)for(let t=0;t<4;t++)tile(j*A,.56,j*A,.6,t===1?'#feb665':'#c6ebff',a-(a-b)*(.13+t*.17),a-(a-b)*(.2+t*.17))
-tile(j*.64,B,j*.8,B,'#101c29',a,b+(a-b)*.23)
-for(let v of [-1.12,-.84,.93,1.15])tile(j*A,v,j*A,v+.025,v===.93?'#ff8141':'#8197af')
-tile(j*A,-.43,j*A,-.39,id%4?'#a1eeff':'#fe6826',a,b+(a-b)*.54)
-tile(j*.88,B,j*.93,B,'#5d798b');tile(j*.43,B,j*.46,B,'#050d19')
-tile(j*.08,B,j*.16,B,'#799cb3',a,b+(a-b)*.54)
+cam=orbitCamera()
+let {F,sw,cs,sn,co,si,H,top,base,ox,cy,l,arc}=cam
+if(!wall){wall=buildPanel(false);deck=buildPanel(true);metal=sphere.getContext('2d').getImageData(0,0,1440,1440).data}
+let scale=min(1,Math.sqrt((l>0&&l<1?147456:230400)/(w*h))),W=Math.ceil(w*scale),N=Math.ceil(h*scale)
+if(mapCanvas.width!==W||mapCanvas.height!==N){projection=null;mapCanvas.width=W;mapCanvas.height=N;surface=mc.createImageData(W,N)}
+let d=surface.data,D=H*H+ox*ox-top*top,E=H*H+ox*ox-base*base
+let stepX=w/W/F,stepY=h/N/F,offset=arc*256
+// In volo radente le intersezioni locali restano costanti. Scorre la longitudine.
+let fixed=l===0||l===1,key=w+'-'+h+'-'+l
+if(projection===key){
+let sh=Math.floor(offset)
+for(let j=0;j<lookup.count;j++){
+let i=lookup.index[j],uv=lookup.uv[j],fog=lookup.fog[j],lum=lookup.light[j]
+let tex=uv&262144?wall:deck,p=((uv&261120)+((uv+sh)&1023))*4
+if(tex[p+1]>175||tex[p]>218)lum=1-fog*.65
+d[i]=tex[p]*lum+fog*33;d[i+1]=tex[p+1]*lum+fog*63;d[i+2]=tex[p+2]*lum+fog*98}
+}else{
+projection=fixed?key:null
+if(fixed){let n=W*N;lookup={count:0,index:new Uint32Array(n),uv:new Uint32Array(n),fog:new Float32Array(n),light:new Float32Array(n)}}
+for(let row=0;row<N;row++){
+let y=(row+.5)*stepY-cy/F
+for(let col=0;col<W;col++){
+let i=(row*W+col)*4,x=(col+.5)*stepX-w*.5/F
+let dx=x*co+y*si,Y=y*co-x*si,dy=sn+Y*cs,dz=cs-Y*sn
+let a=1+x*x+y*y,b=H*dy-ox*dx,delta=b*b-a*D
+d[i+3]=0
+if(delta<=0||(b<=0&&D>0))continue
+let t=D/(b+Math.sqrt(delta)),X=ox+dx*t
+if(D>0&&abs(X)>=sw){
+let L=(H-dy*t)/top,Z=dz*t/top,B=X/top
+let tx=720+Math.floor(Z*702),ty=720+Math.floor(B*702+L*100)
+let k=4*(ty*1440+tx),shade=.36+.64*max(0,L)
+let v=abs(X)-sw
+if(v<.085){d[i]=255;d[i+1]=146;d[i+2]=56}
+else if(v<.25){d[i]=38;d[i+1]=47;d[i+2]=62}
+else{d[i]=metal[k]*shade+7;d[i+1]=metal[k+1]*shade+11;d[i+2]=metal[k+2]*shade+18}
+d[i+3]=255;continue}
+let side=((dx>0?sw:-sw)-ox)/dx
+let disc=b*b-a*E
+let floor=b>0&&disc>0?E/(b+Math.sqrt(disc)):1e6
+let isSide=side<floor
+t=isSide?side:floor
+if(t>100||t<0)continue
+let q=H-dy*t,z=dz*t,r2=q*q+z*z+sw*sw
+if(isSide&&r2>top*top)continue
+let v=isSide?(top-Math.sqrt(r2))/(top-base):.5+(ox+dx*t)/sw*.5
+let angle=Math.atan2(z,q),U=(offset+radius*angle*256)&1023,V=max(0,min(255,(v*256)|0)),p=(V*1024+U)*4
+let tex=isSide?wall:deck
+let fog=min(.86,t*.051),light=(isSide?(dx<0?1.09:.78):.88)*(1-fog)
+if(fixed){let j=lookup.count++;lookup.index[j]=i;lookup.uv[j]=(isSide?262144:0)+(V<<10)+((radius*angle*256)&1023);lookup.fog[j]=fog;lookup.light[j]=light}
+if(tex[p+1]>175||tex[p]>218)light=1-fog*.65
+d[i]=tex[p]*light+fog*33;d[i+1]=tex[p+1]*light+fog*63;d[i+2]=tex[p+2]*light+fog*98;d[i+3]=255
 }}
-let p=project(0,0,0);if(last<gateOut)glow(p.x,p.y,u*.27/max(1,d*1.6),'#294667');c.restore()}
+}
+mc.putImageData(surface,0,0);c.drawImage(mapCanvas,0,0,w,h)
+if(l<.09)glow(w*.5,h*.47,u*.21*(1-l/.09),'#284a71')}
+function roadPoint(x,y,dist){
+if(!cam)cam=orbitCamera()
+let {F,sw,cs,sn,co,si,H,top,base,ox,cy}=cam
+let X=x*sw/1.23,R=Math.sqrt((top+(base-top)*((y+1.27)/2.54))**2-X*X)
+let a=dist/radius,Y=H-R*cos(a),Z=R*sin(a),d=max(.035,Y*sn+Z*cs),up=Y*cs-Z*sn
+return {x:w/2+F*((X-ox)*co-up*si)/d,y:cy+F*(up*co+(X-ox)*si)/d}}
+function separation(o){return 1+runner(o.t)-runner(time)}
+function obstacle(o){
+let z=separation(o)
+if(z<=.11||z>8.6)return
+let vertical=o.type==='v',j=Math.sign(vertical?o.x:o.y)
+let L=vertical?(j<0?-1.23:0):-1.23,R=vertical?(j<0?0:1.23):1.23
+let U=vertical?-1.27:j<0?-1.27:0,D=vertical?1.27:j<0?0:1.27
+let pt=(x,y)=>roadPoint(x,y,z),a=pt(L,U),b=pt(R,U),d=pt(R,D),e=pt(L,D)
+c.save()
+c.globalAlpha=cl((8.6-z)*.65)*cl((z-.11)*1.9)
+let k=cl(u*.005/z,1,6)
+poly('#f31b4559',a.x,a.y,b.x,b.y,d.x,d.y,e.x,e.y)
+function rod(p,q,thick){
+line(p.x,p.y,q.x,q.y,'#ff254937',thick*5)
+line(p.x,p.y,q.x,q.y,'#ff2049',thick*2)
+line(p.x,p.y,q.x,q.y,'#ffe0b4',thick*.48)}
+for(let i=1;i<8;i++){
+let x=L+(R-L)*i/8,y=U+(D-U)*i/8
+let p=vertical?pt(x,U):pt(L,y),q=vertical?pt(x,D):pt(R,y)
+line(p.x,p.y,q.x,q.y,'#ff465593',k*.8)}
+rod(a,b,k);rod(b,d,k);rod(d,e,k);rod(e,a,k)
+let p=pt((L+R)/2,(U+D)/2)
+c.translate(p.x,p.y);c.rotate((vertical?0:pi/2)+(j>0?pi:0))
+let size=cl(.053*u/z,10,.093*u)
+glow(0,0,size*2.7,'#ff001c')
+for(let i of [-.38,.38]){
+let x=i*size
+poly('#fff9cf',x-size*.42,-size*.72,x+size*.24,0,x-size*.42,size*.72,x,size*.72,x+size*.66,0,x,-size*.72)}
+c.restore()}
+function bonus(o,r){
+c.save();c.rotate(.17*sin(time*6))
+glow(0,0,r*2.2,'#ff9b0a')
+ringLine(0,0,r,'#ffe270',2)
+poly('#fffaca',0,-r*.8,-r*.53,r*.1,-r*.08,r*.1,-r*.22,r*.84,r*.59,-r*.15,r*.1,-r*.15,r*.3,-r*.8)
+c.restore()}
+let turbo=0,notice='',ticker=0,dodges=0
+function award(msg,n){
+points+=n;notice=msg+'  +'+n;ticker=.82
+tone(680,.27,.12,'triangle',1150)}
+function arcade(){
+let b=$('#arc')
+b.textContent=score(points)+'  ×'+combo
+b.style.color=turbo?'#ffd95b':combo>=4?'#64f7ff':'white'
+if(ticker>0){
+c.save();c.globalAlpha=cl(ticker*5)
+c.font='900 '+cl(.04*u,14,28)+'px Arial';c.textAlign='center';c.shadowColor='#080a15';c.shadowBlur=6
+c.fillStyle='#ffdc6b';c.fillText(notice,w*.5,h*.25+u*.046*ticker);c.restore()}
+}
+
 function flight(){
 trench()
 let player=project(px,py,1)
 for(let i=0;i<48;i++){
-let a=i*2.4,s=((time*1.35+i*.618)%1)**2,f=s*.12
+let a=i*2.4,s=((runner(time)*.41+i*.618)%1)**2,f=s*(turbo?.36:.145)
 let p=project(1.43*cos(a),1.52*sin(a),s),q=project(1.43*cos(a),1.52*sin(a),s+f)
 line(p.x,p.y,q.x,q.y,'rgba(188,220,255,'+s*.41+')',1)}
 
 for(let i=objects.length-1;i>=0;i--){
 let o=objects[i],z=o.t-time;if(!o.life||z>(o===core?16:o.type==='f'?4.7:4))continue
-let p=loc(o),s=1/(1+z*.82),r=u*(o===core?.085:.076*s)
+let p=loc(o),s=1/max(.1,separation(o)),r=u*(o===core?.085:.076*s)
 c.save();c.globalAlpha=o===core||o.type==='f'?1:cl((4-z)*2)
-if(o.type==='v'||o.type==='h'){
-let v=o.type==='v',j=Math.sign((v?o.x:o.y)||1),a=project(v?0:-1.22,v?-1.26:0,s),b=project(v?j*1.22:1.22,v?1.26:j*1.26,s)
-rect(a.x,a.y,b.x-a.x,b.y-a.y,'#ff15465c')
-for(let k=0;k<=6;k++){let f=k/6;line(a.x+(v?(b.x-a.x)*f:0),a.y+(v?0:(b.y-a.y)*f),b.x-(v?(b.x-a.x)*(1-f):0),b.y-(v?0:(b.y-a.y)*(1-f)),k?'#ff3e59':'#ffd2c5',k?2:4)}
-let x=(a.x+b.x)/2,y=(a.y+b.y)/2
-glow(x,y,u*.14*s,'#ed0025');c.fillStyle='white';c.font='bold '+max(18,u*.07*s)+'px Arial';c.textAlign='center';c.fillText(v?j>0?'←':'→':j>0?'↑':'↓',x,y+8)
-}else{
+if(o.type==='v'||o.type==='h'){obstacle(o)}else{
 let x=p.x,y=p.y,heal=o.type==='s',k=heal?'#43fff3':'#ff7935'
 if(o===core){reactor(p);c.restore();continue}
-c.translate(x,y);if(o.type==='f'){interceptors(o,u*.074/(1+z*(z<0?1.34:.32)));c.restore();continue}
+c.translate(x,y);if(o.type==="boost"){bonus(o,r);c.restore();continue}if(o.type==='f'){interceptors(o,u*.074/(1+z*(z<0?1.34:.32)));c.restore();continue}
 dot(0,0,r,'#0d1627');glow(0,0,r*1.7,k)
 if(heal){rect(-r*.64,-r*.15,r*1.28,r*.3,'white');rect(-r*.15,-r*.64,r*.3,r*1.28,'white')}
 else {dot(0,0,r*.39,'#fff2bf');c.rotate(time*2);for(let j=0;j<4;j++){c.rotate(pi/2);poly('#30415a',r*.68,-r*.37,r*1.53,0,r*.66,r*.39);line(r*.71,-r*.31,r*1.52,0,'#ffb85b',2)}}
@@ -637,11 +715,11 @@ let x=player.x,y=player.y
 c.strokeStyle=focusObj?'#ffd477':'#afffff99';c.lineWidth=1.5;c.beginPath();c.arc(x,y,time<60?u*.071:0,0,T);c.stroke()
 ship(x,y,u*(mobile?.00096:.00079),cl(vx*.15,-.48,.48))
 if(hit>0||flash>0){c.globalAlpha=hit>0?hit*.5:flash;rect(0,0,w,h,hit>0?'#ff1a27':'#09ffee');c.globalAlpha=1}
-let boss=time>=60
-$('#phase').textContent=(boss?'NUCLEO '+Math.ceil(core.life*100/28)+'%':time<8?'01 DISCESA':time<26?'02 TRINCEA':time<42?'03 STORMO':'04 ASSEDIO')+'  /  '+Math.ceil(76-time)+' S'
+arcade();let boss=time>=60
+$('#phase').textContent=(boss?'NUCLEO '+Math.ceil(core.life*100/28)+'%':time<5?'01 DISCESA':time<26?'02 EQUATORE':time<42?'03 STORMO':'04 ASSEDIO')+'  /  '+Math.ceil(76-time)+' S'
 $('#bar div').style.width=(boss?core.life/28:time/60)*100+'%'
 $('#bar div').style.background=boss&&focusObj?'#6cffee':'#ff8546'
-$('#intel').textContent=boss?(focusObj?'FUOCO SUL NUCLEO':'PORTA IL MIRINO SUL NUCLEO'):time<4?'TRASCINA · FUOCO AUTOMATICO':time<6?'CACCIA IN CODA':time<9?'SCHIVA I COLPI ROSA':time<12?'SEGUI LE FRECCE':time<16?'CROCE AZZURRA · SCUDO +1':time>58?'PREPARATI A MIRARE AL NUCLEO':time>56?'USCITA · VIRATA AUTOMATICA':streak?'ABBATTUTO  ×'+combo:score(points)+'  ×'+combo+'  /  '+kills+' KO'
+$('#intel').textContent=turbo>0?'RAFFICA  '+turbo.toFixed(1)+' S':boss?(focusObj?'FUOCO SUL NUCLEO':'PORTA IL MIRINO SUL NUCLEO'):time<4?'TRASCINA · FUOCO AUTOMATICO':time<6?'CACCIA IN CODA':time<9?'FULMINE ORO · RAFFICA':time<12?'SEGUI LE FRECCE':time<16?'CROCE AZZURRA · SCUDO +1':time>58?'PREPARATI A MIRARE AL NUCLEO':time>56?'RISALITA AUTOMATICA':streak?'CACCIA ABBATTUTO':'CACCIA '+kills+'   /   VARCHI '+dodges
 $('#emp').textContent=pulse>0?'IMPULSO ATTIVO':cool>0?'IMPULSO AUTO · '+Math.ceil(cool)+' S':'IMPULSO AUTO · PRONTO'
 $('#stats').textContent='SCUDO '+ '▰'.repeat(hp)+'▱'.repeat(5-hp)
 }
@@ -652,7 +730,7 @@ if(mode==='play'||mode==='pause')flight()
 for(let p of sparks){if(mode!=='pause'){p.age+=dt;p.x+=p.dx*dt;p.y+=p.dy*dt}c.globalAlpha=cl(1-p.age/1.6);line(p.x,p.y,p.x-p.dx*.046,p.y-p.dy*.046,p.col,2)}
 c.globalAlpha=1;sparks=sparks.filter(p=>p.age<1.6);requestAnimationFrame(frame)}
 const dlg=$('dialog')
-function info(credit){$('dialog small').textContent=credit?'NADIR  /  1.3.0':'COMANDI';$('dialog div').innerHTML=credit?'<p>© 2026 Sala Zero · Tutti i diritti riservati.</p><p>Grafica procedurale, musica ed effetti originali generati dal gioco. Nessuna risorsa esterna.</p><p>Per tutti · 10+ · Il record resta sul dispositivo.</p>':'<p>Trascina un dito o il mouse in qualsiasi punto. Da tastiera usa le frecce o WASD. Puoi giocare in entrambi gli orientamenti.</p><p>I cannoni sparano da soli. Avvicinati ai caccia per aumentare la cadenza. Schiva i cerchi rosa e segui le frecce. L’impulso automatico annulla i colpi in arrivo e si ricarica in 10 secondi. Le croci azzurre riparano lo scudo.</p><p>Nel finale trascina il mirino bianco sul nucleo arancione. Tienilo agganciato fino allo 0% prima che scada il tempo. Premi P o Ⅱ per la pausa.</p>';dlg.showModal()}
+function info(credit){$('dialog small').textContent=credit?'NADIR  /  1.4.0':'COMANDI';$('dialog div').innerHTML=credit?'<p>© 2026 Sala Zero · Tutti i diritti riservati.</p><p>Grafica procedurale, musica ed effetti originali generati dal gioco. Nessuna risorsa esterna.</p><p>Per tutti · 10+ · Il record resta sul dispositivo.</p>':'<p>Trascina un dito o il mouse in qualsiasi punto. Da tastiera usa le frecce o WASD. Puoi giocare in entrambi gli orientamenti.</p><p>I cannoni sparano da soli. Avvicinati ai caccia per aumentare la cadenza. Schiva i cerchi rosa e segui le frecce. L’impulso automatico annulla i colpi in arrivo e si ricarica in 10 secondi. Le croci azzurre riparano lo scudo. Il fulmine dorato attiva quattro secondi di raffica. Sfiora le barriere dal lato libero per aumentare il moltiplicatore fino a ×8.</p><p>Nel finale trascina il mirino bianco sul nucleo arancione. Tienilo agganciato fino allo 0% prima che scada il tempo. Premi P o Ⅱ per la pausa.</p>';dlg.showModal()}
 $('#help').onclick=()=>info(false);$('#credits').onclick=()=>info(true);$('dialog button').onclick=()=>dlg.close()
 $('#go').onclick=()=>mode==='pause'?pause():start();$('#pause').onclick=pause
 $('#sound').onclick=()=>{enabled=!enabled;init();if(master)master.gain.value=enabled?.34:0;$('#waves').setAttribute('d',enabled?'M16 8q5 4 0 8M19 5q8 7 0 14':'M16 9l6 6m0-6l-6 6');tone(490,.25,.2)}
