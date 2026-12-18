@@ -4,6 +4,13 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Nadir 1.2.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=1.2.0) del 18 dicembre 2026, commit `814527e6a1f4e18974e38c72458b5df1f0f2d993`, origine `d3ac82c53d424efaacd070d743fd7c88429342c8`. File unico `nadir/index.html`, blob `7591f9fe578636ebaf794b9bcfd5de863d483047`.
+
+Prova superata in Chromium locale. Avvio dal catalogo di prova locale e accesso diretto con HTML recuperato dal ramo playtest. Desktop 1440×900, touch emulato 390×844 e 844×390. Verificati comandi, crediti, pausa, ripresa, trascinamento, attivazione automatica di cannoni e impulso e persistenza record. Simulazioni accelerate a passi di 1/30 e 1/60 s con entrambi i finali. A nave ferma scudo esaurito dopo 23,6 s. Pilota simulato senza comandi di fuoco vittorioso in circa 67 s. Nessun errore applicativo osservato nel gioco. Nessuna classifica online. Chiavi v1 compatibili e separate. Prestazioni su dispositivo fisico da confermare.
+
+
 
 
 ### Tempeste solari · versione 0.2.1
