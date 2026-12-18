@@ -4,12 +4,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Nadir 1.3.0
-
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=1.3.0) del 18 dicembre 2026, commit `e3ecff3fee1880155d6caa32bfadc5dc82188a37`, origine `9e94c20ecca9e4eb165f666cd6b8809011e96f7c`. File unico `nadir/index.html`, blob `3af7c02a4410a453232b33f4ac76838193bfa69d`.
-
-Prova superata in Chromium locale. Avvio diretto e da copia del catalogo playtest con HTML recuperato dal ramo playtest. Desktop 1440×900, touch emulato 390×844 e 844×390. Controllati trascinamento, tastiera, pausa e ripresa, comandi, crediti, fuoco e difesa automatici, persistenza record. Entrambi i finali in simulazioni accelerate con passi da 1/30 e 1/60 s. Controllo visivo di ingresso e uscita, sorpasso e picchiata, fratture e detriti. Nessun errore applicativo osservato nella candidata. Nessuna classifica online. Chiavi v1 compatibili e separate. Prestazioni su telefono fisico da confermare.
-
 
 
 
@@ -200,3 +194,11 @@ Verificati decollo e comando Impulso online. [Pubblicazione](https://frengo1972.
 Prova superata in Chromium locale. Avvio dal catalogo di prova locale e accesso diretto con HTML recuperato dal ramo playtest. Desktop 1440×900, touch emulato 390×844 e 844×390. Verificati comandi, crediti, pausa, ripresa, trascinamento, attivazione automatica di cannoni e impulso e persistenza record. Simulazioni accelerate a passi di 1/30 e 1/60 s con entrambi i finali. A nave ferma scudo esaurito dopo 23,6 s. Pilota simulato senza comandi di fuoco vittorioso in circa 67 s. Nessun errore applicativo osservato nel gioco. Nessuna classifica online. Chiavi v1 compatibili e separate. Prestazioni su dispositivo fisico da confermare.
 
 [Pubblicazione](https://frengo1972.github.io/sala-zero/nadir/?v=1.2.0) del 18 dicembre 2026 con commit `c73a18d205279579e614b5ca12566a340f9c1a99`.
+
+### Nadir 1.3.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=1.3.0) del 18 dicembre 2026, commit `e3ecff3fee1880155d6caa32bfadc5dc82188a37`, origine `9e94c20ecca9e4eb165f666cd6b8809011e96f7c`. File unico `nadir/index.html`, blob `3af7c02a4410a453232b33f4ac76838193bfa69d`.
+
+Prova superata in Chromium locale. Avvio diretto e da copia del catalogo playtest con HTML recuperato dal ramo playtest. Desktop 1440×900, touch emulato 390×844 e 844×390. Controllati trascinamento, tastiera, pausa e ripresa, comandi, crediti, fuoco e difesa automatici, persistenza record. Entrambi i finali in simulazioni accelerate con passi da 1/30 e 1/60 s. Controllo visivo di ingresso e uscita, sorpasso e picchiata, fratture e detriti. Nessun errore applicativo osservato nella candidata. Nessuna classifica online. Chiavi v1 compatibili e separate. Prestazioni su telefono fisico da confermare.
+
+[Pubblicazione](https://frengo1972.github.io/sala-zero/nadir/?v=1.3.0) del 18 dicembre 2026 con commit `d9641fa22c80c11ee1747c4c89164bafe1e4ac1b`.
