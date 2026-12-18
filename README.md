@@ -4,6 +4,13 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Nadir 1.0.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/) del 18 dicembre 2026, commit `ee729476e245109698c72c4eff6588404567f96c`, origine `bb0b89fe3a4253da5febaf2a869d0121406329d4`. Un solo file di gioco, blob `586a9bd57d79ab38167a807c2791572126398e4e`.
+
+Prova superata. Avvio dal catalogo di prova online e decollo verificati. In Chromium locale, accesso diretto e dalla scheda Arcade, 1440×900 e touch emulato 390×844 e 844×390. Controllati frecce, trascinamento, pausa, ripresa, comandi e crediti. Simulazioni accelerate di vittoria e sconfitta, record persistente dopo ricarica. Prima edizione, nessuna migrazione o classifica online. Chiave dedicata al playtest. Nessun errore applicativo osservato nel gioco. Nessuna prova su telefono fisico.
+
+
 ### Tempeste solari · versione 0.2.1
 
 [Gioca a Tempeste solari](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.2.1). Candidato del 10 dicembre 2026 (origine `6873f5e`, playtest `7b71f82`). Archi raccolti in famiglie, luminosità diffusa e condensazioni con scie localizzate. Il fronte eruttivo si allarga come una struttura coerente. Le viste EUV attenuano il reticolo cromosferico. In Modello sono collegate le riprese SDO del 19 luglio e del 31 agosto 2012. Il diario resta compatibile.
