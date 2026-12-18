@@ -4,6 +4,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Risonanza · 1.0.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/risonanza/) del 19 dicembre 2026, origine `214b444`, gioco `1696a04`. Da provare su dispositivi fisici per fluidità, cambi di colore e impulso.
+
 
 
 
@@ -53,6 +57,17 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 [Gioca a Impero a luci rosse V2](https://frengo1972.github.io/sala-zero-playtest/impero-luci-rosse-v2/) e prova la classifica ospite. Il sito di test viene pubblicato dal ramo `playtest`. Le partite e i profili ospite di prova hanno chiavi di salvataggio dedicate.
 
 ## Esiti
+
+### Risonanza 1.0.0
+
+19 dicembre 2026 · [Gioco in prova](https://frengo1972.github.io/sala-zero-playtest/risonanza/) · esito funzionale positivo, nessun blocco individuato su Chromium con WebGL2.
+
+- Avvio diretto e dagli indici di prova e Arcade su server locale. Apertura offline verificata. GitHub Pages raggiungibile, sul browser remoto privo di WebGL2 compare l’avviso previsto.
+- Chromium con SwiftShader, 1440×900 e touch emulato 390×844 e 844×390. Cambio colore, pausa, ripresa, riavvio, impostazioni, sfida quotidiana e selettore di debug funzionanti. Nessun errore del gioco nelle prove locali.
+- Impostazioni conservate al ricaricamento e chiavi distinte. Prima edizione senza salvataggi da migrare.
+- Simulazione a 120 Hz sulla traiettoria del generatore, tutti e 30 i livelli conclusi con tre stelle senza invincibilità. Ripetibilità controllata. Record locali, nessuna classifica online.
+- Stesso HTML per prova e catalogo. Copertina ricavata dal titolo, audio e grafica originali procedurali. Restano da misurare i 60 fps su hardware reale e da provare iOS e gamepad. Il rendering software è risultato sotto i 60 fps.
+
 
 ### Atlante cosmico 0.1.9 · 88 costellazioni complete
 
