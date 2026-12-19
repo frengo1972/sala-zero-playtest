@@ -4,6 +4,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### GULP · 1.0.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/gulp/) del 19 dicembre 2026, origine `65d3fe0`, gioco `1763ecb`. Provare il trascinamento, il doppio tocco a barra piena, il rischio dalla quarta immersione e le sfide tra due telefoni. Verificare anche audio su iOS e condivisione del poster.
+
 ### Risonanza · 1.0.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/risonanza/) del 19 dicembre 2026, origine `214b444`, gioco `1696a04`. Da provare su dispositivi fisici per fluidità, cambi di colore e impulso.
