@@ -4,6 +4,12 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Comandi nascosti nei simulatori · 24 dicembre 2026
+
+Origine `1300298`, giochi `2279f31`. Un pulsante in alto a destra (tasto N) nasconde tutti i comandi e li riporta in [Orizzonte 0.3.1](https://frengo1972.github.io/sala-zero-playtest/orizzonte/?v=0.3.1), [Atlante cosmico 0.1.12.1](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.12.1), [Tempeste solari 0.4.0](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.4.0), [Tempeste di Giove 1.1.0](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=1.1.0), [Burrasca 1.3.0](https://frengo1972.github.io/sala-zero-playtest/burrasca/?v=1.3.0) e [Cedimento 0.3.0](https://frengo1972.github.io/sala-zero-playtest/cedimento/?v=0.3.0). Salvataggi compatibili.
+
+Prova automatica sulle pagine pubblicate, con Chromium in formato 390×844, 844×390 e 1280×720: con i comandi nascosti resta solo il pulsante, la scena riceve i tocchi e i comandi tornano tutti. Nessun errore in console. Da provare su telefoni fisici.
+
 ### Nadir · 2.3.2
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=2.3.2) del 24 dicembre 2026, origine `fe6b600`, gioco `d13768e`. Istruzioni su una riga sottile in fondo allo schermo, disattivabili dal menu. Da provare su telefono fisico in orizzontale. Salvataggi compatibili con la 2.3.1.
