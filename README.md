@@ -4,6 +4,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Nadir · 2.0.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=2.0.0) del 24 dicembre 2026, origine `341b243`, gioco `e1f1914`. Gioco rifatto in cinque atti. Il mouse guida senza tenere premuto, il tasto sinistro spara, il destro aggancia i missili. Provare difficoltà dei tre livelli, mira, guida nel tunnel, suoni e comandi a due pollici su telefono fisico. Per partire da un atto: `?atto=3`. Serve WebGL2. Record separato dalle versioni precedenti.
+
 ### GULP · 1.0.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/gulp/) del 19 dicembre 2026, origine `65d3fe0`, gioco `1763ecb`. Provare il trascinamento, il doppio tocco a barra piena, il rischio dalla quarta immersione e le sfide tra due telefoni. Verificare anche audio su iOS e condivisione del poster.
