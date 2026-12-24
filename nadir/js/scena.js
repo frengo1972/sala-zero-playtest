@@ -4,6 +4,7 @@ import { Luce } from './motore/luce.js';
 import { Qualita } from './motore/qualita.js';
 import { V, prospettiva, cl, caso, TAU, tan, max, min, exp } from './mat.js';
 import { tutti, PASSO } from './modelli.js';
+import { isolati } from './superficie.js';
 
 const RUMORE = `float h1(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
@@ -13,8 +14,8 @@ const VS = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(l
 layout(location=5) in vec4 iX;layout(location=6) in vec4 iY;layout(location=7) in vec4 iZ;layout(location=8) in vec4 iT;layout(location=9) in vec4 iB;layout(location=10) in vec4 iE;
 uniform mat4 uVP;uniform float uScoppio;out vec3 vP,vN,vK,vL,vO,vG;out vec4 vM,vT,vB,vE;
 void main(){vec3 p=aP,n=aN;
- if(iE.w>0.){float h=fract(sin(dot(aC,vec3(12.98,78.23,37.71)))*43758.5),t=max(0.,iE.w-h*.7*(.3+length(aC)/500.));vec3 d=normalize(aC+.01),k=normalize(vec3(h-.5,fract(h*7.)-.5,fract(h*13.)-.5));
-  float a=t*(h*3.-1.2),c=cos(a),s=sin(a);vec3 q=p-aC;q=q*c+cross(k,q)*s+k*dot(k,q)*(1.-c);n=n*c+cross(k,n)*s+k*dot(k,n)*(1.-c);p=aC+q*max(0.,1.-t*.05)+d*t*(45.+190.*h*h)+k*t*30.*h;}
+ if(iE.w>0.){float h=fract(sin(dot(aC,vec3(12.98,78.23,37.71)))*43758.5),t=max(0.,iE.w-h*.7*(.3+length(aC)/2800.));vec3 d=normalize(aC+.01),k=normalize(vec3(h-.5,fract(h*7.)-.5,fract(h*13.)-.5));
+  float a=t*(h*3.-1.2),c=cos(a),s=sin(a);vec3 q=p-aC;q=q*c+cross(k,q)*s+k*dot(k,q)*(1.-c);n=n*c+cross(k,n)*s+k*dot(k,n)*(1.-c);p=aC+q*max(0.,1.-t*.05)+d*t*(250.+1050.*h*h)+k*t*170.*h;}
  vec3 sc=vec3(length(iX.xyz),length(iY.xyz),length(iZ.xyz));mat3 m=mat3(iX.xyz,iY.xyz,iZ.xyz);
  vP=m*p+vec3(iX.w,iY.w,iZ.w);vN=m*(n/(sc*sc));vL=aP*sc;vO=aP;vG=aN;vK=aK;vM=aM;vT=iT;vB=iB;vE=iE;gl_Position=uVP*vec4(vP,1.);}`;
 const FS = `in vec3 vP,vN,vK,vL,vO,vG;in vec4 vM,vT,vB,vE;out vec4 o;
@@ -26,14 +27,18 @@ void main(){
  vec3 n=normalize(vN),v=normalize(uOcchio-vP),k=vK;float tipo=floor(vM.y+.5),emi=vM.x*vE.x,lum=0.,dist=length(uOcchio-vP);vec3 em=vec3(0.);float lucido=vM.z;
  vec3 g=abs(vG);vec2 uv=g.x>g.y&&g.x>g.z?vL.zy:g.y>g.z?vL.xz:vL.xy;
  if(tipo==1.||tipo==2.){
-  float s=tipo==1.?1.1:4.5;s*=uTrama;vec2 q=uv/s;q.x+=.5*floor(q.y)*step(.5,hh(vec2(floor(q.y),3.)));vec2 c=floor(q),f=fract(q),w=fwidth(q)+1e-4;
+  float s=tipo==1.?1.1:4.5;s*=uTrama;vec2 q=uv/s,w=fwidth(q)+1e-4;float ri=hh(vec2(floor(q.y),3.)),la=mix(.38,1.15,hh(vec2(floor(q.y),8.)));q.x=q.x*la+ri*7.;w.x*=la;vec2 c=floor(q),f=fract(q);
   float vis=clamp(1.2-max(w.x,w.y)*2.2,0.,1.),r=hh(c);
   vec2 b=min(f,1.-f)/max(w,vec2(.035));float lin=1.-min(1.,min(b.x,b.y));
   vec2 q2=q*3.,c2=floor(q2),f2=fract(q2),w2=w*3.;float r2=hh(c2+9.),vis2=clamp(1.2-max(w2.x,w2.y)*2.2,0.,1.);vec2 b2=min(f2,1.-f2)/max(w2,vec2(.05));
   k*=mix(1.,.8+.36*r,vis)*mix(1.,.84+.3*r2,vis2*step(.45,r));k*=1.-.65*lin*vis;k*=1.-.4*(1.-min(1.,min(b2.x,b2.y)))*vis2*step(.45,r);lucido*=.7+.6*r;
   if(tipo==2.){float fin=step(.86,hh(c2+31.))*step(.62,hh(c+5.))*step(.25,f2.x)*step(f2.x,.75)*step(.35,f2.y)*step(f2.y,.6);
    em+=mix(vec3(1.,.55,.2),vec3(.35,.8,1.),step(.8,hh(c2+3.)))*(fin*vis2*1.5+(1.-vis2)*.004);}
- }else if(tipo==3.){float s=step(.5,fract((uv.x+uv.y)*.32));k=mix(vec3(.03),k,s);k*=.8+.4*vn(vL*2.);}
+ }else if(tipo==6.){float s=132.;for(int i=0;i<3;i++){vec2 q=uv/s,w=fwidth(q)+1e-4;float la=mix(.3,1.2,hh(vec2(floor(q.y),float(i)+3.)));q.x=q.x*la+la*9.;w.x*=la;vec2 c=floor(q),f=fract(q);float vis=clamp(1.3-max(w.x,w.y)*2.4,0.,1.),r=hh(c+float(i)*17.);
+   vec2 b=min(f,1.-f)/max(w,vec2(.03));k*=mix(1.,(.8+.34*r)*(1.-.5*(1.-min(1.,min(b.x,b.y)))),vis);
+   vec2 g2=fract(q*vec2(9.,5.)),wc=floor(q*vec2(9.,5.));float acc=step(.80,hh(c+41.+float(i)))*step(.42,hh(wc+5.))*step(.2,g2.x)*step(g2.x,.85)*step(.4,g2.y)*step(g2.y,.68);em+=mix(vec3(1.,.46,.13),vec3(.3,.75,1.),step(.93,hh(c+3.)))*acc*clamp(1.2-max(w.x,w.y)*9.,0.,1.)*1.3;s/=4.6;}
+  vec2 q=uv/38.,w=fwidth(q),c=floor(q),f=fract(q)-.5;float zona=smoothstep(.45,.62,vn(vP*.0042)),acc=step(1.-.34*zona,hh(c+77.))*(1.-smoothstep(.10,.16+max(w.x,w.y),max(abs(f.x)*.45,abs(f.y)*1.5)));em+=vec3(1.,.42,.11)*acc*(.7+hh(c)*1.3)*clamp(1.5-max(w.x,w.y)*1.6,0.,1.);}
+ else if(tipo==3.){float s=step(.5,fract((uv.x+uv.y)*.32));k=mix(vec3(.03),k,s);k*=.8+.4*vn(vL*2.);}
  else if(tipo==4.){emi*=.82+.18*sin(uT*7.+vO.y*2.+vO.x);}
  k*=.82+.36*fb(vL*.35);
  // bruciatura nel punto colpito: nero, orlo di brace
@@ -57,14 +62,21 @@ void main(){float a=vUv.x*6.2831853,b=(vUv.y-.5)*3.14159265;vec3 d=vec3(cos(b)*c
  float den=pow(smoothstep(.36,.78,f),1.6)*banda,polv=smoothstep(.42,.7,g);
  vec3 c=vec3(.0035,.006,.012)+den*mix(vec3(.035,.09,.17),vec3(.30,.10,.07),smoothstep(.35,.62,w.y))*(1.-.8*polv);
  c+=banda*vec3(.012,.016,.026)*(.4+g);o=vec4(sqrt(c),1.);}`;
-const CIELO = `in vec2 vUv;out vec4 o;uniform vec3 uR,uU,uF,uSole,uOcchio;uniform vec2 uTan;uniform sampler2D uNeb;uniform vec4 uPianeta;uniform float uT,uBuio;
+const CIELO = `in vec2 vUv;out vec4 o;uniform vec3 uR,uU,uF,uSole,uOcchio;uniform vec2 uTan;uniform sampler2D uNeb;uniform vec4 uPianeta;uniform float uT,uBuio;uniform vec4 uBuco;
 #define OTT 5
 ${RUMORE}
 vec3 stelle(vec3 d){vec3 c=vec3(0.),a=abs(d);vec3 q=a.x>a.y&&a.x>a.z?vec3(d.yz/a.x,sign(d.x)):a.y>a.z?vec3(d.xz/a.y,2.*sign(d.y)):vec3(d.xy/a.z,3.*sign(d.z));
  for(int l=0;l<2;l++){float S=l==0?70.:170.;vec2 g=q.xy*S,i=floor(g);float h=h1(vec3(i,q.z+float(l)*9.));if(h>(l==0?.93:.86)){vec2 p=fract(g)-.5-(vec2(h1(vec3(i,31.)),h1(vec3(i,57.)))-.5)*.7;float m=pow(h1(vec3(i,77.)),6.)*3.+.12,s=length(p)/S;
   c+=mix(vec3(1.,.72,.5),vec3(.6,.78,1.),h1(vec3(i,3.)))*m*exp(-s*s*(l==0?1.1e6:2.6e6));}}return c;}
 void main(){vec2 p=vUv*2.-1.;vec3 d=normalize(uF+uR*p.x*uTan.x+uU*p.y*uTan.y);
- vec2 uv=vec2(atan(d.z,d.x)/6.2831853+.5,asin(clamp(d.y,-1.,1.))/3.14159265+.5);vec3 n=textureLod(uNeb,uv,0.).rgb;n*=n;vec3 c=n*1.5+stelle(d);
+ vec3 disco=vec3(0.);float ombra=1.,cb=dot(d,uBuco.xyz);
+ // buco nero: il raggio di luce si piega attorno alla massa e attraversa il disco di gas
+ if(cb>uBuco.w){vec3 bz=uBuco.xyz,bx=normalize(cross(bz,vec3(.25,1.,.1))),by=cross(bx,bz);float k=17./sqrt(1.-uBuco.w*uBuco.w);vec2 im=vec2(dot(d,bx),dot(d,by))*k;float bordo=1.-smoothstep(7.,16.5,length(im));
+  float inc=.13;mat3 I=mat3(1.,0.,0.,0.,cos(inc),sin(inc),0.,-sin(inc),cos(inc));vec3 p=I*vec3(im,-18.),v=I*vec3(0.,0.,1.);float h2=dot(cross(p,v),cross(p,v));
+  for(int i=0;i<64;i++){float r=length(p);if(r<1.02){ombra=0.;break;}if(r>19.&&dot(p,v)>0.)break;float dt=clamp(r*.13,.06,1.3);vec3 a=-1.5*h2*p/(r*r*r*r*r);vec3 q=p+v*dt+a*dt*dt*.5;v+=a*dt;
+   if(p.y*q.y<0.){vec3 x=mix(p,q,p.y/(p.y-q.y));float R=length(x);if(R>2.4&&R<9.5){float g=atan(x.z,x.x),n=vn(vec3(R*2.6,g*2.+uT*.05-R*.4,1.))*.6+vn(vec3(R*7.,g*4.+uT*.08,5.))*.4,f=smoothstep(2.4,3.1,R)*smoothstep(9.5,4.5,R)*(.35+1.1*n);disco+=ombra*mix(vec3(1.,.36,.1),vec3(1.,.82,.6),smoothstep(6.,2.6,R))*f*(1.35+.9*x.x/R)*2.1;ombra*=1.-.6*f;}}p=q;}
+  vec3 vv=transpose(I)*v;vec3 nd=normalize(bx*vv.x+by*vv.y+bz*max(vv.z,-1.));d=normalize(mix(d,normalize(nd*.35+d),bordo));ombra=mix(1.,ombra,bordo);disco*=bordo;}
+ vec2 uv=vec2(atan(d.z,d.x)/6.2831853+.5,asin(clamp(d.y,-1.,1.))/3.14159265+.5);vec3 n=textureLod(uNeb,uv,0.).rgb;n*=n;vec3 c=(n*1.5+stelle(d))*ombra+disco;
  float s=dot(d,uSole);c+=vec3(1.,.86,.66)*(smoothstep(.99985,.99993,s)*60.+pow(max(s,0.),900.)*2.2+pow(max(s,0.),40.)*.10);
  // pianeta Elya: disco analitico con nubi e atmosfera
  float cr=uPianeta.w,ca=dot(d,uPianeta.xyz),sr=sqrt(1.-cr*cr);
@@ -100,9 +112,9 @@ const NI = 24, MAXP = 3600;
 
 export class Scena {
   constructor(tela) {
-    this.tela = tela; const k = creaGL(tela); if (!k) throw new Error('WebGL2 assente'); this.k = k; this.gl = k.gl; this.maglie = {}; this.dati = tutti(); this.persa = false;
+    this.tela = tela; const k = creaGL(tela); if (!k) throw new Error('WebGL2 assente'); this.k = k; this.gl = k.gl; this.maglie = {}; this.dati = tutti(isolati()); this.persa = false;
     this.q = new Qualita(this.gl, { min: 0.4 }); this.part = []; this.scie = []; this.luci = []; this.cam = null; this.t = 0; this.velo = [0, 0, 0, 0]; this.aberra = 0; this.trema = 0;
-    this.amb = { sole: V.norm([0.55, 0.42, -0.62]), soleK: [2.5, 2.25, 1.9], ambA: [0.10, 0.14, 0.2], ambB: [0.05, 0.035, 0.03], su: [0, 1, 0], nebbiaK: [0.01, 0.015, 0.03], nebbia: 0, buio: 1, pianeta: [...V.norm([-0.5, -0.3, 0.8]), 0.93] };
+    this.amb = { sole: V.norm([0.55, 0.42, -0.62]), soleK: [2.5, 2.25, 1.9], ambA: [0.10, 0.14, 0.2], ambB: [0.05, 0.035, 0.03], su: [0, 1, 0], nebbiaK: [0.01, 0.015, 0.03], nebbia: 0, buio: 1, pianeta: [...V.norm([-0.5, -0.3, 0.8]), 0.93], buco: [...V.norm([0.52, 0.2, 0.83]), 0.982] };
     this.crea(); seContestoPerso(tela, () => { this.persa = true; }, () => { this.crea(); this.persa = false; });
   }
   crea() {
@@ -158,7 +170,7 @@ export class Scena {
     const s = this.q.passo(ms), w = max(2, tela.width * s | 0), h = max(2, tela.height * s | 0), asp = tela.width / tela.height;
     const VP = prospettiva(cam, asp), kt = tan(cam.fov / 2); this.q.inizio(); this.luce.scena(w, h);
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
-    if (amb.buio > 0) { gl.bindVertexArray(this.vuoto); this.pC.usa({ uR: cam.r, uU: cam.u, uF: cam.f, uTan: [kt * asp, kt], uSole: amb.sole, uNeb: this.neb, uPianeta: amb.pianeta, uT: this.t, uBuio: amb.buio }); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    if (amb.buio > 0) { gl.bindVertexArray(this.vuoto); this.pC.usa({ uR: cam.r, uU: cam.u, uF: cam.f, uTan: [kt * asp, kt], uSole: amb.sole, uNeb: this.neb, uPianeta: amb.pianeta, uBuco: amb.buco, uT: this.t, uBuio: amb.buio }); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     else { gl.clearColor(...amb.nebbiaK, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.clearColor(0, 0, 0, 1); }
     const L = this.luci.map(l => ({ ...l, d: V.dist(l.p, cam.pos) / l.r })).sort((a, b) => a.d - b.d).slice(0, 8), lp = new Float32Array(32), lk = new Float32Array(24); L.forEach((l, i) => { lp.set([...l.p, l.r], i * 4); lk.set(l.k, i * 3); });
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); this.pM.usa({ uVP: VP, uOcchio: cam.pos, uSole: amb.sole, uSoleK: amb.soleK, uAmbA: amb.ambA, uAmbB: amb.ambB, uSu: amb.su, uNebbiaK: amb.nebbiaK, uNebbia: amb.nebbia, uT: this.t, uTrama: 1, uLuci: lp, uLuciK: lk });

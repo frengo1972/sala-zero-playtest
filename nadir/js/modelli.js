@@ -1,6 +1,6 @@
 // Modelli originali costruiti da codice. Locale: x a sinistra, y in alto, z in avanti.
 // Vertice: posizione 3, normale 3, colore 3, materia 4 (emissione, trama, lucido, luce cotta), centro 3 (per l'esplosione).
-// Trame: 0 liscia, 1 pannelli, 2 pannelli con finestre, 3 strisce di pericolo, 4 energia, 5 vetro.
+// Trame: 0 liscia, 1 pannelli, 2 pannelli con finestre, 3 strisce di pericolo, 4 energia, 5 vetro, 6 corazza della stazione a più scale.
 import { V, TAU, sin, cos, max, abs, hypot, PI, seme, lerp } from './mat.js';
 export const PASSO = 16;
 const M = (e = 0, t = 1, g = 0.45, l = 0) => [e, t, g, l];
@@ -53,16 +53,20 @@ const OSSO = [0.62, 0.66, 0.68], ACCIAIO = [0.24, 0.28, 0.33], NERO = [0.035, 0.
 const RUGGINE = [0.30, 0.055, 0.045], VIOLA = [0.13, 0.10, 0.17], OTTONE = [0.55, 0.32, 0.10], PETROLIO = [0.055, 0.085, 0.10], AMBRA = [1, 0.3, 0.035], ROSSO = [1, 0.07, 0.03];
 const due = f => { f(1); f(-1); };
 
-// Intercettore del giocatore, circa 9 unità
+// Intercettore del giocatore: dardo grigio piombo, spalle larghe, punte in avanti, prese ciano. Circa 11 unità
 function nave() {
-  const m = new Maglia();
-  m.corpo([[-3.4, 0, 0, 0.75, 0.55, NERO], [-3.1, 0, 0, 0.95, 0.72, ACCIAIO], [-1.2, 0, 0.05, 1.05, 0.85, OSSO], [0.6, 0, 0.02, 0.9, 0.72, OSSO], [2.0, 0, -0.05, 0.66, 0.5, OSSO], [2.25, 0, -0.05, 0.62, 0.46, CORALLO], [4.4, 0, -0.16, 0.22, 0.16, OSSO], [5.3, 0, -0.2, 0.03, 0.03, ACCIAIO]], 10, OSSO, M(0, 1, 0.6));
-  m.corpo([[-1.5, 0, 0.75, 0.1, 0.05], [-0.8, 0, 0.85, 0.42, 0.34, ACCIAIO], [0.2, 0, 0.72, 0.46, 0.46, [0.02, 0.05, 0.08], M(0.1, 5, 1)], [1.3, 0, 0.45, 0.36, 0.34, [0.02, 0.05, 0.08], M(0.1, 5, 1)], [2.0, 0, 0.28, 0.08, 0.08, ACCIAIO]], 10, ACCIAIO, M(0, 1, 0.7));
+  const m = new Maglia(), K = [0.07, 0.072, 0.078], S = [0.032, 0.034, 0.039], L = [0.125, 0.125, 0.13], R = [0.42, 0.03, 0.012], VETRO = [0.20, 0.075, 0.012], P = M(0, 1, 0.65);
+  const sez = (z, y, w, h, b, s = 0.42) => [[-w, y, z], [-w * s, y + h, z], [w * s, y + h, z], [w, y, z], [w * 0.5, y - b, z], [-w * 0.5, y - b, z]], fila = (L, k, mt = P) => { for (let i = 0; i < L.length - 1; i++) m.pelle(sez(...L[i]), sez(...L[i + 1]), Array.isArray(k[0]) ? k[i % k.length] : k, mt, i === 0 || i === L.length - 2); };
+  fila([[-4.3, 0.1, 0.7, 0.45, 0.35], [-2.6, 0.05, 1.35, 0.75, 0.5], [0.2, 0, 1.5, 0.62, 0.55], [2.6, -0.1, 0.98, 0.42, 0.42], [4.9, -0.24, 0.5, 0.2, 0.22], [6.4, -0.36, 0.14, 0.05, 0.06]], [K, L, K, L, K]);
+  fila([[0.5, 0.5, 0.34, 0.34, 0.1, 0.5], [1.5, 0.36, 0.42, 0.46, 0.1, 0.5], [2.8, 0.14, 0.34, 0.36, 0.1, 0.5], [4.3, -0.06, 0.12, 0.08, 0.05, 0.5]], VETRO, M(0.25, 5, 1)); m.scatola([0, 0.86, 1.2], [0.05, 0.05, 1.0], S, P);
+  fila([[-5.0, 1.42, 0.05, 0.05, 0.05], [-3.4, 0.95, 0.24, 0.34, 0.3], [-1.2, 0.66, 0.42, 0.3, 0.2], [0.6, 0.55, 0.3, 0.2, 0.1]], [S, K, L]); // cresta dorsale
   due(s => {
-    m.ala([[0.7, 0.1, -2.9, 1.5, 0.2], [2.1, 0, -2.7, 0.0, 0.14, OSSO], [2.4, 0, -2.75, -0.25, 0.13, CORALLO], [4.3, -0.32, -3.0, -1.5, 0.07, OSSO], [4.9, -0.45, -3.4, -2.1, 0.03, CORALLO]], OSSO, M(0, 1, 0.55), s);
-    m.corpo([[-3.9, 1.55 * s, 0.1, 0.42, 0.42, CIANO, M(3, 4)], [-3.85, 1.55 * s, 0.1, 0.56, 0.56, NERO], [-3.2, 1.55 * s, 0.1, 0.62, 0.62, ACCIAIO], [-1.4, 1.55 * s, 0.12, 0.64, 0.62, OSSO], [-0.5, 1.55 * s, 0.1, 0.5, 0.48, ACCIAIO], [-0.35, 1.55 * s, 0.1, 0.4, 0.38, NERO]], 12, ACCIAIO, M(0, 1, 0.6));
-    m.ala([[0.9, 0.5, -3.3, -1.3, 0.08], [1.7, 1.5, -3.8, -2.7, 0.05, OSSO], [1.9, 1.75, -3.95, -3.1, 0.03, CORALLO]], ACCIAIO, M(0, 1, 0.5), s);
-    m.corpo([[-1.6, 3.2 * s, -0.22, 0.14, 0.14], [0.2, 3.2 * s, -0.22, 0.17, 0.17], [1.7, 3.2 * s, -0.22, 0.08, 0.08, NERO], [1.9, 3.2 * s, -0.22, 0.07, 0.07, NERO]], 8, ACCIAIO, M(0, 0, 0.8));
+    m.ala([[1.0, 0.12, -3.5, 1.7, 0.42], [2.5, 0.02, -3.7, 0.5, 0.36, L], [3.5, -0.3, -4.0, 0.1, 0.24, K]], K, P, s); // spalla
+    m.ala([[3.45, -0.3, -4.2, 2.2, 0.2, K], [3.95, -0.45, -3.6, 4.1, 0.15, L], [4.25, -0.55, -3.5, 1.2, 0.1, K], [5.3, -0.95, -4.9, -2.3, 0.04, S]], K, P, s); // lama esterna con punta in avanti
+    m.ala([[3.3, 0.0, -5.2, -2.6, 0.1, S], [3.75, 1.35, -6.3, -4.5, 0.05, K]], S, P, s); m.ala([[2.2, 0.55, -5.0, -3.0, 0.1, S], [2.35, 1.5, -5.9, -4.4, 0.04, K]], S, P, s); // derive
+    const G = new Maglia(); for (const [a, b] of [[[-4.75, 0.3, 0.5, 0.4, 0.4], [-4.1, 0.34, 0.78, 0.6, 0.5]], [[-4.1, 0.34, 0.78, 0.6, 0.5], [-1.5, 0.34, 0.8, 0.6, 0.5]], [[-1.5, 0.34, 0.8, 0.6, 0.5], [-0.3, 0.12, 0.5, 0.25, 0.3]]]) G.pelle(sez(...a, 0.6), sez(...b, 0.6), S, P); G.tornio([0, 0.32, -4.7], [[0, -0.12], [0.4, -0.12], [0.46, 0.1]], CIANO, M(3, 4), 10, 'z'); for (let i = 0; i < 5; i++) G.scatola([0, 0.93, -3.6 + i * 0.44], [0.4, 0.05, 0.11], CIANO, M(1.5, 4)); G.scatola([0, 0.94, -3.95], [0.5, 0.08, 0.1], L, P); G.scatola([0, 0.94, -1.5], [0.5, 0.08, 0.1], L, P); m.unisci(G, p => [p[0] + 2.0 * s, p[1] + 0.12, p[2]], n => n);
+    m.scatola([3.5 * s, 0.0, -1.2], [0.3, 0.2, 1.1], S, P); m.corpo([[-0.2, 3.5 * s, -0.02, 0.14, 0.12], [2.7, 3.5 * s, -0.12, 0.08, 0.08, NERO]], 6, S, M(0, 0, 0.7)); m.scatola([3.5 * s, 0.16, -0.2], [0.18, 0.06, 0.12], [1, 0.5, 0.15], M(2.2, 0));
+    m.pelle([[1.55 * s, 0.63, -0.1], [2.1 * s, 0.56, -0.7], [2.1 * s, 0.5, -0.7], [1.55 * s, 0.5, -0.1]], [[1.35 * s, 0.6, 1.0], [1.75 * s, 0.5, 0.5], [1.75 * s, 0.4, 0.5], [1.35 * s, 0.4, 1.0]], R, P); m.pelle([[4.2 * s, -0.42, -3.2], [4.75 * s, -0.66, -3.9], [4.75 * s, -0.74, -3.9], [4.2 * s, -0.56, -3.2]], [[4.05 * s, -0.36, -0.4], [4.35 * s, -0.5, -0.9], [4.35 * s, -0.6, -0.9], [4.05 * s, -0.5, -0.4]], R, P);
   });
   return m;
 }
@@ -169,54 +173,56 @@ function sala() { // interno della camera del reattore: cilindro visto da dentro
   for (let i = 0; i < 12; i++) { const a = TAU * i / 12, x = cos(a), z = sin(a), t = p => [p[0] * z + p[2] * x + (R - 5) * x, p[1], -p[0] * x + p[2] * z + (R - 5) * z], q = new Maglia(); q.scatola([0, 0, 0], [3, 60, 4], VIOLA, M(0, 1, 0.4, 0.3)); m.unisci(q, t, v => [v[0] * z + v[2] * x, v[1], -v[0] * x + v[2] * z]); }
   return m;
 }
-export const STAZ = { a: 460, b: 460 }; // raggio della stazione
-export const TRINCEA = { w: 24, h: 34 }; // semilarghezza e profondità della gola equatoriale
-// Bocche incandescenti nella corazza: longitudine, latitudine, raggio angolare
-export const BOCCHE = [[5.08, 0.40, 0.19], [4.12, 0.24, 0.095], [4.42, -0.52, 0.12], [1.02, 0.55, 0.15], [2.95, 0.30, 0.10]].map(([lon, lat, a]) => ({ d: [cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon)], a }));
-// Sfera corazzata: fasce di lastre grigie, finestre, gola all'equatore, bocche arancioni. Lo stesso aspetto delle versioni 1.x
+export const STAZ = { a: 2600, b: 2600 }; // raggio della stazione
+export const TRINCEA = { w: 90, h: 80 }; // semilarghezza e profondità della gola equatoriale
+// Bocche nella corazza: longitudine, latitudine, raggio angolare. La prima è il grande diaframma a lame
+export const BOCCHE = [[5.08, 0.40, 0.17], [4.12, 0.24, 0.075], [4.42, -0.52, 0.10], [1.02, 0.55, 0.15], [2.95, 0.30, 0.10]].map(([lon, lat, a]) => ({ d: [cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon)], a }));
+// Sfera corazzata: fasce di lastre grigie, finestre, gola all'equatore, bocche. I dettagli vicini stanno in superficie.js
 function stazione() {
-  const m = new Maglia(), r = seme(20261218), R = STAZ.a, { w: W, h: H } = TRINCEA, A = [1, 0.17, 0.012], C = [0.25, 0.85, 1];
+  const m = new Maglia(), r = seme(20261218), R = STAZ.a, { w: W, h: H } = TRINCEA, A = [1, 0.2, 0.02], C = [0.25, 0.85, 1];
   const S = (la, lo, h) => { const q = R + h, c = cos(la); return [q * c * cos(lo), q * sin(la), q * c * sin(lo)]; };
   const verso = (o, a, b, c, d, k, mt) => { const n = V.croce(V.meno(b, a), V.meno(c, a)); V.dot(n, V.meno(a, o)) >= 0 ? m.quad(a, b, c, d, k, mt) : m.quad(a, d, c, b, k, mt); };
-  const la0 = Math.asin((W + 2) / R), N = 31;
+  const la0 = Math.asin((W + 12) / R), N = 42, fasce = [0]; for (let j = 0; j < N; j++) fasce.push(fasce[j] + 0.45 + r() * r() * 1.6);
   for (const e of [1, -1]) for (let j = 0; j < N; j++) {
-    const a = lerp(la0, PI / 2 - 0.012, j / N), b = lerp(la0, PI / 2 - 0.012, (j + 1) / N), n = max(5, Math.round(TAU * cos((a + b) / 2) / 0.075)), fase = r() * TAU, taglio = Array.from({ length: n }, (_, i) => fase + (i + (r() - 0.5) * 0.7) / n * TAU), cinta = Math.floor(b / 0.47) > Math.floor(a / 0.47);
+    const a = lerp(la0, PI / 2 - 0.012, fasce[j] / fasce[N]), b = lerp(la0, PI / 2 - 0.012, fasce[j + 1] / fasce[N]), n = max(5, Math.round(TAU * cos((a + b) / 2) / (0.04 + r() * 0.05))), fase = r() * TAU, taglio = Array.from({ length: n }, (_, i) => fase + (i + (r() - 0.5) * 0.7) / n * TAU), cinta = Math.floor(b / 0.47) > Math.floor(a / 0.47);
     for (let i = 0; i < n; i++) {
-      const l0 = taglio[i], l1 = i + 1 < n ? taglio[i + 1] : taglio[0] + TAU, lm = (l0 + l1) / 2, am = (a + b) / 2, d = V.norm(S(e * am, lm, 0)); if (BOCCHE.some(q => Math.acos(Math.min(1, V.dot(q.d, d))) < q.a + 0.018)) continue;
-      const basso = cinta || r() < 0.05, h = basso ? -4 : r() * 2.6, tono = (r() < 0.16 ? 0.52 : 0.78 + r() * 0.5) * (cinta ? 0.55 : 1), k = [0.165 * tono, 0.195 * tono, 0.24 * tono], g = 0.0011, gl = g / max(0.12, cos(am)); m.c = S(e * am, lm, 0);
-      const T = [S(e * (a + g), l0 + gl, h), S(e * (a + g), l1 - gl, h), S(e * (b - g), l1 - gl, h), S(e * (b - g), l0 + gl, h)], G = [S(e * (a + g), l0 + gl, -9), S(e * (a + g), l1 - gl, -9), S(e * (b - g), l1 - gl, -9), S(e * (b - g), l0 + gl, -9)], o = S(e * am, lm, -30);
-      const mt = M(0, r() < 0.7 ? 2 : 1, 0.3 + r() * 0.3); verso(o, ...T, k, mt); for (let q = 0; q < 4; q++) { const z = (q + 1) % 4; verso(S(e * am, lm, h - 4), T[q], T[z], G[z], G[q], V.per(k, 0.6), M(0, 0, 0.3)); }
-      if (!basso && r() < (j < 3 ? 0.75 : 0.34)) for (let z = 0; z < 1 + r() * 3; z++) { const u = 0.14 + r() * 0.6, v = 0.14 + r() * 0.6, du = 0.06 + r() * 0.16, dv = 0.06 + r() * 0.16, q = (hh, s) => [[u + s, v + s], [u + du - s, v + s], [u + du - s, v + dv - s], [u + s, v + dv - s]].map(([x, y]) => S(e * lerp(a, b, y), lerp(l0, l1, x), hh)), f = r() < 0.25 ? 0.5 : 1; m.pelle(q(-1, 0), q(h + 1 + r() ** 3 * 9, 0.012), V.per([0.19, 0.22, 0.265], f * (0.7 + r() * 0.5)), M(0, 2, 0.4)); }
+      const l0 = taglio[i], l1 = i + 1 < n ? taglio[i + 1] : taglio[0] + TAU, lm = (l0 + l1) / 2, am = (a + b) / 2, d = V.norm(S(e * am, lm, 0)); if (BOCCHE.some(q => Math.acos(Math.min(1, V.dot(q.d, d))) < q.a + 0.012)) continue;
+      const basso = cinta || r() < 0.05, h = basso ? -12 : -r() * 3, tono = (r() < 0.1 ? 0.66 : 0.86 + r() * 0.26) * (cinta ? 0.6 : 1), k = [0.095 * tono, 0.1 * tono, 0.108 * tono], g = 0.0005, gl = g / max(0.12, cos(am)); m.c = S(e * am, lm, 0);
+      const T = [S(e * (a + g), l0 + gl, h), S(e * (a + g), l1 - gl, h), S(e * (b - g), l1 - gl, h), S(e * (b - g), l0 + gl, h)], G = [S(e * (a + g), l0 + gl, -26), S(e * (a + g), l1 - gl, -26), S(e * (b - g), l1 - gl, -26), S(e * (b - g), l0 + gl, -26)], o = S(e * am, lm, -60);
+      verso(o, ...T, k, M(0, 6, 0.3 + r() * 0.3)); for (let q = 0; q < 4; q++) { const z = (q + 1) % 4; verso(S(e * am, lm, h - 14), T[q], T[z], G[z], G[q], V.per(k, 0.6), M(0, 0, 0.3)); }
     }
   }
   // sottofondo scuro sotto le lastre, poi il cuore che si vede solo quando esplode
-  for (const e of [1, -1]) for (let j = 0; j < 14; j++) for (let i = 0; i < 48; i++) { const a = lerp(la0, PI / 2, j / 14), b = lerp(la0, PI / 2, (j + 1) / 14), x = TAU * i / 48, y = TAU * (i + 1) / 48; m.c = S(e * (a + b) / 2, (x + y) / 2, -10); verso([0, 0, 0], S(e * a, x, -H - 6), S(e * a, y, -H - 6), S(e * b, y, -H - 6), S(e * b, x, -H - 6), [0.03, 0.034, 0.042], M(0, 0, 0.2)); }
-  for (let j = 0; j < 20; j++) for (let i = 0; i < 40; i++) { const f = (i, j) => S(-PI / 2 + PI * j / 20, TAU * i / 40, -H - 12); m.c = f(i + 0.5, j + 0.5); m.quad(f(i, j), f(i, j + 1), f(i + 1, j + 1), f(i + 1, j), [1, 0.15, 0.012], M(0.5, 4)); }
+  for (const e of [1, -1]) for (let j = 0; j < 14; j++) for (let i = 0; i < 64; i++) { const a = lerp(la0, PI / 2, j / 14), b = lerp(la0, PI / 2, (j + 1) / 14), x = TAU * i / 64, y = TAU * (i + 1) / 64, h = -H - 10; m.c = S(e * (a + b) / 2, (x + y) / 2, -10); verso([0, 0, 0], S(e * a, x, h), S(e * a, y, h), S(e * b, y, h), S(e * b, x, h), [0.03, 0.034, 0.042], M(0, 0, 0.2)); }
+  for (let j = 0; j < 20; j++) for (let i = 0; i < 40; i++) { const f = (i, j) => S(-PI / 2 + PI * j / 20, TAU * i / 40, -H - 60); m.c = f(i + 0.5, j + 0.5); m.quad(f(i, j), f(i, j + 1), f(i + 1, j + 1), f(i + 1, j), [1, 0.15, 0.012], M(0.5, 4)); }
   // gola
-  const P = (lo, y, h) => [(R + h) * cos(lo), y, (R + h) * sin(lo)], n = 192;
+  const P = (lo, y, h) => [(R + h) * cos(lo), y, (R + h) * sin(lo)], n = 320;
   for (let i = 0; i < n; i++) {
     const a = TAU * i / n, b = TAU * (i + 1) / n, c = (a + b) / 2, o = P(c, 0, -H / 2), q = (y0, h0, y1, h1, k, mt, x0 = a, x1 = b) => { const A = P(x0, y0, h0), B = P(x1, y0, h0), D = P(x1, y1, h1), E = P(x0, y1, h1), nn = V.croce(V.meno(B, A), V.meno(D, A)); V.dot(nn, V.meno(o, A)) >= 0 ? m.quad(A, B, D, E, k, mt) : m.quad(A, E, D, B, k, mt); }; m.c = P(c, 0, -10);
-    const t = 0.8 + r() * 0.4, K = V.per([0.085, 0.115, 0.165], t), K2 = V.per([0.055, 0.075, 0.11], t), cot = M(0, 2, 0.4, 0.8);
-    q(-W, -H, W, -H, K2, cot); for (const s of [1, -1]) { q(s * W, -H, s * W, -8, K, cot); q(s * W, -8, s * W, 3, K2, cot); q(s * (W - 0.2), 1.6, s * (W - 0.2), 3, A, M(1.1, 0)); q(s * W, 3, s * (W + 3), 3, A, M(0.9, 0)); q(s * (W + 3), 3, s * (W + 3), -9, K2, M()); q(s * (W - 0.2), -24, s * (W - 0.2), -23, A, M(1.8, 0)); q(s * (W - 0.2), -27, s * (W - 0.2), -26.4, C, M(1.8, 0)); if (i % 2) q(s * (W - 0.2), -13, s * (W - 0.2), -11.6, C, M(2, 0), a + 0.004, b - 0.008); q(s * 8, -H + 0.2, s * 8.7, -H + 0.2, C, M(1.5, 0));
-      if (i % 4 === 0) { const f = x => [P(a + x, s * W, -H), P(a + x, s * (W - 2), -H), P(a + x, s * (W - 1.4), 2), P(a + x, s * W, 2)]; m.pelle(f(0), f(0.007), V.per(K, 1.3), M(0, 1)); } }
-    if (i % 4 === 2) for (const s of [1, -1]) m.quad(P(a, 0, -H + 0.25), P(a + 0.008, 0, -H + 0.25), P(a - 0.004, s * 6, -H + 0.25), P(a - 0.012, s * 6, -H + 0.25), [0.45, 0.75, 0.85], M(0.8, 0));
+    const t = 0.8 + r() * 0.4, K = V.per([0.10, 0.115, 0.145], t), K2 = V.per([0.06, 0.07, 0.095], t), cot = M(0, 2, 0.4, 0.6);
+    q(-W, -H, W, -H, K2, cot); for (const s of [1, -1]) { q(s * W, -H, s * W, -20, K, cot); q(s * W, -20, s * W, 5, K2, cot); q(s * (W - 0.3), 1, s * (W - 0.3), 5, A, M(1.1, 0)); q(s * W, 5, s * (W + 9), 5, A, M(0.9, 0)); q(s * (W + 9), 5, s * (W + 14), -26, K2, M()); q(s * (W - 0.3), -50, s * (W - 0.3), -48, A, M(1.8, 0)); q(s * (W - 0.3), -58, s * (W - 0.3), -56.8, C, M(1.8, 0)); if (i % 2) q(s * (W - 0.3), -31, s * (W - 0.3), -28, C, M(2, 0), a + 0.002, b - 0.006); q(s * 30, -H + 0.5, s * 32, -H + 0.5, C, M(1.5, 0));
+      if (i % 4 === 0) { const f = x => [P(a + x, s * W, -H), P(a + x, s * (W - 7), -H), P(a + x, s * (W - 5), 3), P(a + x, s * W, 3)]; m.pelle(f(0), f(0.004), V.per(K, 1.3), M(0, 1)); } }
+    if (i % 4 === 2) for (const s of [1, -1]) m.quad(P(a, 0, -H + 0.6), P(a + 0.005, 0, -H + 0.6), P(a - 0.004, s * 22, -H + 0.6), P(a - 0.009, s * 22, -H + 0.6), [0.45, 0.75, 0.85], M(0.8, 0));
   }
-  // bocche
-  for (const { d, a } of BOCCHE) {
-    const x = R * a, t = terna2(d), q = new Maglia(), g = x * x / (2 * R), G = [0.27, 0.31, 0.36]; q.tornio([0, 0, 0], [[x * 1.13, -g * 1.3 - 9], [x * 1.1, -g * 0.7], [x, 4 - g * 0.3], [x * 0.92, 3 - g * 0.3], [x * 0.86, -x * 0.10, K3], [x * 0.68, -x * 0.20, K3], [x * 0.64, -x * 0.19, [0.42, 0.10, 0.05], M(0.4, 0)], [x * 0.5, -x * 0.24, NERO], [x * 0.46, -x * 0.24, [1, 0.13, 0.008], M(1.3, 4)], [x * 0.2, -x * 0.27, [1, 0.13, 0.008], M(1, 4)], [x * 0.17, -x * 0.2, [1, 0.6, 0.25], M(3, 4)], [0, -x * 0.17, [1, 0.6, 0.25], M(3, 4)]], G, M(0, 2), 40);
-    for (let i = 0; i < 24; i++) { const f = i / 24 * TAU, l = (rr, w, h) => [[rr, -w], [rr, w], [rr * 0.86, w], [rr * 0.86, -w]].map(([u, v]) => [u * cos(f) - v * sin(f), h + (rr - u) * -0.5, u * sin(f) + v * cos(f)]); q.pelle(l(x * 0.84, x * 0.022, -x * 0.08), l(x * 0.84, x * 0.022, -x * 0.045), i % 3 ? K3 : A, i % 3 ? M() : M(2, 0)); }
+  // bocche: seguono la curva della sfera e restano poco profonde, così la corazza è solida dappertutto
+  BOCCHE.forEach(({ d, a }, ib) => {
+    const x = R * a, t = terna2(d), q = new Maglia(), G = [0.12, 0.125, 0.135], iride = ib === 0, N = iride ? 72 : 48, y = (r, h) => h - r * r / (2 * R), pr = (r, h, ...z) => [r, y(r, h), ...z], arde = iride ? [0.08, 0.55, 1] : [1, 0.13, 0.008], cuore = iride ? [0.5, 0.85, 1] : [1, 0.6, 0.25];
+    q.tornio([0, 0, 0], [pr(x * 1.13, -26), pr(x * 1.1, 6), pr(x, 12), pr(x * 0.92, 9), pr(x * 0.86, -8, K3), pr(x * 0.83, -8, iride ? A : K3, iride ? M(1.2, 0) : M()), pr(x * 0.8, -8, K3), ...(iride ? [pr(x * 0.3, -22, NERO), pr(x * 0.29, -14, K3), pr(x * 0.26, -14, K3), pr(x * 0.25, -20, arde, M(1.6, 4)), pr(x * 0.08, -22, arde, M(1.1, 4)), pr(x * 0.07, -16, cuore, M(3, 4)), pr(0, -16, cuore, M(3, 4))] : [pr(x * 0.5, -18, NERO), pr(x * 0.46, -18, arde, M(1.3, 4)), pr(x * 0.2, -20, arde, M(1, 4)), pr(x * 0.17, -14, cuore, M(3, 4)), pr(0, -14, cuore, M(3, 4))])], G, M(0, 2), N);
+    if (iride) { const lame = 14, p = (u, k, f, h) => { const rr = x * lerp(0.29, 0.81, u), an = (k + f) / lame * TAU + 1.25 * (1 - u) ** 1.4; return [rr * cos(an), y(rr, h), rr * sin(an)]; }; for (let k = 0; k < lame; k++) for (let i = 0; i < 7; i++) { const u = i / 7, v = (i + 1) / 7, kk = V.per([0.075, 0.078, 0.086], 0.8 + 0.4 * r()); const A4 = [p(u, k, 0, -20), p(u, k, 1, -7), p(v, k, 1, -7), p(v, k, 0, -20)], nn = V.croce(V.meno(A4[1], A4[0]), V.meno(A4[2], A4[0])); nn[1] >= 0 ? q.quad(...A4, kk, M(0, 1, 0.6)) : q.quad(...A4.reverse(), kk, M(0, 1, 0.6)); } }
+    for (let i = 0; i < 24; i++) { const f = i / 24 * TAU, l = (h, w) => [[1.08, -w], [1.08, w], [0.9, w], [0.9, -w]].map(([u, v]) => { u *= x; v *= x; return [u * cos(f) - v * sin(f), y(u, h), u * sin(f) + v * cos(f)]; }); q.pelle(l(-10, 0.05), l(iride ? 20 : 14, 0.035), i % 3 ? G : K3, M(0, 2)); if (i % 3 === 0) q.pelle(l(iride ? 20 : 14, 0.012), l(iride ? 21 : 15, 0.012), A, M(1.6, 0)); }
     m.c = V.per(d, R); const f = v => V.piu(V.piu(V.per(t.r, v[0]), t.u, v[2]), d, v[1]); m.unisci(q, p => V.piu(V.per(d, R), f(p)), f);
-  }
+  });
   m.c = [0, 0, 0]; return m;
 }
 const K3 = [0.13, 0.15, 0.18], terna2 = d => { const r = V.norm(V.croce(d, abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])); return { r, u: V.croce(r, d) }; };
 
-export function tutti() {
+export function tutti(altri = {}) {
   const g = {
     nave: nave(), caccia0: cacciaCorpo(), cacciaS: cacciaVela(1), cacciaD: cacciaVela(-1), pesante0: pesanteCorpo(), pesanteS: pesanteVela(1), pesanteD: pesanteVela(-1), fregata: fregata(), missileN: missile(ROSSO), missileG: missile(CIANO), base: base(), testa: testa(), lancia: lancia(), nodo: nodo(), generatore: generatore(),
     incrA: incrociatore(-1), incrB: incrociatore(1), blocco: blocco(PETROLIO, M(0, 1)), strisce: blocco([0.75, 0.42, 0.03], M(0, 3)), luce: blocco([1, 1, 1], M(2.4, 0)), rotore: rotore(),
     colonna: colonna(), accoppiatore: accoppiatore(), piastra: scudoPiastra(), petalo: petalo(), sala: sala(), nucleo: sfera([1, 0.55, 0.2], M(3.5, 4)), stazione: stazione()
   };
   for (let i = 0; i < 4; i++) g['rottame' + i] = rottame(i);
+  Object.assign(g, altri);
   return Object.fromEntries(Object.entries(g).map(([k, m]) => [k, m.dati()]));
 }

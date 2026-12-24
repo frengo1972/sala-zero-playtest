@@ -1,5 +1,5 @@
 // Regole comuni: nave, armi, proiettili, danni, punti, camera. Gli atti stanno in atti.js.
-import { V, terna, rolla, inMondo, segPunto, caso, cl, liscio, verso, sin, cos, tan, abs, max, min, exp, PI, TAU } from './mat.js';
+import { V, terna, rolla, giraTerna, inMondo, segPunto, caso, cl, liscio, verso, sin, cos, tan, abs, max, min, exp, PI, TAU } from './mat.js';
 import { dentro, nebbiaDi } from './tunnel.js';
 import { altezza, normale } from './nemici.js';
 import { STAZ, TRINCEA } from './modelli.js';
@@ -9,15 +9,15 @@ export const DIFF = [
   { nome: 'PILOTA', liv: 1, dmg: 1.1, cad: 0.9, mira: 0.88, err: 3.8, aiuto: 0.030, viv: 1 },
   { nome: 'ASSO', liv: 2, dmg: 1.45, cad: 0.72, mira: 1, err: 2.2, aiuto: 0.016, viv: 1.22 }
 ];
-const VCOLPO = 540;
+const VCOLPO = 540, MARCE = [0.58, 1, 1.45]; // lenta, crociera, veloce
 export class Gioco {
   constructor(sc, au, cmd) { Object.assign(this, { sc, au, cmd, stato: 'menu', t: 0, livello: 1, cam: { pos: [0, 0, 0], ...terna([0, 0, 1]), fov: 1.15 } }); this.polvere = Array.from({ length: 70 }, () => V.caso(60)); this.svuota(); this.nave = this.nuovaNave(); }
   get dif() { return DIFF[this.livello]; } get inVolo() { return this.stato === 'volo'; }
-  nuovaNave() { return { pos: [0, 0, 0], b: terna([0, 0, 1]), vel: [0, 0, 0], s: 0, x: 0, y: 0, vx: 0, vy: 0, v: 75, th: 0, scudo: 100, scafo: 100, danno: 9, calore: 0, attesa: 0, bloccata: false, tiro: 0, canna: 0, missili: 4, conta: 0, energia: 1, giro: null, cdGiro: 0, inv: 1.5, lampo: 0, incl: 0, piaghe: [], auto: 0 }; }
-  svuota() { this.nemici = []; this.colpi = []; this.colpiN = []; this.missiliG = []; this.missiliN = []; this.rottami = []; this.fuochi = []; this.agganci = []; this.scritte = []; this.quasi = null; this.anticipoMira = null; this.O = null; this.incr = []; this.batt = null; this.scogli = []; this.dopo = []; }
+  nuovaNave() { return { pos: [0, 0, 0], b: terna([0, 0, 1]), vel: [0, 0, 0], s: 0, x: 0, y: 0, vx: 0, vy: 0, v: 75, th: 0, scudo: 100, scafo: 100, danno: 9, calore: 0, attesa: 0, bloccata: false, tiro: 0, canna: 0, missili: 4, conta: 0, marcia: 1, div: null, cdDiv: 0, rischio: 0, giro: null, cdGiro: 0, inv: 1.5, lampo: 0, incl: 0, piaghe: [], auto: 0 }; }
+  svuota() { this.nemici = []; this.colpi = []; this.colpiN = []; this.missiliG = []; this.missiliN = []; this.rottami = []; this.fuochi = []; this.agganci = []; this.scritte = []; this.quasi = null; this.anticipoMira = null; this.O = null; this.incr = []; this.batt = null; this.scogli = []; this.dopo = []; this.suolo = null; }
   // --- partita
   inizia(i, nuova = true) {
-    if (this.pareti) this.pareti.libera(); this.pareti = null; this.svuota(); this.sc.pulisci(); this.nave = this.nuovaNave(); this.per = null; this.aperto = false; this.reatt = false; this.mancati = 0; this.cmd.azzera(); this.cmd.centra();
+    if (this.pareti) this.pareti.libera(); this.pareti = null; this.svuota(); this.sc.pulisci(); this.nave = this.nuovaNave(); this.per = null; this.aperto = false; this.reatt = false; this.mancati = 0; this.cmd.marcia = 1; this.cmd.azzera(); this.cmd.centra();
     if (nuova) this.conto = { punti: 0, sparati: 0, aSegno: 0, abbattuti: 0, nodi: 0, nodiTot: 0, colpiti: 0, inizio: i, t: 0 }; this.cont0 = { ...this.conto }; this.combo = 1; this.tCombo = 0; this.passaA(i, true); this.stato = 'volo';
   }
   riprova() { this.conto = { ...this.cont0 }; const i = this.iAtto, m = this.mancati; const c = this.conto; this.inizia(i, false); this.conto = c; this.mancati = m; if (i === 3) this.atto.prepara(this, true); }
@@ -31,10 +31,11 @@ export class Gioco {
   giu(p, e) { return this.per && !this.aperto ? V.per(this.per.a(e?.s ?? this.nave.s).u, -1) : this.per || this.reatt ? [0, -1, 0] : V.per(normale(p), -1); }
   campo(sz) { return [max(6, sz.w - 6), max(5, sz.h - 6)]; }
   urtoAmbiente(p, r, e) {
-    if (this.reatt) { const d = Math.hypot(p[0], p[2]); return d > 122 - r ? V.norm([-p[0], 0, -p[2]]) : abs(p[1]) > 70 ? [0, -Math.sign(p[1]), 0] : d < 13 + r ? V.norm([p[0], 0, p[2]]) : null; }
+    if (this.reatt) { const d = Math.hypot(p[0], p[2]); return d > 122 - r ? V.norm([-p[0], 0, -p[2]]) : abs(p[1]) > 70 ? [0, -Math.sign(p[1]), 0] : d < 13 + r && (r || abs(p[1]) > 17) ? V.norm([p[0], 0, p[2]]) : null; // ai colpi diretti al nucleo pensa lo schermo dei petali
+    }
     if (this.per && !this.aperto) { const l = this.per.locale(e.s ?? this.nave.s + (e.ds || 0), p); e.s = l.s; if (dentro(l.sz, l.x, l.y) > r) return null; const q = this.per.a(l.s); return V.norm(V.piu(V.per(q.r, -l.x), q.u, -l.y)); }
     for (const c of this.incr) { if (c.stato === 'rotto') continue; const d = V.meno(p, c.pos), x = V.dot(d, c.b.r), y = V.dot(d, c.b.u), z = V.dot(d, c.b.f); if (abs(z) < 92 && abs(x) < 14 - z * (z < 0 ? 0.15 : 0.1) + r && abs(y) < 11 + r) return V.per(c.b.u, y < 0 ? -1 : 1); }
-    if (!this.per) { if (altezza(p) < r + 4) return normale(p); } return null;
+    if (!this.per) { if (altezza(p) < r + 4 || this.suolo?.ostacolo(p, r)) return normale(p); } return null;
   }
   rottame(p, v, s, fuoco, n, b) { if (this.rottami.length > 160) this.rottami.shift(); this.rottami.push({ n: n || 'rottame' + (caso(4) | 0), p, v, s, b: b || terna(V.caso(1)), k: V.caso(1), w: caso(3, 12), t: 0, d: caso(1.6, 3.4), fuoco }); }
   bersagliabile(e, D, m) { return this.inVolo && D < m && this.tAtto > 2 && (!this.per || this.aperto || e.s - this.nave.s > 26); }
@@ -52,7 +53,7 @@ export class Gioco {
   }
   cura(n) { const k = this.nave; if (k.scafo < 100) { k.scafo = min(100, k.scafo + n); this.au.suona('bonus'); } }
   danno(d, da, tipo = 'colpo') {
-    const n = this.nave; if (!this.inVolo || n.inv > 0) return false; if (tipo === 'colpo' && n.giro) { this.sc.scintille(n.pos, n.vel, 8, 0.8, [1, 4, 6]); this.punti(15); return false; }
+    const n = this.nave; if (!this.inVolo || n.inv > 0) return false; if (tipo === 'colpo' && (n.giro || n.div)) { this.sc.scintille(n.pos, n.vel, 8, 0.8, [1, 4, 6]); this.punti(15); return false; }
     d *= this.dif.dmg; n.danno = 0; n.lampo = 0.7; this.conto.colpiti++; this.sc.trema = max(this.sc.trema, 0.25 + d * 0.02); this.sc.velo = [0.9, 0.12, 0.05, min(0.75, 0.25 + d * 0.014)];
     const p = min(n.scudo, d); n.scudo -= p; d -= p; if (p) { this.au.suona('scudo'); this.sc.p(4, n.pos, n.vel, 0.35, 6, 7.5, [0.3, 1.6, 2.6]); } if (d > 0) { n.scafo -= d; this.au.suona('danno'); if (n.piaghe.length < 4) n.piaghe.push([caso(-3, 3), caso(0, 0.6), caso(-2.4, 1.5)]); } if (tipo !== 'colpo') n.inv = 1; if (this.atto.immortale) n.scafo = max(n.scafo, 12);
     if (n.scafo <= 0) { n.scafo = 0; this.stato = 'morto'; this.tMorte = 0; this.au.suona('scoppio'); this.sc.scoppio(n.pos, 1.4, n.vel); n.asse = V.norm(V.piu(n.b.f, V.caso(0.4))); this.cmd.azzera(); } return true;
@@ -70,28 +71,41 @@ export class Gioco {
     for (const f of this.fuochi) { f.t += dt; const k = 1 - f.t / f.d; if (V.dist(f.p, this.cam.pos) < 420) { if (caso() < dt * 14 * k) sc.fiamma(V.piu(f.p, V.caso(1.5)), V.per(f.n, 5), 1.9); if (caso() < dt * 7 * k) sc.fumo(f.p, V.per(f.n, 9), 2); } } this.fuochi = this.fuochi.filter(f => f.t < f.d); this.camera(dt);
   }
   muovi(dt, c) {
-    const n = this.nave; n.inv -= dt; n.cdGiro -= dt; n.danno += dt; n.lampo *= exp(-8 * dt); if (n.danno > 4) n.scudo = min(100, n.scudo + 13 * dt);
-    for (const e of c.ev) { if (e.startsWith('avvita') && n.cdGiro <= 0 && !n.giro) { const d = e === 'avvitaS' ? -1 : e === 'avvitaD' ? 1 : c.guida[0] < 0 ? -1 : 1; n.giro = { t: 0, d }; n.cdGiro = 1.7; this.au.suona('avvita'); for (const m of this.missiliN) if (V.dist(m.pos, n.pos) < 95) m.perso = true; } if (e === 'orbita') n.auto = 1.6; }
+    const n = this.nave; n.inv -= dt; n.cdGiro -= dt; n.cdDiv -= dt; n.danno += dt; n.lampo *= exp(-8 * dt); if (n.danno > 4) n.scudo = min(100, n.scudo + 13 * dt);
+    for (const e of c.ev) { if (e.startsWith('avvita') && n.cdGiro <= 0 && !n.giro) { const d = e === 'avvitaS' ? -1 : e === 'avvitaD' ? 1 : c.guida[0] < 0 ? -1 : 1; n.giro = { t: 0, d }; n.cdGiro = 1.7; this.au.suona('avvita'); for (const m of this.missiliN) if (V.dist(m.pos, n.pos) < 95) m.perso = true; } if (e === 'orbita') n.auto = 1.6; if (e === 'diversivo') this.diversivo(); }
     if (n.giro && (n.giro.t += dt / 0.55) >= 1) n.giro = null; const sp = n.giro ? n.giro.d * sin(n.giro.t * PI) : 0;
-    let tu = c.turbo && n.energia > 0.02, fr = c.freno && !tu && n.energia > 0.02; if (this.atto.turboFisso) tu = false; n.energia = cl(n.energia + (tu ? -0.3 : fr ? -0.24 : 0.17) * dt); if (tu && !n.tu) this.au.suona('turbo'); n.tu = tu; const vb = this.atto.vel || 75; n.v = verso(n.v, vb * (tu ? 1.5 : fr ? 0.62 : 1), 3 * dt); n.turbo = verso(n.turbo || 0, tu || this.atto.turboFisso ? 1 : 0, 5 * dt);
+    const mr = this.atto.turboFisso ? 1 : c.marcia, tu = mr === 2; if (mr > n.marcia) this.au.suona('turbo'); n.marcia = mr; if (n.div && (n.div.t += dt / 1.35) >= 1) n.div = null; const dv = n.div ? sin(n.div.t * PI) : 0, vb = this.atto.vel || 75; n.v = verso(n.v, vb * MARCE[mr] * (1 - 0.72 * dv), (n.div ? 7 : 3) * dt); n.beccheggio = dv * 1.05; n.turbo = verso(n.turbo || 0, tu || this.atto.turboFisso ? 1 : 0, 5 * dt);
     const p0 = n.pos; let incl = 0;
     if (this.per) {
-      n.s += n.v * dt; const q = this.per.a(n.s), { sz } = q, lx = sz.w - 3.7, ly = sz.h - 3.4; let tx = c.guida[0] * lx, ty = c.guida[1] * ly; const vm = 50; n.vx = verso(n.vx, cl((tx - n.x) * 6.5, -vm, vm) + sp * 62, 11 * dt); n.vy = verso(n.vy, cl((ty - n.y) * 6.5, -vm, vm), 11 * dt); n.x += n.vx * dt; n.y += n.vy * dt;
+      n.s += n.v * dt; const q = this.per.a(n.s), { sz } = q, lx = sz.w - 3.7, ly = sz.h - 3.4; let tx = c.guida[0] * lx, ty = c.guida[1] * ly; const vm = 50; n.vx = verso(n.vx, cl((tx - n.x) * 6.5, -vm, vm) + sp * 62, 11 * dt); n.vy = verso(n.vy, cl((ty - n.y) * 6.5, -vm, vm) + dv * 26, 11 * dt); n.x += n.vx * dt; n.y += n.vy * dt;
       n.x = cl(n.x, -lx, lx); n.y = cl(n.y, -ly, ly); const m = dentro(sz, n.x, n.y); if (!this.aperto && m < 3) { const k = (3 - m) * 0.72; n.x -= Math.sign(n.x) * k; n.y -= Math.sign(n.y) * k; }
       n.pos = V.piu(V.piu(q.p, q.r, n.x), q.u, n.y); incl = cl(n.vx * 0.021, -1, 1); n.b = terna(V.piu(V.piu(V.per(q.f, 75), q.r, n.vx * 0.55), q.u, n.vy * 0.6), q.u); this.quadro = q;
     } else if (this.reatt) {
-      const w = c.guida[0] * 0.62 + sp * 0.8; n.w = verso(n.w || 0, w, 5 * dt); n.ang -= n.w * dt; n.vy = verso(n.vy, cl((c.guida[1] * 38 - n.y) * 5, -46, 46), 9 * dt); n.y += n.vy * dt; const R = 78; n.pos = [-R * sin(n.ang), n.y, R * cos(n.ang)]; incl = cl(n.w * 0.9, -0.8, 0.8); n.b = terna(V.piu([sin(n.ang), 0, -cos(n.ang)], [0, 1, 0], n.vy * 0.005));
+      const w = c.guida[0] * 0.62 * (0.5 + 0.5 * MARCE[mr]) + sp * 0.8; n.w = verso(n.w || 0, w, 5 * dt); n.ang -= n.w * dt; n.vy = verso(n.vy, cl((c.guida[1] * 38 - n.y) * 5, -46, 46), 9 * dt); n.y += n.vy * dt; const R = 78; n.pos = [-R * sin(n.ang), n.y, R * cos(n.ang)]; incl = cl(n.w * 0.9, -0.8, 0.8); n.b = terna(V.piu([sin(n.ang), 0, -cos(n.ang)], [0, 1, 0], n.vy * 0.005));
     } else {
       const su = normale(n.pos), alt = altezza(n.pos) - (abs(n.pos[1]) < TRINCEA.w - 1 && abs(n.b.f[1]) > 0.55 && V.lun(n.pos) > STAZ.a ? TRINCEA.h : 0); let gx = c.guida[0], gy = c.guida[1], f = n.b.f; if (n.auto > 0) { n.auto -= dt; const o = this.obiettivi()[0]; gy = cl(-n.th * 1.5 + (o ? (V.dot(V.norm(V.meno(o.p, n.pos)), su) > 0.3 ? 0.3 : 0) : 0), -1, 1); if (o) { const d = V.norm(V.meno(o.p, n.pos)), h = V.norm(V.piu(d, su, -V.dot(d, su))), x = V.dot(h, n.b.r), z = V.dot(h, n.b.f); gx = cl(Math.atan2(x, z) * 1.8, -1.3, 1.3); } }
-      f = V.gira(f, su, -gx * 1.55 * dt); n.th += gy * 1.35 * dt; if (abs(gy) < 0.08) n.th *= exp(-0.5 * dt); n.th = cl(n.th, -1.25, 1.25); if (alt < 45) n.th = max(n.th, verso(n.th, liscio(45, 8, alt) * 0.7 - 0.25 * liscio(8, 45, alt) * 3, 3.2 * dt)); if (alt > 270) n.th = min(n.th, verso(n.th, -0.35, liscio(270, 380, alt) * 4 * dt));
-      const h = V.norm(V.piu(f, su, -V.dot(f, su))); f = V.piu(V.per(h, cos(n.th)), su, sin(n.th)); n.b = terna(f, su); n.pos = V.piu(V.piu(n.pos, f, n.v * dt), n.b.r, sp * 40 * dt); incl = gx * 0.95; n.alt = alt;
+      f = V.gira(f, su, -gx * 1.55 * dt); n.th += gy * 1.35 * dt; if (abs(gy) < 0.08) n.th *= exp(-0.5 * dt); n.th = cl(n.th, -1.25, 1.25); const aiuto = [1, 0.5, 0.18][this.livello]; if (alt < 60 && n.auto <= 0) n.th = max(n.th, verso(n.th, liscio(60, 10, alt) * 0.7 - 0.25 * liscio(10, 60, alt) * 3, 3.2 * aiuto * dt)); if (n.auto > 0 && alt < 70) n.th = max(n.th, verso(n.th, 0.5, 4 * dt)); if (alt > 380) n.th = min(n.th, verso(n.th, -0.35, liscio(380, 560, alt) * 4 * dt));
+      const h = V.norm(V.piu(f, su, -V.dot(f, su))); f = V.piu(V.per(h, cos(n.th)), su, sin(n.th)); n.b = terna(f, su); n.pos = V.piu(V.piu(V.piu(n.pos, f, n.v * dt), n.b.r, sp * 40 * dt), su, dv * 34 * dt); incl = gx * 0.95; n.alt = alt;
       if (abs(n.pos[1]) < TRINCEA.w + 3 && V.lun(n.pos) < STAZ.a + 2) { const y = n.pos[1], l = TRINCEA.w - 3.5; if (abs(y) > l) { n.pos = [n.pos[0], Math.sign(y) * l, n.pos[2]]; this.sc.scintille(V.piu(n.pos, [0, Math.sign(y) * 3, 0]), n.vel, 4, 0.8); this.danno(9, n.pos, 'urto'); const s = normale(n.pos), v = n.b.f; n.b = terna(V.piu([v[0], v[1] * exp(-9 * dt), v[2]], s, 0.6 * dt), s); if (abs(v[1]) > 0.6) n.th = max(n.th, 0.6); } } // contro il fianco: si raddrizza lungo la gola, o risale se la attraversa
-      const u = altezza(n.pos) < 7 ? normale(n.pos) : null; if (u) { this.danno(26, n.pos, 'urto'); n.pos = V.piu(n.pos, u, 3); n.th = max(n.th, 0.25); this.sc.scintille(n.pos, n.vel, 20); }
+      this.impatto(dt);
     }
-    n.incl = verso(n.incl, incl, 7 * dt); n.vel = dt > 0 ? V.per(V.meno(n.pos, p0), 1 / dt) : n.vel; if (V.lun(n.vel) > 400) n.vel = V.per(n.b.f, n.v); n.vis = rolla(n.b, n.incl + (n.giro ? n.giro.d * TAU * liscio(0, 1, n.giro.t) : 0));
+    n.incl = verso(n.incl, incl, 7 * dt); n.vel = dt > 0 ? V.per(V.meno(n.pos, p0), 1 / dt) : n.vel; if (V.lun(n.vel) > 400) n.vel = V.per(n.b.f, n.v); n.vis = rolla(n.beccheggio > 0.01 ? giraTerna(n.b, n.b.r, n.beccheggio) : n.b, n.incl + (n.giro ? n.giro.d * TAU * liscio(0, 1, n.giro.t) : 0));
     if (this.O) this.ostacoli(dt); for (const r of this.scogli) { r.b = { r: V.gira(r.b.r, r.k, r.w * dt), u: V.gira(r.b.u, r.k, r.w * dt), f: V.gira(r.b.f, r.k, r.w * dt) }; if (!r.preso && V.dist(r.p, n.pos) < r.s * 0.95 + 1.6) { r.preso = true; if (this.danno(30, r.p, 'urto')) this.sc.scoppio(n.pos, 1, V.per(n.vel, 0.6)); } }
     for (const p of n.piaghe) if (n.scafo < 65 && caso() < dt * (n.scafo < 35 ? 22 : 9)) { const q = inMondo(n.vis, n.pos, p); this.sc.fumo(q, V.per(n.vel, 0.8), 0.45); if (n.scafo < 35) this.sc.fiamma(q, V.per(n.vel, 0.9), 0.4); }
   }
+  // Contro la corazza: di striscio si raschia e si rimbalza, di petto si perde quasi tutto. Le torri fermano la nave
+  impatto(dt) {
+    const n = this.nave, u = normale(n.pos), alt = altezza(n.pos), t = this.suolo?.ostacolo(n.pos, 2.2) || 0, av = V.piu(n.pos, n.b.f, n.v * 1.1); n.rischio = altezza(av) < 9 || this.suolo?.ostacolo(av, 3) || this.suolo?.ostacolo(V.piu(n.pos, n.b.f, n.v * 0.55), 3) ? 1 : 0;
+    const giu = max(0, -V.dot(n.b.f, u)) * n.v; if (alt >= 5.5 && !t) return; const forte = t || giu > 22;
+    if (n.inv <= 0) { if (this.danno(t ? 55 : 10 + giu * 1.1, n.pos, 'urto') && forte) { this.sc.scoppio(V.piu(n.pos, u, -2), 1.3, V.per(n.vel, 0.3)); this.au.suona('scoppio'); } n.inv = forte ? 0.9 : 0.35; this.sc.trema = max(this.sc.trema, forte ? 1.1 : 0.4); if (this.inVolo && forte) this.scritta(t ? 'IMPATTO CON UNA TORRE' : 'IMPATTO CON LA STAZIONE', '#ff6a50', 0.24, 18, 1.2); }
+    this.sc.scintille(V.piu(n.pos, u, -2), V.per(n.vel, 0.6), forte ? 26 : 5, 1.2); this.au.suona('raschia'); n.pos = V.piu(n.pos, u, t ? min(t + 1, 90 * dt + 2) : max(0, 5.6 - alt)); n.th = max(n.th, t ? 0.75 : forte ? 0.5 : 0.12); if (forte) n.v *= 0.72;
+  }
+  // Frenata a cobra con esche: chi insegue ti sorpassa, i missili perdono la scia
+  diversivo() {
+    const n = this.nave; if (n.cdDiv > 0 || n.div || this.reatt && !this.missiliN.length) return; n.div = { t: 0 }; n.cdDiv = 8; this.au.suona('avvita'); this.au.suona('missile'); for (const m of this.missiliN) if (V.dist(m.pos, n.pos) < 260) m.perso = true;
+    let k = 0; for (const e of this.nemici) if (!e.fisso && e.vivo && V.dist(e.pos, n.pos) < 380 && V.dot(V.meno(e.pos, n.pos), n.b.f) < 20) { e.superato = 2.8; k++; } for (let i = 0; i < 14; i++) this.sc.p(2, n.pos, V.piu(V.piu(V.per(n.vel, 0.35), n.b.r, (i - 6.5) * 6), n.b.u, caso(-22, 6)), caso(0.9, 1.7), 1.5, 0.5, [7, 4.4, 1.6], 0.7); this.scritta(k ? 'TI HANNO SORPASSATO: ORA SONO DAVANTI' : 'ESCHE LANCIATE', '#7dffb0', 0.31, 16, 1.6);
+  }
+  dietro() { const n = this.nave; return this.nemici.filter(e => !e.fisso && e.vivo && V.dist(e.pos, n.pos) < 340 && V.dot(V.meno(e.pos, n.pos), n.b.f) < -8); }
   ostacoli(dt) {
     const n = this.nave, ds = max(2, n.v * dt); for (const o of this.O) {
       const D = o.s - n.s; if (D > 700 || D < -60) continue; o.passo(dt, D, this.dif.viv); if (D < -o.prof - 2) { if (!o.passato) { o.passato = true; if (!o.preso && o.min_ < 3.4 && o.min_ > 1) { this.punti(120); this.scritta('A FILO  +120', '#7df0ff', 0.62, 15, 0.8); this.au.suona('passa'); } } continue; }
@@ -104,7 +118,7 @@ export class Gioco {
     const prof = V.dot(V.meno(n.pos, O), this.cam.f); for (const e of B) { const C = e.centro, q = V.meno(C, O), D = V.lun(q); if (D > 620 || V.dot(q, this.cam.f) < prof + 6) continue; const tv = V.dist(C, n.pos) / VCOLPO, L = e.fisso ? C : V.piu(C, e.vel, tv), a = Math.acos(cl(V.dot(V.norm(V.meno(L, O)), d), -1, 1)), aa = Math.acos(cl(V.dot(q, d) / D, -1, 1)); const mg = a - (e.protetto ? 0 : e.r * e.scala / D); if (mg < this.dif.aiuto && mg < best) { best = mg; sotto = { e, L }; } if (!e.fisso && min(a, aa) < 0.28 && min(a, aa) < dm) { dm = min(a, aa); this.anticipoMira = L; this.anticipoBers = C; } }
     this.sottoTiro = !!sotto; let P = sotto ? sotto.L : V.piu(O, d, this.per ? 230 : 420);
     n.tiro -= dt; n.attesa -= dt; if (n.bloccata) { n.calore -= dt / 1.5; if (n.calore <= 0) { n.calore = 0; n.bloccata = false; } } else if (n.attesa <= 0) n.calore = max(0, n.calore - 0.62 * dt);
-    if (c.fuoco && !n.bloccata) { while (n.tiro <= 0) { n.tiro += 0.072; const l = [n.canna++ % 2 ? 3.2 : -3.2, -0.22, 2], m = inMondo(n.vis, n.pos, l), q = V.norm(V.piu(V.meno(P, m), V.caso(0.6))); this.colpi.push({ p: m, v: V.per(q, VCOLPO), t: 0, s: n.s }); this.conto.sparati++; n.calore += 0.027; this.sc.p(2, m, n.vel, 0.06, 1.7, 0.8, [6, 1.8, 0.9]); this.sc.lampada(m, 6, [2.2, 0.5, 0.25]); this.au.suona('laser'); this.sc.trema = max(this.sc.trema, 0.05); if (n.calore >= 1) { n.calore = 1; n.bloccata = true; this.au.suona('caldo'); break; } } n.attesa = 0.2; } if (n.tiro < 0) n.tiro = 0;
+    if (c.fuoco && !n.bloccata) { while (n.tiro <= 0) { n.tiro += 0.072; const l = [n.canna++ % 2 ? 3.5 : -3.5, -0.1, 2.9], m = inMondo(n.vis, n.pos, l), q = V.norm(V.piu(V.meno(P, m), V.caso(0.6))); this.colpi.push({ p: m, v: V.per(q, VCOLPO), t: 0, s: n.s }); this.conto.sparati++; n.calore += 0.027; this.sc.p(2, m, n.vel, 0.06, 1.7, 0.8, [6, 1.8, 0.9]); this.sc.lampada(m, 6, [2.2, 0.5, 0.25]); this.au.suona('laser'); this.sc.trema = max(this.sc.trema, 0.05); if (n.calore >= 1) { n.calore = 1; n.bloccata = true; this.au.suona('caldo'); break; } } n.attesa = 0.2; } if (n.tiro < 0) n.tiro = 0;
     // missili: tieni premuto per agganciare, rilascia per lanciare
     const bl = c.blocca || this.cmd.tocco; this.agganci = this.agganci.filter(e => e.vivo && V.dist(e.pos, n.pos) < 640 && (!this.cmd.tocco || e.tAgg > this.t)); if (bl && n.missili > this.agganci.length) {
       let b = null, bm = 0.13; for (const e of B) { if (e.protetto || this.agganci.includes(e)) continue; const q = V.meno(e.centro, O), D = V.lun(q); if (D > 560 || V.dot(q, this.cam.f) < prof + 6) continue; const a = Math.acos(cl(V.dot(q, d) / D, -1, 1)); if (a < bm) { bm = a; b = e; } } if (!b) this.quasi = null; else { if (this.quasi?.e !== b) this.quasi = { e: b, t: 0 }; this.quasi.t += dt / 0.38; if (this.quasi.t >= 1) { b.tAgg = this.t + 3; this.agganci.push(b); this.quasi = null; this.au.suona('aggancio'); } } } else this.quasi = null; if (bl && this.cmd.tocco) for (const e of this.agganci) { const q = V.norm(V.meno(e.centro, O)); if (V.dot(q, d) > 0.985) e.tAgg = this.t + 3; }
@@ -140,8 +154,8 @@ export class Gioco {
     const c = this.cam, n = this.nave, m = this.cmd.mira; let p, f, u, k = 9; if (this.stato === 'menu' || this.stato === 'film' || this.stato === 'fine' && !this.nave.distrutta) return; if (n.distrutta) { c.pos = V.piu(c.pos, c.f, -6 * dt); return; }
     if (this.per) { const dietro = 19, q = this.per.a(n.s - dietro), a = this.per.a(n.s + 48); let x = n.x * 0.74, y = n.y * 0.74 + 4.6; const mm = dentro(q.sz, x, y); if (!this.aperto && mm < 1.6) y -= Math.sign(y) * (1.6 - mm) * 1.2; p = V.piu(V.piu(q.p, q.r, x), q.u, y); const g = V.piu(V.piu(a.p, a.r, n.x * 0.55 + m[0] * 5), a.u, n.y * 0.55 + m[1] * 4); f = V.meno(g, p); u = V.norm(V.piu(q.u, q.r, n.incl * 0.12)); k = 30; }
     else if (this.reatt) { p = V.piu(V.piu(n.pos, [n.pos[0], 0, n.pos[2]], 21 / 78), [0, 1, 0], 6); f = V.meno(V.piu([0, n.y * 0.6, 0], n.b.r, m[0] * 9), p); f = V.piu(f, [0, 1, 0], m[1] * 6); u = [0, 1, 0]; k = 14; }
-    else { const b = n.b; p = V.piu(V.piu(n.pos, b.f, -19), b.u, 5.6); f = V.piu(V.piu(b.f, b.r, m[0] * 0.10), b.u, m[1] * 0.08 - 0.01); u = V.norm(V.piu(b.u, b.r, n.incl * 0.16)); k = 7; }
-    const b = terna(f, u), s = this.cameraSubito ? 1 : 1 - exp(-k * dt); this.cameraSubito = false; const nf = V.mix(c.f, b.f, s), nu = V.mix(c.u, b.u, s), q = terna(nf, nu); if (!this.per && !this.reatt) p = V.piu(V.piu(n.pos, q.f, -19), q.u, 5.6); Object.assign(c, q, { pos: p }); const T = this.sc.trema; if (T > 0.01) { c.pos = V.piu(c.pos, V.caso(T * 0.8)); }
+    else { const b = n.b; p = V.piu(V.piu(n.pos, b.f, -19), b.u, 5.6); f = V.piu(V.piu(b.f, b.r, m[0] * 0.10), b.u, m[1] * 0.08 - 0.17); u = V.norm(V.piu(b.u, b.r, n.incl * 0.16)); k = 7; }
+    const b = terna(f, u), s = this.cameraSubito ? 1 : 1 - exp(-k * dt); this.cameraSubito = false; const nf = V.mix(c.f, b.f, s), nu = V.mix(c.u, b.u, s), q = terna(nf, nu); if (!this.per && !this.reatt) { p = V.piu(V.piu(n.pos, q.f, -19), q.u, 3.4); const h = altezza(p); if (h < 6) p = V.piu(p, normale(p), 6 - h); } Object.assign(c, q, { pos: p }); const T = this.sc.trema; if (T > 0.01) { c.pos = V.piu(c.pos, V.caso(T * 0.8)); }
     const alto = c.asp < 0.8; c.fov = verso(c.fov, (alto ? 1.42 : 1.12) + 0.2 * (n.turbo || 0), 6 * dt); this.sc.aberra = 0.05 * (n.turbo || 0) + T * 0.12;
   }
   // Volo visto da fuori: menu e finale
@@ -149,11 +163,11 @@ export class Gioco {
   disegna(ms) {
     const { sc, nave: n, cam } = this; cam.asp = sc.tela.width / sc.tela.height; this.atto?.disegna?.(this, sc); this.fondale?.(sc);
     if (this.pareti) { const q = this.per.a(n.s); this.pareti.metti(n.s); if (!(n.s < this.per.tr + 80)) sc.amb.nebbiaK = nebbiaDi(q.sz.st); } if (this.O) for (const o of this.O) { const D = o.s - n.s; if (D < 620 && D > -40) o.metti(sc); }
-    for (const e of this.nemici) e.disegna(sc); for (const r of this.rottami) sc.metti(r.n, r.b, r.p, r.s * (1 - liscio(0.8, 1, r.t / r.d)), { brucia: r.fuoco ? [0, 0, 0, 1.1] : null, brace: 1 - r.t / r.d }); for (const r of this.scogli) sc.metti(r.n, r.b, r.p, r.s, { brucia: [0.5, 0.1, 0, 0.5], brace: 0.5 }); for (const c of this.incr) c.disegna(sc); this.batt?.disegna(sc);
+    this.suolo?.metti(sc, cam.pos); for (const e of this.nemici) e.disegna(sc); for (const r of this.rottami) sc.metti(r.n, r.b, r.p, r.s * (1 - liscio(0.8, 1, r.t / r.d)), { brucia: r.fuoco ? [0, 0, 0, 1.1] : null, brace: 1 - r.t / r.d }); for (const r of this.scogli) sc.metti(r.n, r.b, r.p, r.s, { tinta: [0.4, 0.4, 0.42], emi: 0 }); for (const c of this.incr) c.disegna(sc); this.batt?.disegna(sc);
     for (const m of this.missiliG) if (m.t > 0) sc.metti('missileG', terna(m.f), m.pos, 1.1); for (const m of this.missiliN) sc.metti('missileN', terna(m.f), m.pos, 1.5);
     if (this.stato !== 'fine' && !n.distrutta && !this.nascondi) this.disegnaNave(sc, n.pos, n.vis || n.b, n.turbo || 0, n);
     if (this.inVolo) for (const q of this.polvere) { for (let i = 0; i < 3; i++) { const d = q[i] - cam.pos[i]; if (abs(d) > 60) q[i] = cam.pos[i] + ((d + 60) % 120 + 120) % 120 - 60; } const d = V.dist(q, cam.pos); if (d > 6) sc.scia(q, V.piu(q, n.vel, -0.022 - 0.03 * (n.turbo || 0)), 0.045, V.per([0.5, 0.65, 0.8], cl(1.4 - d / 60) * (0.5 + (n.turbo || 0)))); }
     sc.disegna(cam, ms);
   }
-  disegnaNave(sc, p, b, turbo, n) { sc.metti('nave', b, p, 1, { lampo: n?.lampo || 0, brucia: n?.piaghe?.length ? [...n.piaghe[0], 1.6 * (1 - n.scafo / 130)] : null, emi: 1 + turbo * 0.8 }); for (const s of [1, -1]) { const e = inMondo(b, p, [1.55 * s, 0.1, -4.1]), L = 1.6 + caso(0.5) + turbo * 4.5; sc.scia(e, V.piu(e, b.f, -L), 0.42 + turbo * 0.14, [0.3, 1.35, 4.2]); sc.scia(e, V.piu(e, b.f, -L * 0.5), 0.26, [2, 3, 5]); } sc.lampada(V.piu(p, b.f, -6), 5, [0.2, 0.9, 1.5]); }
+  disegnaNave(sc, p, b, turbo, n) { sc.metti('nave', b, p, 1, { lampo: n?.lampo || 0, brucia: n?.piaghe?.length ? [...n.piaghe[0], 1.6 * (1 - n.scafo / 130)] : null, emi: 1 + turbo * 0.8 }); for (const s of [1, -1]) { const e = inMondo(b, p, [2.0 * s, 0.44, -4.8]), L = 1.6 + caso(0.5) + turbo * 4.5; sc.scia(e, V.piu(e, b.f, -L), 0.42 + turbo * 0.14, [0.3, 1.35, 4.2]); sc.scia(e, V.piu(e, b.f, -L * 0.5), 0.26, [2, 3, 5]); } sc.lampada(V.piu(p, b.f, -6), 5, [0.2, 0.9, 1.5]); }
 }

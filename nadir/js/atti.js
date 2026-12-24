@@ -2,6 +2,7 @@
 import { V, terna, rolla, inMondo, caso, segno, cl, lerp, liscio, sin, cos, abs, max, min, hypot, PI, TAU, seme } from './mat.js';
 import { Percorso, Pareti, tracciato, fuga, dentro, TR } from './tunnel.js';
 import { Battaglia } from './battaglia.js';
+import { Superficie } from './superficie.js';
 import { Nemico, IA, altezza, normale } from './nemici.js';
 import { STAZ, BOCCHE } from './modelli.js';
 export const FISSA = { r: [-1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] };
@@ -31,9 +32,9 @@ function flotta() {
     nome: 'LA FLOTTA', vel: 86,
     prepara(g) {
       luce(g, { ...SPAZIO }); g.aperto = true; g.reatt = false; g.incrAbbattuti = 0;
-      g.batt = null; g.per = new Percorso([{ l: 700, w: 30, h: 19, c: 4 }, { l: 900, g: 22, p: 6 }, { l: 1000, g: -40, p: -10 }, { l: 1000, g: 28, p: 6 }, { l: 1000, g: -10, p: -4 }, { l: 900 }], { pos: [-500, 330, -5900], f: V.norm([0.06, -0.01, 1]), chiuso: false });
-      g.batt = Battaglia.lungo(g, g.per, 100, 6400, 12);
-      const n = g.nave, F = (x, y, d = {}) => nuovo(g, 'caccia', IA.frontale({ x, y, ...d })), S = (x, y, lato, d = {}) => nuovo(g, 'caccia', IA.sorpasso({ x, y, lato, ...d })), P = (x, y, d = {}) => nuovo(g, 'pesante', IA.assalto({ x, y, ...d }));
+      g.batt = null; g.per = new Percorso([{ l: 700, w: 30, h: 19, c: 4 }, { l: 900, g: 22, p: 6 }, { l: 1000, g: -40, p: -10 }, { l: 1000, g: 28, p: 6 }, { l: 1000, g: -10, p: -4 }, { l: 1100, p: 80 }], { pos: [-105, -180, -8250], f: V.norm([0.06, -0.01, 1]), chiuso: false }); g.suolo = new Superficie();
+      g.batt = Battaglia.lungo(g, g.per, 100, 5700, 12);
+      const n = g.nave, F = (x, y, d = {}) => nuovo(g, 'caccia', IA.frontale({ x, y, ...d })), D = (x, y, d = {}) => nuovo(g, 'caccia', IA.inseguitore({ x, y, ...d })), S = (x, y, lato, d = {}) => nuovo(g, 'caccia', IA.sorpasso({ x, y, lato, ...d })), P = (x, y, d = {}) => nuovo(g, 'pesante', IA.assalto({ x, y, ...d }));
       const incr = (s, x, y, giro, v) => { const q = g.per.a(s), p = V.piu(V.piu(q.p, q.r, x), q.u, y); g.incr.push(new Incrociatore(g, p, V.norm(V.piu(V.per(q.f, cos(giro)), q.r, sin(giro))), v)); }, relitti = (a, b, k) => { const r = seme(a); for (let s = a; s < b; s += k) { const q = g.per.a(s); g.scogli.push({ n: 'rottame' + (r() * 4 | 0), p: V.piu(V.piu(q.p, q.r, (r() * 2 - 1) * 27), q.u, (r() * 2 - 1) * 17), s: 3 + r() * 5, b: terna(V.caso(1)), k: V.caso(1), w: 0.2 + r() * 0.6 }); } };
       relitti(1500, 2050, 26); relitti(3550, 4200, 20);
       const voce = (k, a, b = 'TORRE ELYA') => g.radio(b, a);
@@ -43,36 +44,38 @@ function flotta() {
         [480, () => voce(0, 'Ti sorpassano. Mira al cerchio giallo: è dove saranno quando arriva il colpo.')],
         [900, () => { for (const i of [-2, -1, 0, 1, 2]) F(i * 0.4, 0.1 * abs(i), { da: 560 + abs(i) * 45, onda: 0.12 }); }],
         [1250, () => { incr(2150, 74, 14, PI * 0.96, 16); voce(0, 'Incrociatore a destra. Abbatti quattro delle sue torrette e si spezza.'); }],
+        [1650, () => { D(-0.3, 0.25); D(0.35, 0.1, { resta: 11 }); voce(0, g.cmd.tocco ? 'Ne hai due alle spalle. Tocca DIVERSIVO: freni e ti sorpassano.' : 'Ne hai due alle spalle. Premi C: freni di colpo e ti sorpassano.'); }],
         [1350, () => { S(-0.5, -0.2, -1); S(-0.1, 0.3, 1); }],
         [2050, () => { P(0, 0.2); voce(0, g.cmd.tocco ? 'Bombardiere. Se arriva un missile, doppio tocco a sinistra per avvitarti.' : 'Bombardiere: lancia missili. Avvitati con Q o E, oppure abbattili.'); }],
         [2450, () => { for (let i = 0; i < 4; i++) S(-0.6 + i * 0.4, 0.2 * (i % 2), i % 2 ? 1 : -1, { resta: 3.5 + i * 0.5 }); }],
         [2600, () => voce(0, g.cmd.tocco ? 'Hai anche tu dei missili: tieni il mirino sui bersagli e premi MISSILI.' : 'Tieni premuto il tasto destro sui bersagli per agganciarli, poi rilascia: partono i missili.')],
+        [2980, () => { D(0, 0.35); D(-0.4, -0.1, { resta: 8 }); D(0.4, 0, { resta: 12 }); }],
         [2850, () => { incr(3750, -80, 24, PI * 1.04, 14); incr(4150, 66, -40, PI * 0.98, 10); }],
         [3150, () => { P(-0.5, 0.3); F(0.3, 0); F(0.6, 0.4); }], [3650, () => { for (let i = 0; i < 5; i++) F(caso(-0.8, 0.8), caso(-0.6, 0.7), { da: 520 + i * 60 }); }],
-        [4150, () => { P(0.5, 0.3, { resta: 11 }); P(-0.5, -0.1, { resta: 11 }); S(-0.3, 0.4, -1); S(0.3, 0.4, 1); }], [4700, () => { for (let i = 0; i < 6; i++) F((i % 3 - 1) * 0.6, i < 3 ? 0.4 : -0.3, { da: 520 + (i / 3 | 0) * 110, onda: 0.2 }); voce(0, 'Ecco Nadir. Preparati a girarle attorno.'); }]
+        [4150, () => { P(0.5, 0.3, { resta: 11 }); P(-0.5, -0.1, { resta: 11 }); S(-0.3, 0.4, -1); S(0.3, 0.4, 1); }], [4700, () => { for (let i = 0; i < 6; i++) F((i % 3 - 1) * 0.6, i < 3 ? 0.4 : -0.3, { da: 520 + (i / 3 | 0) * 110, onda: 0.2 }); voce(0, 'Siamo addosso a Nadir. Ti porto a volo radente sulla corazza.'); }]
       ]); if (g.tAtto > 1) n.s = 0;
     },
     passo(g, dt) {
       ev(g.nave.s); for (const c of g.incr) c.passo(dt); g.quota = cl(g.nave.s / g.per.l);
       if (g.nave.s > g.per.l - 60 && !fine) { fine = true; for (const e of g.nemici) if (e.ia && e.vivo) e.ia = IA.libero(); g.passaA(1); }
-    }, disegna(g, sc) { stazione(sc); }, stato: g => ['RAGGIUNGI NADIR', g.quota]
+    }, disegna(g, sc) { stazione(sc); }, stato: g => ['RAGGIUNGI NADIR', g.quota, g.dietro().length ? 'Nemici alle spalle: usa la manovra diversiva' : 'Abbatti i caccia e resta vivo fino alla stazione']
   };
 }
 
-const LUOGHI = [[0.35, 25], [2.1, -28], [3.75, 32], [5.35, -20]]; // longitudine, latitudine in gradi
+const LUOGHI = [[4.73, 19], [5.10, 6], [4.96, -15], [4.52, -11]]; // longitudine, latitudine in gradi
 const daAngoli = (lon, lat) => { const a = lat * PI / 180; return [cos(a) * cos(lon), sin(a), cos(a) * sin(lon)]; };
 const suolo = (d, h = 5) => { const k = 1 / hypot(d[0] / STAZ.a, d[1] / STAZ.b, d[2] / STAZ.a), p = V.per(d, k); return V.piu(p, normale(p), h); };
 function assedio() {
-  let gen = [], onda = 6, salva = 38, porta = false, prSalva = 0, ondate = 0, tPorta = 0; const lon0 = 1.2, sulFondo = (a, h) => [(STAZ.a + h) * cos(a), 0, (STAZ.a + h) * sin(a)], bocca = sulFondo(lon0, -14); return {
-    nome: 'L’ASSEDIO', vel: 72,
+  let gen = [], onda = 6, salva = 38, porta = false, prSalva = 0, ondate = 0, tPorta = 0; const lon0 = 4.72, sulFondo = (a, h) => [(STAZ.a + h) * cos(a), 0, (STAZ.a + h) * sin(a)], bocca = sulFondo(lon0, -40); return {
+    nome: 'L’ASSEDIO', vel: 98,
     prepara(g, secco) {
       luce(g, { ...SPAZIO }); const n = g.nave; g.per = null; g.aperto = false; g.reatt = false; g.O = null; g.batt = Battaglia.attorno(g, 8);
-      if (secco) { n.pos = [-120, 200, -900]; n.b = terna([0.1, -0.1, 1]); } const su = normale(n.pos); n.th = Math.asin(cl(V.dot(n.b.f, su), -0.9, 0.9)); n.v = 72; if (secco) n.auto = 2.6;
+      g.suolo ||= new Superficie(); if (secco) { n.pos = V.per(daAngoli(4.71, 7), STAZ.a + 230); n.b = terna([0, 1, 0.1], V.norm(n.pos)); } const su = normale(n.pos); n.th = Math.asin(cl(V.dot(n.b.f, su), -0.9, 0.9)); n.v = 98; if (secco) n.auto = 1.5;
       LUOGHI.forEach(([lon, lat], i) => {
-        const d = daAngoli(lon, lat), p = suolo(d, 6), u = normale(p), t = terna(V.croce(u, [0.3, 1, 0.1]), u); const G = new Nemico(g, 'generatore', { pos: p, b: t, protetto: true, nomeG: 'GENERATORE ' + 'ABCD'[i] }); g.nemici.push(G); gen.push(G); G.guardie = [];
-        const k = 3 + (g.dif.liv > 1 ? 1 : 0); for (let j = 0; j < k; j++) { const a = j / k * TAU + i, q = suolo(V.norm(V.piu(V.piu(d, t.r, cos(a) * 0.135), t.f, sin(a) * 0.135)), 8), e = new Nemico(g, i % 2 && j === 0 ? 'lancia' : 'torretta', { pos: q, b: terna(t.f, normale(q)), scala: 1.9 }); g.nemici.push(e); G.guardie.push(e); }
+        const d = daAngoli(lon, lat), p = suolo(d, 2), u = normale(p), t = terna(V.croce(u, [0.3, 1, 0.1]), u); const G = new Nemico(g, 'generatore', { pos: p, b: t, protetto: true, nomeG: 'GENERATORE ' + 'ABCD'[i] }); g.nemici.push(G); gen.push(G); G.guardie = [];
+        const k = 3 + (g.dif.liv > 1 ? 1 : 0); for (let j = 0; j < k; j++) { const a = j / k * TAU + i, q = suolo(V.norm(V.piu(V.piu(d, t.r, cos(a) * 80 / STAZ.a), t.f, sin(a) * 80 / STAZ.a)), 2), e = new Nemico(g, i % 2 && j === 0 ? 'lancia' : 'torretta', { pos: q, b: terna(t.f, normale(q)), scala: 1.9 }); g.nemici.push(e); G.guardie.push(e); } g.suolo.sgombra(p);
       });
-      g.radio('TORRE ELYA', 'Quattro generatori tengono su lo scudo. Prima le torrette attorno, poi la torre.'); g.dopoCirca(9, () => g.radio('TORRE ELYA', g.cmd.tocco ? 'Segui le frecce ambrate.' : 'Segui le frecce ambrate. Con R la nave punta da sola verso l’obiettivo.'));
+      g.radio('TORRE ELYA', 'Quattro torri generatrici tengono su lo scudo. Per ognuna: prima le torrette di guardia, poi la torre.'); g.dopoCirca(9, () => g.radio('TORRE ELYA', g.cmd.tocco ? 'Segui le frecce ambrate.' : 'Segui le frecce ambrate. Con R la nave punta da sola verso l’obiettivo.'));
     },
     abbattuto(g, e) {
       if (e.tipo === 'generatore') { const v = gen.filter(q => q.vivo).length; g.sc.trema = 1; g.scritta(v ? 'GENERATORE DISTRUTTO  ·  NE RESTANO ' + v : 'LO SCUDO DI NADIR È CADUTO', '#ffd27a', 0.24, 22, 3); onda = min(onda, 2.5); if (!v) { porta = true; g.au.suona('grande'); g.radio('TORRE ELYA', 'La trincea all’equatore è scoperta. Tuffati dentro: porta al reattore.'); } }
@@ -80,14 +83,14 @@ function assedio() {
     passo(g, dt) {
       const n = g.nave; for (const c of g.incr) c.passo(dt); for (const G of gen) { const v = G.guardie.filter(e => e.vivo).length; if (G.protetto && !v) { G.protetto = false; g.au.suona('bonus'); g.scritta(G.nomeG + ' SCOPERTO  ·  FUOCO SULLA TORRE', '#ffe08a', 0.24, 18, 2.6); } }
       const c = g.nemici.filter(e => !e.fisso && e.stato === 'vivo').length, mx = 4 + g.dif.liv + min(2, gen.filter(q => !q.vivo).length); onda -= dt;
-      if (onda <= 0 && c < mx) { ondate++; onda = caso(9, 13) * g.dif.cad; const k = min(mx - c, 2 + (ondate % 3)); const su = normale(n.pos); for (let i = 0; i < k; i++) { const avanti = caso() < 0.6, p = V.piu(V.piu(V.piu(n.pos, n.b.f, avanti ? 380 : -260), n.b.r, caso(-140, 140)), su, caso(20, 90)), al = altezza(p), q = al < 30 ? V.piu(p, normale(p), 40 - al) : p; nuovo(g, ondate % 3 === 0 && i === 0 ? 'pesante' : 'caccia', IA.libero({ vel: caso(80, 96) }), { pos: q, b: terna(V.meno(n.pos, q), su) }); } if (ondate === 1) g.radio('TORRE ELYA', 'Caccia in arrivo. Le frecce rosse dicono da dove.'); }
+      if (onda <= 0 && c < mx) { ondate++; onda = caso(9, 13) * g.dif.cad; const k = min(mx - c, 2 + (ondate % 3)); const su = normale(n.pos); for (let i = 0; i < k; i++) { const avanti = caso() < 0.6, p = V.piu(V.piu(V.piu(n.pos, n.b.f, avanti ? 420 : -290), n.b.r, caso(-140, 140)), su, caso(20, 90)), al = altezza(p), q = al < 90 ? V.piu(p, normale(p), 100 - al) : p; nuovo(g, ondate % 3 === 0 && i === 0 ? 'pesante' : 'caccia', IA.libero({ vel: caso(104, 120) }), { pos: q, b: terna(V.meno(n.pos, q), su) }); } if (ondate === 1) g.radio('TORRE ELYA', 'Caccia in arrivo. Le frecce rosse dicono da dove.'); }
       // Salva della stazione: preavviso di 4 s, poi globi lenti che si schivano o si abbattono
-      salva -= dt; if (!porta && salva < 4 && !prSalva) { prSalva = 1; g.au.suona('sirena'); g.scritta('SALVA DI NADIR IN ARRIVO', '#ff8a70', 0.2, 20, 3.5); } if (salva <= 0 && !porta) { salva = 34 * g.dif.cad; prSalva = 0; const k = 7 + g.dif.liv * 3, a = V.piu(V.piu(n.pos, n.b.f, 330), normale(n.pos), 50); for (let i = 0; i < k; i++) { const f = i / k * TAU, p = V.piu(V.piu(a, n.b.r, cos(f) * 85), n.b.u, sin(f) * 60), m = V.piu(V.piu(n.pos, n.vel, 1.7), V.caso(16)); g.colpiN.push({ p, v: V.per(V.norm(V.meno(m, p)), 92), t: 0, danno: 20, gr: 3, vita: 5.5 }); g.sc.p(3, p, [0, 0, 0], 0.7, 2, 14, [2, 0.5, 0.6]); } g.au.suona('grande'); }
-      if (porta) { tPorta += dt; if (caso() < dt * 5) { const d = V.norm(V.caso(1)), p = suolo(d, 0); g.sc.scoppio(p, caso(4, 9)); } if (V.dist(n.pos, bocca) < 80) g.passaggio(2); }
+      salva -= dt; if (!porta && salva < 4 && !prSalva) { prSalva = 1; g.au.suona('sirena'); g.scritta('SALVA DI NADIR IN ARRIVO', '#ff8a70', 0.2, 20, 3.5); } if (salva <= 0 && !porta) { salva = 34 * g.dif.cad; prSalva = 0; const k = 7 + g.dif.liv * 3, a = V.piu(V.piu(n.pos, n.b.f, 330), normale(n.pos), 50); for (let i = 0; i < k; i++) { const f = i / k * TAU, p = V.piu(V.piu(a, n.b.r, cos(f) * 85), n.b.u, sin(f) * 60), m = V.piu(V.piu(n.pos, n.vel, 1.7), V.caso(16)); g.colpiN.push({ p, v: V.per(V.norm(V.meno(m, p)), 105), t: 0, danno: 20, gr: 3, vita: 5.5 }); g.sc.p(3, p, [0, 0, 0], 0.7, 2, 14, [2, 0.5, 0.6]); } g.au.suona('grande'); }
+      if (porta) { tPorta += dt; if (caso() < dt * 5) { const d = V.norm(V.piu(V.norm(n.pos), V.caso(caso(0.05, 0.35)))), p = suolo(d, 0); g.sc.scoppio(p, caso(4, 9)); } if (V.dist(n.pos, bocca) < 105) g.passaggio(2); }
     },
     obiettivi(g) { if (porta) return [{ p: bocca, k: '#7dffb0', e: 'TRINCEA  ' + (V.dist(g.nave.pos, bocca) | 0) + ' m' }]; const v = gen.filter(q => q.vivo).sort((a, b) => V.dist(a.pos, g.nave.pos) - V.dist(b.pos, g.nave.pos))[0]; if (!v) return []; const L = V.dist(v.pos, g.nave.pos) | 0; return L < 330 && v.protetto ? v.guardie.filter(e => e.vivo).map(e => ({ p: e.centro, e: '' })) : [{ p: v.centro, e: v.nomeG + '  ' + L + ' m' }]; },
-    disegna(g, sc) { stazione(sc); for (const G of gen) if (G.vivo && G.protetto) sc.bolla(G.centro, 36, [0.55, 0.2, 0.03]); if (porta) for (let i = -4; i < 5; i++) sc.bolla(sulFondo(lon0 + i * 0.055, -8), 21 + 2 * sin(g.t * 5 - i), [0.15, 1.5, 0.6]); if (prSalva) for (const { d, a } of BOCCHE) { const p = V.per(d, STAZ.a + 6); sc.bolla(p, STAZ.a * a * (0.6 + 0.12 * sin(g.t * 11)), [0.4, 3, 0.7]); sc.lampada(p, 40, [0.4, 3, 0.7]); } },
-    stato: g => [porta ? 'ENTRA NELLA TRINCEA' : 'GENERATORI  ' + gen.filter(q => !q.vivo).length + ' / 4', gen.reduce((s, q) => s + 1 - max(0, q.hp) / q.hpMax, 0) / 4]
+    disegna(g, sc) { stazione(sc); for (const G of gen) if (G.vivo && G.protetto) sc.bolla(G.centro, 36, [0.55, 0.2, 0.03]); if (porta) for (let i = -4; i < 5; i++) sc.bolla(sulFondo(lon0 + i * 0.045, -30), 34 + 3 * sin(g.t * 5 - i), V.per([0.05, 0.5, 0.2], cl((V.dist(sulFondo(lon0 + i * 0.045, -30), g.nave.pos) - 90) / 500, 0, 0.6))); if (prSalva) for (const { d, a } of BOCCHE) { const p = V.per(d, STAZ.a - 20); sc.bolla(p, STAZ.a * a * (0.3 + 0.05 * sin(g.t * 11)), [0.4, 3, 0.7]); sc.lampada(p, 160, [0.4, 3, 0.7]); } },
+    stato: g => [porta ? 'ENTRA NELLA TRINCEA' : 'GENERATORI  ' + gen.filter(q => !q.vivo).length + ' / 4', gen.reduce((s, q) => s + 1 - max(0, q.hp) / q.hpMax, 0) / 4, porta ? 'Segui la freccia verde e scendi nella gola all’equatore' : (() => { const v = gen.filter(q => q.vivo).sort((a, b) => V.dist(a.pos, g.nave.pos) - V.dist(b.pos, g.nave.pos))[0]; if (!v) return ''; const k = v.guardie.filter(e => e.vivo).length; return V.dist(v.pos, g.nave.pos) > 700 ? 'Segui la freccia gialla verso il prossimo generatore' : k ? 'Distruggi le torrette di guardia: ne restano ' + k : 'La torre è scoperta: spara alla sfera in cima'; })()]
   };
 }
 
@@ -95,7 +98,7 @@ function tunnel() {
   let dif, nodi = 0, presi = 0, persi = 0, ev; return {
     nome: 'LA TRINCEA', vel: 76,
     prepara(g) {
-      luce(g, { ...DENTRO }); const T = tracciato(); g.nemici = []; g.incr = []; g.scogli = []; g.per = T.per; g.O = T.O; g.aperto = false; g.reatt = false; g.pareti = new Pareti(g.sc, T.per, 'tun'); const n = g.nave; n.s = 20; n.x = n.y = 0; n.v = 60; nodi = T.D.filter(d => d.tipo === 'nodo').length; g.conto.nodiTot = nodi; g.mancati = 0; g.cmd.centra(); g.cameraSubito = true; g.batt = Battaglia.lungo(g, T.per, 100, TR + 500, 5, 260);
+      luce(g, { ...DENTRO }); g.suolo = null; const T = tracciato(); g.nemici = []; g.incr = []; g.scogli = []; g.per = T.per; g.O = T.O; g.aperto = false; g.reatt = false; g.pareti = new Pareti(g.sc, T.per, 'tun'); const n = g.nave; n.s = 20; n.x = n.y = 0; n.v = 60; nodi = T.D.filter(d => d.tipo === 'nodo').length; g.conto.nodiTot = nodi; g.mancati = 0; g.cmd.centra(); g.cameraSubito = true; g.batt = Battaglia.lungo(g, T.per, 100, TR + 500, 5, 260);
       dif = T.D.map(d => { const q = T.per.a(d.s), { w, h } = q.sz, L = { su: [d.x || 0, 1], giu: [d.x || 0, -1], sx: [-1, 0], dx: [1, 0] }[d.lato], u = V.norm(V.piu(V.per(q.r, d.x ? 0 : -L[0]), q.u, -L[1])), pos = V.piu(V.piu(q.p, q.r, L[0] * (d.x ? w : w - 0.3)), q.u, L[1] * (h - 0.3)); return new Nemico(g, d.tipo, { pos, b: terna(V.per(q.f, -1), u), s: d.s, gruppo: d.gruppo, scala: d.tipo === 'nodo' ? 1.25 : 1.15 }); }); dif.reverse();
       const F = (d) => nuovo(g, 'caccia', IA.frontale(d)), S = d => nuovo(g, 'caccia', IA.sorpasso(d)), P = d => nuovo(g, 'pesante', IA.assalto(d)); ev = scaletta([
         [30 - TR, () => g.radio('TORRE ELYA', 'Resta basso nella trincea. In fondo c’è l’imbocco del tunnel.')], [110 - TR, () => { S({ x: -0.2, y: 0.4, lato: -1, resta: 4.5 }); }], [420 - TR, () => { for (let i = 0; i < 3; i++) F({ x: -0.5 + i * 0.5, y: 0.5, da: 420 + i * 45, v: 70 }); }], [760 - TR, () => { S({ x: 0.3, y: 0.5, lato: 1, resta: 4 }); S({ x: -0.3, y: 0.3, lato: -1, resta: 4.6 }); }],
@@ -111,7 +114,7 @@ function tunnel() {
       const q = g.per.a(g.nave.s), k = liscio(TR - 40, TR + 70, g.nave.s); if (g.nave.s > TR + 80) { if (sc.amb.buio) luce(g, { ...DENTRO, su: [0, 1, 0] }); return; }
       luce(g, { sole: V.norm([0.5, 0.7, 0.35]), soleK: V.per(SPAZIO.soleK, 1 - k), ambA: V.mix(SPAZIO.ambA, DENTRO.ambA, k), ambB: V.mix(SPAZIO.ambB, DENTRO.ambB, k), nebbia: DENTRO.nebbia * k, nebbiaK: V.mix([0.03, 0.045, 0.07], [0.012, 0.03, 0.042], k), buio: 1 - k, su: q.u });
     },
-    obiettivi: g => g.nemici.filter(e => e.tipo === 'nodo' && e.vivo && e.s > g.nave.s + 8).map(e => ({ p: e.centro, e: 'NODO' })), stato: g => g.nave.s < TR ? ['TRINCEA', g.nave.s / TR] : ['NODI  ' + presi + ' / ' + nodi + (persi ? '  ·  MANCATI ' + persi : ''), (g.nave.s - TR) / (g.per.l - TR)]
+    obiettivi: g => g.nemici.filter(e => e.tipo === 'nodo' && e.vivo && e.s > g.nave.s + 8).map(e => ({ p: e.centro, e: 'NODO' })), stato: g => g.nave.s < TR ? ['TRINCEA', g.nave.s / TR, 'Schiva ponti e raggi fino all’imbocco del tunnel'] : ['NODI  ' + presi + ' / ' + nodi + (persi ? '  ·  MANCATI ' + persi : ''), (g.nave.s - TR) / (g.per.l - TR), 'Colpisci le gemme gialle: spengono gli ostacoli']
   };
 }
 
@@ -143,7 +146,7 @@ function reattore() {
       sc.metti('sala', FISSA, [0, 0, 0]); sc.metti('colonna', terna([sin(giro * 0.3), 0, cos(giro * 0.3)]), [0, 0, 0]); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + giro * 0.5, f = [sin(a), 0, cos(a)], su = i % 2 ? 1 : -1; sc.metti('petalo', terna(f), V.piu(V.per(f, apre * 5), [0, su, 0], apre * 25), 1); }
       for (const q of piastre) sc.metti('piastra', terna([sin(q), 0, cos(q)]), [0, 0, 0], [40, 12, 40]); for (let i = 0; i < 48; i++) { const a = i / 48 * TAU + giro, h = i % 2 ? 23 : -23; sc.metti('blocco', terna([sin(a), 0, cos(a)]), [R * 0.86 * sin(a), h, R * 0.86 * cos(a)], [3.2, 1.6, 1.6], { tinta: [2.4, 1.6, 0.9] }); }
       for (const r of raggi) { const p = q => [q * sin(r.a), r.y, q * cos(r.a)]; r.t < 1.3 ? sc.scia(p(14), p(120), 0.25, [1.6, 0.2, 0.2]) : (sc.scia(p(14), p(122), 1.9, [6, 0.6, 0.5]), sc.lampada(p(78), 16, [3, 0.4, 0.3])); } sc.lampada([0, 40, 0], 40, [1.2, 0.5, 0.15]); sc.lampada([0, -40, 0], 40, [1.2, 0.5, 0.15]);
-    }, stato: g => fase === 1 ? ['ACCOPPIATORI  ' + A.filter(e => !e.vivo).length + ' / ' + k, A.reduce((s, e) => s + 1 - max(0, e.hp) / e.hpMax, 0) / k] : ['NUCLEO  ' + Math.ceil(100 * max(0, nuc.hp) / nuc.hpMax) + '%', max(0, nuc.hp) / nuc.hpMax]
+    }, stato: g => fase === 1 ? ['ACCOPPIATORI  ' + A.filter(e => !e.vivo).length + ' / ' + k, A.reduce((s, e) => s + 1 - max(0, e.hp) / e.hpMax, 0) / k, 'Colpisci i blocchi gialli attorno alla colonna'] : ['NUCLEO  ' + Math.ceil(100 * max(0, nuc.hp) / nuc.hpMax) + '%', max(0, nuc.hp) / nuc.hpMax, apre > 0.6 ? 'Il nucleo è aperto: spara!' : 'Nucleo chiuso: schiva e aspetta che si apra']
   };
 }
 
@@ -155,7 +158,8 @@ function via() {
       const n = g.nave, { sc } = g; sc.trema = max(sc.trema, 0.16); for (let i = 0; i < 3; i++) { const q = g.per.a(n.s - caso(14, 34)), a = caso(TAU); sc.p(0, V.piu(V.piu(q.p, q.r, cos(a) * q.sz.w * 0.8), q.u, sin(a) * q.sz.h * 0.8), V.per(q.f, n.v * 0.98), caso(0.4, 0.8), 4, 12, [1, 1, 1]); }
       if ((tb -= dt) < 0) { tb = caso(0.16, 0.42); const q = g.per.a(n.s + caso(60, 230)), a = caso(TAU), p = V.piu(V.piu(q.p, q.r, cos(a) * q.sz.w * 0.95), q.u, sin(a) * q.sz.h * 0.95); sc.scoppio(p, caso(1.5, 3.4)); g.au.suona('scoppio', g.suonoDa(p)); for (let i = 0; i < 3; i++) g.rottame(p, V.piu(V.caso(18), V.meno(q.p, p), 0.6), caso(0.8, 2), true); } if ((tv -= dt) < 0) { tv = 6; g.au.suona('grande'); }
       if (n.s > g.per.l - 90) { this.fatto = true; g.vittoria(); }
-    }, stato: g => ['FUGGI', g.nave.s / g.per.l]
+    }, stato: g => ['FUGGI', g.nave.s / g.per.l, 'Evita gli ostacoli fino all’uscita']
   };
 }
 export const ATTI = [flotta, assedio, tunnel, reattore, via], NOMI = ['La flotta', 'L’assedio', 'La trincea', 'Il reattore', 'La fuga'];
+export const SCOPI = ['Attraversa la flotta nemica e raggiungi la stazione Nadir.', 'Distruggi i quattro generatori che tengono su lo scudo.', 'Percorri la trincea e il tunnel. Colpisci le gemme gialle.', 'Distruggi gli accoppiatori, poi colpisci il nucleo.', 'La stazione sta per esplodere. Esci in tempo.'];

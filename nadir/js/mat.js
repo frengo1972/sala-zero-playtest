@@ -27,7 +27,7 @@ export const inLocale = (b, pos, p, s = 1) => { const d = V.meno(p, pos); return
 export const inMondo = (b, pos, l, s = 1) => [0, 1, 2].map(i => pos[i] + s * (-l[0] * b.r[i] + l[1] * b.u[i] + l[2] * b.f[i]));
 // Matrice vista × prospettiva per colonne
 export function prospettiva(cam, asp) {
-  const { pos, r, u, f, fov, vicino = 0.4, lontano = 6000 } = cam, k = 1 / tan(fov / 2), A = (lontano + vicino) / (vicino - lontano), B = 2 * lontano * vicino / (vicino - lontano);
+  const { pos, r, u, f, fov, vicino = 0.8, lontano = 24000 } = cam, k = 1 / tan(fov / 2), A = (lontano + vicino) / (vicino - lontano), B = 2 * lontano * vicino / (vicino - lontano);
   const x = -V.dot(r, pos), y = -V.dot(u, pos), z = V.dot(f, pos), kx = k / asp;
   return new Float32Array([r[0] * kx, u[0] * k, -f[0] * A, f[0], r[1] * kx, u[1] * k, -f[1] * A, f[1], r[2] * kx, u[2] * k, -f[2] * A, f[2], x * kx, y * k, z * A + B, -z]);
 }
