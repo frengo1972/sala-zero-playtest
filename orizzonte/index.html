@@ -291,10 +291,10 @@ const P={
   }
 };
 
-// motore:inizio gl luce qualita ciclo salva comandi
+// motore:inizio gl luce qualita ciclo salva buconero comandi
 // Sala Zero, motore 1.2.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 const Motore = (() => {
-let creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Luce, Qualita, ciclo, archivio, comandi;
+let creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Luce, Qualita, ciclo, archivio, BucoNero, comandi;
 // --- gl
 {
 // Contesto WebGL2, programmi, tessiture e bersagli. Stessa forma delle funzioni nate in Burrasca.
@@ -574,61 +574,12 @@ archivio = function archivio(chiave, base = {}) {
   return { chiave: k, dati, scrivi() { try { localStorage.setItem(k, JSON.stringify(dati)); return true; } catch { return false; } } };
 }
 }
-// --- comandi
+// --- buconero
 {
-// Pulsante che nasconde tutti i comandi e li riporta, per lasciare lo schermo alla simulazione. Tasto N.
-// dove: selettore dei contenitori in cui mettere il pulsante; nascondi: selettore di ciò che sparisce.
-// attivo(): vero quando c'è una simulazione da guardare; quando diventa falso (menu, esito) i comandi tornano da soli.
-// cambia(nascosti): avviso al gioco, per esempio per ricentrare la vista.
-// Si usa visibility, non display: il pulsante resta esattamente dov'era anche se il suo contenitore sparisce.
-comandi = function comandi({ dove, nascondi, attivo = () => true, cambia = () => {} }) {
-  const radice = document.documentElement, TESTI = { it: ['Nascondi i comandi', 'Mostra i comandi'], en: ['Hide controls', 'Show controls'] };
-  let nascosti = false;
-  const stile = document.createElement('style');
-  stile.textContent = `.sz-comandi{flex:none;display:inline-grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;pointer-events:auto;touch-action:manipulation}
-.sz-comandi svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.sz-comandi .dentro,.senza-comandi .sz-comandi .fuori{display:none}.senza-comandi .sz-comandi .dentro{display:inline}
-.senza-comandi :is(${nascondi}){visibility:hidden!important}
-.senza-comandi .sz-comandi{visibility:visible!important;opacity:.6}.senza-comandi .sz-comandi:is(:hover,:focus-visible){opacity:1}`;
-  document.head.append(stile);
-  const bottoni = [...document.querySelectorAll(dove)].map(el => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'sz-comandi';
-    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fuori" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="dentro" d="M4 7h9M18 7h2M4 17h2M11 17h9M15.5 4.5v5M8.5 14.5v5"/></svg>';
-    // Dopo un tocco il pulsante lascia il fuoco: altrimenti la barra spaziatrice lo premerebbe di nuovo durante il gioco.
-    b.addEventListener('click', e => { imposta(!nascosti); if (e.detail) b.blur(); });
-    el.append(b);
-    return b;
-  });
-  const scrivi = () => { const t = (TESTI[radice.lang] || TESTI.it)[+nascosti]; for (const b of bottoni) { b.title = t + ' (N)'; b.setAttribute('aria-label', t); } };
-  function imposta(v) {
-    v = v && attivo();
-    if (v === nascosti) return;
-    nascosti = v; radice.classList.toggle('senza-comandi', v); scrivi(); cambia(v);
-  }
-  addEventListener('keydown', e => {
-    if (e.key.toLowerCase() !== 'n' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input:not([type=range],[type=checkbox]),select,textarea') || document.querySelector('dialog[open]') || !attivo()) return;
-    e.preventDefault(); imposta(!nascosti);
-  });
-  new MutationObserver(() => { if (nascosti && !attivo()) imposta(false); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
-  new MutationObserver(scrivi).observe(radice, { attributes: true, attributeFilter: ['lang'] });
-  scrivi();
-  return { get nascosti() { return nascosti; }, imposta };
-}
-}
-return { creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Luce, Qualita, ciclo, archivio, comandi };
-})();
-// motore:fine
-const {creaGL,programma,VS_PIENO,seContestoPerso,Luce,Qualita,ciclo,archivio}=Motore;
+// Buco nero di Schwarzschild: raggi di luce RK4, disco di accrescimento con Doppler, cielo e sfere luminose.
+// Unità: raggio dell'orizzonte = 1. Asse Y verso l'alto, disco nel piano y = 0. Nato in Orizzonte.
 
-// ---------- motore grafico: WebGL2, un fragment shader che integra i raggi di luce ----------
-function makeEngine(cv){
-  const c0=creaGL(cv);
-  if(!c0)return null;
-  const {gl}=c0;
-  const FS=`#version 300 es
-precision highp float;
-in vec2 vUv;out vec4 frag;
+const FS = `in vec2 vUv;out vec4 frag;
 uniform vec2 uRes;uniform vec3 uCam;uniform mat3 uBasis;uniform float uTan,uTime,uPix;
 uniform vec3 uDisk;uniform vec2 uOff;uniform float uLens,uExp;uniform int uDop,uSky;uniform int uN;uniform vec4 uO[16];uniform vec3 uOC[16];
 float h13(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
@@ -706,15 +657,84 @@ void main(){
   col*=.25;col/=max(.02,1.-max(col.r,max(col.g,col.b)));
  }else col=raggio(gl_FragCoord.xy);
  frag=vec4(col*exp2(uExp),1.);}`;
+
+BucoNero = class BucoNero {
+  constructor(gl) {
+    Object.assign(this, { gl, prog: programma(gl, VS_PIENO, FS, 'buco nero'), vao: gl.createVertexArray(), pos: new Float32Array(64), col: new Float32Array(48) });
+  }
+  // Disegna in luce lineare sul bersaglio corrente, largo w×h. camera: pos, r, u, f (destra, alto, avanti).
+  // tan: tangente di metà campo sul lato corto. disco: raggio interno, esterno, intensità (0 = assente).
+  // oggetti: fino a 16 sfere luminose { p, s: raggio, c: colore }. esposizione in stop.
+  disegna(w, h, camera, { tan = 0.577, tempo = 0, disco = [3, 10, 1], scarto = [0, 0], lente = 1, doppler = 1, griglia = 0, esposizione = 0, oggetti = [] } = {}) {
+    const { gl, pos, col } = this, n = Math.min(16, oggetti.length);
+    pos.fill(0); col.fill(0);
+    for (let i = 0; i < n; i++) { const o = oggetti[i]; pos.set([o.p[0], o.p[1], o.p[2], o.s], i * 4); col.set(o.c, i * 3); }
+    gl.bindVertexArray(this.vao);
+    this.prog.usa({ uRes: [w, h], uCam: camera.pos, uBasis: [...camera.r, ...camera.u, ...camera.f], uTan: tan, uTime: tempo, uPix: 2 * tan / Math.min(w, h), uDisk: disco, uOff: scarto, uLens: lente, uExp: esposizione, uDop: doppler, uSky: griglia, uN: n, uO: pos, uOC: col });
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+}
+}
+// --- comandi
+{
+// Pulsante che nasconde tutti i comandi e li riporta, per lasciare lo schermo alla simulazione. Tasto N.
+// dove: selettore dei contenitori in cui mettere il pulsante; nascondi: selettore di ciò che sparisce.
+// attivo(): vero quando c'è una simulazione da guardare; quando diventa falso (menu, esito) i comandi tornano da soli.
+// cambia(nascosti): avviso al gioco, per esempio per ricentrare la vista.
+// Si usa visibility, non display: il pulsante resta esattamente dov'era anche se il suo contenitore sparisce.
+comandi = function comandi({ dove, nascondi, attivo = () => true, cambia = () => {} }) {
+  const radice = document.documentElement, TESTI = { it: ['Nascondi i comandi', 'Mostra i comandi'], en: ['Hide controls', 'Show controls'] };
+  let nascosti = false;
+  const stile = document.createElement('style');
+  stile.textContent = `.sz-comandi{flex:none;display:inline-grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;pointer-events:auto;touch-action:manipulation}
+.sz-comandi svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sz-comandi .dentro,.senza-comandi .sz-comandi .fuori{display:none}.senza-comandi .sz-comandi .dentro{display:inline}
+.senza-comandi :is(${nascondi}){visibility:hidden!important}
+.senza-comandi .sz-comandi{visibility:visible!important;opacity:.6}.senza-comandi .sz-comandi:is(:hover,:focus-visible){opacity:1}`;
+  document.head.append(stile);
+  const bottoni = [...document.querySelectorAll(dove)].map(el => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sz-comandi';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fuori" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="dentro" d="M4 7h9M18 7h2M4 17h2M11 17h9M15.5 4.5v5M8.5 14.5v5"/></svg>';
+    // Dopo un tocco il pulsante lascia il fuoco: altrimenti la barra spaziatrice lo premerebbe di nuovo durante il gioco.
+    b.addEventListener('click', e => { imposta(!nascosti); if (e.detail) b.blur(); });
+    el.append(b);
+    return b;
+  });
+  const scrivi = () => { const t = (TESTI[radice.lang] || TESTI.it)[+nascosti]; for (const b of bottoni) { b.title = t + ' (N)'; b.setAttribute('aria-label', t); } };
+  function imposta(v) {
+    v = v && attivo();
+    if (v === nascosti) return;
+    nascosti = v; radice.classList.toggle('senza-comandi', v); scrivi(); cambia(v);
+  }
+  addEventListener('keydown', e => {
+    if (e.key.toLowerCase() !== 'n' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input:not([type=range],[type=checkbox]),select,textarea') || document.querySelector('dialog[open]') || !attivo()) return;
+    e.preventDefault(); imposta(!nascosti);
+  });
+  new MutationObserver(() => { if (nascosti && !attivo()) imposta(false); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(scrivi).observe(radice, { attributes: true, attributeFilter: ['lang'] });
+  scrivi();
+  return { get nascosti() { return nascosti; }, imposta };
+}
+}
+return { creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Luce, Qualita, ciclo, archivio, BucoNero, comandi };
+})();
+// motore:fine
+const {creaGL,seContestoPerso,Luce,Qualita,ciclo,archivio,BucoNero}=Motore;
+
+// ---------- motore grafico: WebGL2, un fragment shader che integra i raggi di luce ----------
+function makeEngine(cv){
+  const c0=creaGL(cv);
+  if(!c0)return null;
+  const {gl}=c0;
   const FINALE=`uniform vec4 uFlash;uniform float uWarn;
 vec3 finale(vec3 c,vec2 uv){
  c+=vec3(1.,.12,.05)*smoothstep(.35,.95,length(uv-.5)*1.5)*uWarn*.8;
  return pow(aces(mix(c,uFlash.rgb,uFlash.a)),vec3(1./2.2));}`;
-  let S,luce,vao,perso=false;
-  const crea=()=>{S=programma(gl,VS_PIENO,FS,'raggi');luce=new Luce(c0,{finale:FINALE});vao=gl.createVertexArray();Q=new Qualita(gl,{min:.35,inizio:.6});perso=false;};
+  let buco,luce,perso=false;
+  const crea=()=>{buco=new BucoNero(gl);luce=new Luce(c0,{finale:FINALE});Q=new Qualita(gl,{min:.35,inizio:.6});perso=false;};
   let Q;crea();
   seContestoPerso(cv,()=>{perso=true;},crea);
-  const O=new Float32Array(64),OC=new Float32Array(48);
   const E={objs:[],disk:[3,10,1],fov:60,off:[0,0],lens:1,dop:1,sky:0,exp:0,warn:0,flash:[0,0,0,0],get scale(){return Q.scala;},get qualita(){return Q;},
     cam:{pos:[0,2,20],f:[0,0,-1],r:[1,0,0],u:[0,1,0]},W:innerWidth,H:innerHeight};
   E.look=(pos,tg,up=[0,1,0])=>{
@@ -734,11 +754,8 @@ vec3 finale(vec3 c,vec2 uv){
     if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch;}
     const w=Math.max(64,Math.round(cw*E.scale)),h=Math.max(64,Math.round(ch*E.scale));
     const c=E.cam;
-    const n=Math.min(16,E.objs.length);O.fill(0);OC.fill(0);
-    for(let i=0;i<n;i++){const o=E.objs[i];O.set([o.p[0],o.p[1],o.p[2],o.s],i*4);OC.set(o.c,i*3);}
-    Q.inizio();luce.scena(w,h);gl.bindVertexArray(vao);
-    S.usa({uRes:[w,h],uCam:c.pos,uBasis:[...c.r,...c.u,...c.f],uTan:tn(),uTime:time,uPix:2*tn()/Math.min(w,h),uDisk:E.disk,uOff:E.off,uLens:E.lens,uExp:E.exp,uDop:E.dop,uSky:E.sky,uN:n,uO:O,uOC:OC});
-    gl.drawArrays(gl.TRIANGLES,0,3);
+    Q.inizio();luce.scena(w,h);
+    buco.disegna(w,h,c,{tan:tn(),tempo:time,disco:E.disk,scarto:E.off,lente:E.lens,doppler:E.dop,griglia:E.sky,esposizione:E.exp,oggetti:E.objs});
     luce.mostra(cw,ch,{forza:.24,soglia:.05,grana:time*60|0},{uFlash:E.flash,uWarn:E.warn});
     Q.fine();
   };

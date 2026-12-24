@@ -14,8 +14,8 @@ import {approachStep,entryDistance,damp,bindPointers,wheelPixels} from './naviga
 import {DAY,SCENE_EPOCH,centuriesAt,planetPosition,stepScene,sceneCalendar,moonOffset,solarSpin,solarPole} from './solar-time.mjs?v=0.1.12';
 import {holes,neutronStars,TON_DISTANCE_NOTE,SCHWARZSCHILD_KM_PER_SOLAR_MASS} from './compact.mjs?v=0.1.7';
 import {bindSizeCompare} from './size-compare.mjs?v=0.1.11';
-import {bindLens} from './lens-dialog.mjs?v=0.1.7';
-import {attachInlineLens} from './inline-lens.mjs?v=0.1.7';
+import {bindLens} from './lens-dialog.mjs?v=0.1.13';
+import {attachInlineLens} from './inline-lens.mjs?v=0.1.13';
 import {observerBasis,localDirection,altitudeAzimuth,groundPolygon} from './celestial.mjs?v=0.1.7';
 import {figures} from './constellations-data.mjs?v=0.1.7';
 import {stellarDopplerFactor,dopplerTemperature,stellarTint,atmosphericTwinkle} from './stellar-appearance.mjs?v=0.1.7';

@@ -1,4 +1,4 @@
-import {createLens} from './lente-orizzonte.mjs?v=0.1.7';
+import {createLens} from './lente-orizzonte.mjs?v=0.1.13';
 import {bindPointers,wheelPixels} from './navigation.mjs?v=0.1.7';
 import {SCHWARZSCHILD_KM_PER_SOLAR_MASS} from './compact.mjs?v=0.1.7';
 const $=id=>document.getElementById(id);

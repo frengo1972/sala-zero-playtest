@@ -1,4 +1,4 @@
-import {createLens} from './lente-orizzonte.mjs?v=0.1.7';
+import {createLens} from './lente-orizzonte.mjs?v=0.1.13';
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const flip=([x,y,z])=>[x,z,-y]; // right-handed Z-up Atlas → Y-up Orizzonte
