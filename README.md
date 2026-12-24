@@ -8,9 +8,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/cedimento/?v=0.2.0) del 24 dicembre 2026, origine `ad31546`. Simulatore di demolizioni con ventidue opere famose, nove strumenti e crolli calcolati. Provare la fluidità su telefono fisico, la difficoltà e i bilanci degli incarichi, l’audio e il secondo tocco per minare gli elementi interni. Serve WebGL2. Primo rilascio: nessun salvataggio precedente.
 
-### Nadir · 2.3.0
+### Nadir · 2.3.1
 
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=2.3.0) del 24 dicembre 2026, origine `bfd3b34`, gioco `6ee80fc`. Sostituisce la 2.2.0 (`d50d595`): il reattore è una grande caverna in cui si vola liberi attorno al nucleo, con uscita da raggiungere prima della palla di fuoco; otto brani originali, uno per fase, sempre più veloci. Provare il reattore (`?atto=4`) sui tre livelli, i cambi di musica e i comandi su telefono fisico in orizzontale. Serve WebGL2. Salvataggi compatibili con la 2.2.0.
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=2.3.1) del 24 dicembre 2026, origine `4886871`, gioco `d3c069e`. Sostituisce la 2.2.0 (`d50d595`): il reattore è una grande caverna in cui si vola liberi attorno al nucleo, con uscita da raggiungere prima della palla di fuoco; otto brani originali, uno per fase, sempre più veloci. Provare il reattore (`?atto=4`) sui tre livelli, i cambi di musica e i comandi su telefono fisico in orizzontale. Serve WebGL2. Salvataggi compatibili con la 2.2.0. La 2.3.1 rende le istruzioni sul telefono piccole, brevi e semitrasparenti, e le mostra solo la prima volta.
 
 ### GULP · 1.0.0
 
