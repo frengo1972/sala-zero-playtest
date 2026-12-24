@@ -69,6 +69,8 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 - Salvataggi compatibili: le stelle restano nella chiave `tempeste-di-giove-v1`, in prova con il suffisso `-playtest`.
 - Da provare: fluidità su telefoni e schede grafiche reali, livello Massima, durata dei salti di anni.
 
+Pubblicata il 24 dicembre 2026 su [Sala Zero](https://frengo1972.github.io/sala-zero/tempeste-di-giove/), commit `2f5f997`, nella stessa versione provata.
+
 ### Burrasca 1.0.0
 
 24 dicembre 2026 · [Gioco in prova](https://frengo1972.github.io/sala-zero-playtest/burrasca/) · origine `aabb09d`, gioco `aad552c` · esito funzionale positivo, nessun blocco individuato su Chromium con WebGL2.
