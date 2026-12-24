@@ -4,6 +4,12 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Buco nero condiviso · 24 dicembre 2026
+
+[Orizzonte 0.4.0](https://frengo1972.github.io/sala-zero-playtest/orizzonte/?v=0.4.0) e [Atlante cosmico 0.1.14](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.14), origine `0133072`, giochi `ea313f9`. Sostituiscono la 0.3.1 e la 0.1.12.1. Lo stesso calcolo disegna il buco nero nei due giochi: in Atlante l'anello di luce non è più seghettato e le stelle hanno i loro colori, in Orizzonte l'immagine non cambia. Salvataggi compatibili.
+
+Prova automatica con Chromium: le pagine pubblicate si avviano senza errori in formato telefono e computer; la lente, provata sugli stessi file, resta a 60 fotogrammi al secondo su RTX 2000 Ada e riparte dopo la perdita della scheda grafica. Da provare su telefoni fisici.
+
 ### Comandi nascosti nei simulatori · 24 dicembre 2026
 
 Origine `1300298`, giochi `2279f31`. Un pulsante in alto a destra (tasto N) nasconde tutti i comandi e li riporta in [Orizzonte 0.3.1](https://frengo1972.github.io/sala-zero-playtest/orizzonte/?v=0.3.1), [Atlante cosmico 0.1.12.1](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.12.1), [Tempeste solari 0.4.0](https://frengo1972.github.io/sala-zero-playtest/tempeste-solari/?v=0.4.0), [Tempeste di Giove 1.1.0](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=1.1.0), [Burrasca 1.3.0](https://frengo1972.github.io/sala-zero-playtest/burrasca/?v=1.3.0) e [Cedimento 0.3.0](https://frengo1972.github.io/sala-zero-playtest/cedimento/?v=0.3.0). Salvataggi compatibili.
