@@ -37,5 +37,8 @@ export function genera(seme = 2417) {
   for (let i = -8; i <= 8; i += 4) for (const asse of ['x', 'z']) { let pr = -1; for (let l = -6300; l < 6300; l += 47) { const c = i * MAGLIA_S + 10.5; if (Math.abs(l - Math.round(l / MAGLIA_S) * MAGLIA_S) < 14) { pr = -1; continue; } const x = asse === 'x' ? c : l, z = asse === 'x' ? l : c; M.pali.push({ x, z, y: quota(x, z), a: asse === 'x' ? 0 : Math.PI / 2, pr, giu: 0, res: 0.447 * tra(100, 128) }); pr = M.pali.length - 1; } }
   // Balle di fieno nei campi di stoppie e nei pascoli
   for (let i = 0; i < 1500 && M.balle.length < 420; i++) { const x = tra(-6000, 6000), z = tra(-6000, 6000), t = M.tipo(x, z); if (t !== 4 && !(t === 0 && R() < 0.3) || strada(x, z).d < 16) continue; M.balle.push({ x, z, a: tra(0, 6.28) }); timbro(x, z, 2.5, 3, 0.5); }
+  // Cespugli attorno alle case e lungo i fossi, con un caso proprio: il resto della pianura non cambia
+  const Q = caso(seme + 77), fra = (a, b) => a + (b - a) * Q(); M.cespugli = []; const ces = (x, z, s, f) => { M.cespugli.push({ x, z, y: quota(x, z) - .05, s, a: fra(0, 6.28), foglie: 1, giu: 0, tinta: fra(.8, 1.2), f }); timbro(x, z, .8 * s, 3, .6); };
+  for (const f of M.fattorie) { for (const [u, v, su, sv, n] of [[4.95, -5.0, .1, .5, 1], [4.95, 5.0, .1, .5, 1], [0, 6.35, 3.6, .15, 6], [0, -6.35, 3.6, .15, 5], [-4.75, 0, .15, 5, 5], [-11, 11, 1.4, .3, 2], [-38, -10.4, 2.5, .3, 3], [-14, -27.2, 3, .3, 4], [8, -17, 1.2, 1.2, 4]]) for (let i = 0; i < n; i++) if (Q() < .85) ces(...f.loc(u + fra(-su, su), v + fra(-sv, sv)), fra(.55, 1.25), f); for (let i = 0; i < 26; i++) ces(f.x + fra(-60, 60), f.z - 62 + fra(-4, 4), fra(.4, 1.0), f); }
   M.timbro = timbro; return M;
 }

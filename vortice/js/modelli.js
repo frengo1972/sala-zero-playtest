@@ -55,7 +55,7 @@ export class Maglia {
     return new Float32Array(out);
   }
 }
-const VERNICE = [.32, 0, 12, 1], NERO = [.72, 0, 0, 1], GOMMA = [.9, 0, 8, 1], CROMO = [.3, .9, 9, 1], VETRO = [.05, 0, 13, 0], BUIO = [.9, 0, 17, 0], FARO = [.1, 0, 14, 0], STOP = [.2, 0, 16, 0], ALLU = [.42, .8, 9, 1];
+const VERNICE = [.36, .55, 12, 1], NERO = [.72, 0, 0, 1], GOMMA = [.9, 0, 8, 1], CROMO = [.3, .9, 9, 1], VETRO = [.05, 0, 13, 0], BUIO = [.9, 0, 17, 0], FARO = [.1, 0, 14, 0], STOP = [.2, 0, 16, 0], ALLU = [.42, .8, 9, 1];
 export const pezzi = {
   cubo() { const m = new Maglia(), v = (x, y, z) => [x - .5, y - .5, z - .5], c = [1, 1, 1], t = [.8, 0, 0, 1], q = (a, b, d, e) => m.quad(v(...a), v(...b), v(...d), v(...e), c, t); q([0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]); q([1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]); q([1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]); q([0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]); q([0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]); q([0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]); return m.dati(10); },
   // timpano: triangolo in z (da −.5 a .5) e y (da 0 a 1), spessore in x
@@ -63,39 +63,45 @@ export const pezzi = {
   cilindro() { const m = new Maglia(); m.tornio([0, 0, 0], [[0, 0], [.5, 0], [.5, 1], [0, 1]], [1, 1, 1], [.8, 0, 0, 1], [0, 1, 0], 28); return m.dati(40); },
   cono() { const m = new Maglia(); m.tornio([0, 0, 0], [[0, 0], [.52, 0], [.08, .9], [0, 1]], [1, 1, 1], [.8, 0, 0, 1], [0, 1, 0], 28); return m.dati(40); }
 };
+// Serramenti a misura vera, con la facciata in x = 0 e l'esterno verso +x. Colore con quarto valore 1: prende la tinta dell'istanza.
+const TINTO = [1, 1, 1, 1], LEGNO = [.55, 0, 0, 0], VETRO_C = [.05, 0, 5, 0], NERO_F = [.012, .012, .012, 0];
+const asse = (m, x0, y0, z0, x1, y1, z1, c = TINTO, t = LEGNO) => { const v = (x, y, z) => [x ? x1 : x0, y ? y1 : y0, z ? z1 : z0], q = (a, b, d, e) => m.quad(v(...a), v(...b), v(...d), v(...e), c, t); q([1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]); q([0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]); q([1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]); q([0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]); q([0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]); };
+const lastra = (m, x, y0, z0, y1, z1, c, t) => m.quad([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], c, t);
+const PEZZI_CASA = {
+  // finestra a ghigliottina: cornice, cappello, davanzale, due ante sfalsate, traversine
+  finestra() { const m = new Maglia(), w = .475, h = .675; for (const s of [-1, 1]) asse(m, 0, -h - .02, s > 0 ? w : -w - .115, .045, h + .02, s > 0 ? w + .115 : -w); asse(m, 0, h, -w - .135, .05, h + .15, w + .135); asse(m, 0, h + .15, -w - .165, .085, h + .185, w + .165); asse(m, 0, -h - .07, -w - .15, .105, -h - .015, w + .15); asse(m, 0, -h - .17, -w - .10, .035, -h - .07, w + .10);
+    for (const [y0, y1, x] of [[-.015, h, .030], [-h, .025, .016]]) { lastra(m, x - .010, y0, -w, y1, w, [.02, .024, .028, 0], VETRO_C); for (const s of [-1, 1]) asse(m, 0, y0, s > 0 ? w - .045 : -w, x + .004, y1, s > 0 ? w : -w + .045); asse(m, 0, y0, -w, x + .004, y0 + .045, w); asse(m, 0, y1 - .040, -w, x + .004, y1, w); asse(m, 0, y0, -.011, x, y1, .011); } return m.dati(10); },
+  // persiana con stecche inclinate
+  persiana() { const m = new Maglia(), w = .185, h = .70; lastra(m, .012, -h, -w, h, w, [.35, .35, .35, 1], LEGNO); for (const s of [-1, 1]) asse(m, 0, -h, s > 0 ? w - .045 : -w, .036, h, s > 0 ? w : -w + .045); for (const y of [-h, -.03, h - .06]) asse(m, 0, y, -w, .036, y + .06, w); for (const [a, b] of [[-h + .07, -.04], [.04, h - .07]]) { const n = 12; for (let i = 0; i < n; i++) { const y = a + (b - a) * i / n, d = (b - a) / n; m.quad([.032, y, w - .045], [.032, y, -w + .045], [.012, y + d * 1.15, -w + .045], [.012, y + d * 1.15, w - .045], TINTO, LEGNO); m.quad([.012, y, w - .045], [.012, y, -w + .045], [.032, y, -w + .045], [.032, y, w - .045], [.3, .3, .3, 1], LEGNO); } } return m.dati(10); },
+  // porta a pannelli con vetro in alto; il centro è a metà altezza
+  porta() { const m = new Maglia(), w = .46, h = 1.03, B = [.62, .61, .57, 0]; for (const s of [-1, 1]) asse(m, 0, -h, s > 0 ? w : -w - .13, .05, h, s > 0 ? w + .13 : -w, B); asse(m, 0, h, -w - .17, .06, h + .17, w + .17, B); asse(m, 0, h + .17, -w - .20, .10, h + .21, w + .20, B); asse(m, 0, -h - .04, -w - .10, .14, -h + .01, w + .10, [.22, .21, .19, 0], [.8, 0, 6, 0]);
+    lastra(m, .014, -h, -w, h, w, [.8, .8, .8, 1], LEGNO); for (const s of [-1, 1]) asse(m, 0, -h, s > 0 ? w - .11 : -w, .032, h, s > 0 ? w : -w + .11); for (const [a, b] of [[-h, -h + .20], [-.12, .06], [h - .12, h]]) asse(m, 0, a, -w, .032, b, w); asse(m, 0, -h, -.045, .032, -.12, .045); for (const s of [-1, 1]) asse(m, 0, -h + .26, s > 0 ? .10 : -.30, .026, -.18, s > 0 ? .30 : -.10); lastra(m, .020, .06, -w + .11, h - .12, w - .11, [.02, .024, .028, 0], VETRO_C); asse(m, 0, .06, -.012, .030, h - .12, .012); asse(m, 0, .46, -w + .11, .030, .484, w - .11); m.sfera([.075, -.06, .39], .030, [.55, .42, .18, 0], [.3, .9, 9, 0], [1, 1, 1], 8); return m.dati(10); },
+  // colonna della veranda, alta 2,5 m: base, fusto rastremato, capitello
+  colonna() { const m = new Maglia(), a = (r, y0, y1) => m.scatola([-r, y0, -r], [r, y1, r], TINTO, LEGNO, { s: .012 }); a(.115, -1.25, -1.02); a(.095, -1.02, -.97); a(.072, -.97, 1.0); a(.092, .98, 1.03); a(.078, 1.03, 1.12); a(.118, 1.12, 1.25); return m.dati(12); },
+  // mezzo frontone del fienile a doppia pendenza: z da 0 a 1 è mezza larghezza, y da 0 a 1 l'altezza
+  frontone() { const m = new Maglia(), P = [[0, 0], [1, 0], [1, .016], [.60, .615], [0, 1]], c = [1, 1, 1], t = [.8, 0, 0, 1]; for (const x of [-.5, .5]) for (let i = 1; i < 4; i++) { const f = p => [x, p[1], p[0]]; x > 0 ? m.tri(f(P[0]), f(P[i + 1]), f(P[i]), c, t) : m.tri(f(P[0]), f(P[i]), f(P[i + 1]), c, t); } return m.dati(10); },
+  cupola() { const m = new Maglia(), p = [[.52, 0], [.52, .03]]; for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI / 2; p.push([.51 * Math.cos(a), .05 + .95 * Math.sin(a)]); } m.tornio([0, 0, 0], p, [1, 1, 1], [.8, 0, 0, 1], [0, 1, 0], 28); return m.dati(40); },
+  // serbatoio a capsula lungo y, da 0 a 1; i fondi sono tondi per le misure 1,15 × 3,2
+  capsula() { const m = new Maglia(), p = []; for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; p.push([.5 * Math.sin(a), .11 * (1 - Math.cos(a))]); } for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; p.push([.5 * Math.cos(a), .89 + .11 * Math.sin(a)]); } m.tornio([0, 0, 0], p, [1, 1, 1], [.8, 0, 0, 1], [0, 1, 0], 28); return m.dati(40); }
+};
+Object.assign(pezzi, PEZZI_CASA);
 export function girandola() { const m = new Maglia(), c = [.42, .43, .43]; for (let i = 0; i < 18; i++) { const a = i / 18 * 6.2832, p = (r, d, x) => [x, Math.cos(a + d) * r, Math.sin(a + d) * r]; m.quad(p(.45, -.10, .05), p(1.45, -.13, .13), p(1.45, .10, -.10), p(.45, .12, -.04), c, [.5, .7, 3, 1]); } m.tubo(Array.from({ length: 24 }, (_, i) => [0, Math.cos(i / 24 * 6.2832) * 1.05, Math.sin(i / 24 * 6.2832) * 1.05]), .02, c, ALLU, 4, true); m.tubo([[-.5, 0, 0], [.2, 0, 0]], .1, c, ALLU, 8); return m.dati(); }
 export function palo() {
   const m = new Maglia(), l = [.20, .145, .10], L = [.9, 0, 4, 1]; m.tubo([[0, -.5, 0], [0, 5, 0], [0, 10.4, 0]], [.17, .15, .115], l, L, 10); m.scatola([-1.25, 9.55, -.16], [1.25, 9.68, -.06], l, L, { s: .01 }); m.tubo([[-.7, 9.58, -.11], [0, 8.9, -.12], [.7, 9.58, -.11]], .025, [.3, .3, .3], ALLU, 5);
   for (const x of [-1.1, 1.1, 0]) m.tornio([x, x ? 9.68 : 10.4, x ? -.11 : 0], [[.03, 0], [.06, .05], [.035, .09], [.065, .13], [.03, .18], [0, .2]], [.32, .33, .31], [.2, 0, 0, 0], [0, 1, 0], 8); return m.dati();
-}
-// Rami ricorsivi e chiome a lembi. Per le foglie: coordinate del lembo in col.a e mat.y.
-export function albero(tipo, R, fine = true) {
-  const m = new Maglia(), foglie = [], tronco = tipo === 1 ? [.10, .075, .052] : [.135, .115, .088], COR = [.95, 0, 11, 0], V = [[.050, .088, .020], [.036, .068, .018], [.020, .042, .018]][tipo], tra = (a, b) => a + (b - a) * R();
-  const lembo = (c, s) => { const a = tra(0, 6.28), b = tra(-.9, .9), u = [Math.cos(a), b * .5, Math.sin(a)], w = [-Math.sin(a) * b, 1, Math.cos(a) * b], t = tra(.7, 1.25), col = V.map((x, i) => x * t * (i === 0 ? tra(.85, 1.3) : 1)), P = (x, y) => [0, 1, 2].map(i => c[i] + (u[i] * (x - .5) + w[i] * (y - .5)) * s); foglie.push([P(0, 0), P(1, 0), P(1, 1), P(0, 1), col, c]); };
-  if (tipo === 2) { m.tubo([[0, -.3, 0], [0, 6.5, 0]], [.16, .03], tronco, COR, 6); const n = fine ? 520 : 90; for (let i = 0; i < n; i++) { const h = Math.pow(R(), .8), y = .5 + h * 6.9, r = (1 - h) * 1.75 + .12, a = tra(0, 6.28), q = Math.sqrt(R()); lembo([Math.cos(a) * r * q, y, Math.sin(a) * r * q], (fine ? .75 : 1.7) * (1.1 - h * .5)); } }
-  else {
-    const alt = tipo ? 3 : 4.6, cresci = (p, d, l, r, liv) => { const f = [0, 1, 2].map(i => p[i] + d[i] * l), mz = [0, 1, 2].map(i => p[i] + d[i] * l * .5 + tra(-.06, .06) * l); if (fine || liv < 3) m.tubo([p, mz, f], [r, r * .85, r * .68], tronco, COR, fine ? (liv < 2 ? 9 : 5) : 4);
-      if (liv >= (fine ? 3 : 2)) { const n = fine ? 7 : 5; for (let k = 0; k < n; k++) lembo([0, 1, 2].map(i => f[i] + tra(-1, 1) * (fine ? .85 : 1.3) - d[i] * tra(0, .5) * l), (fine ? 1.15 : 2.5) * tra(.8, 1.25)); } if (liv >= (fine ? 4 : 2)) return;
-      const n = liv === 0 ? 4 : 3; for (let k = 0; k < n; k++) { const a = k / n * 6.28 + tra(-.5, .5), g = tra(.4, .85) * (tipo ? 1.15 : .85), b = Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0], s = nor(cro(d, b)), t = cro(s, d), e = nor([0, 1, 2].map(i => d[i] * Math.cos(g) + (s[i] * Math.cos(a) + t[i] * Math.sin(a)) * Math.sin(g) + (i === 1 ? .22 : 0))); cresci(f, e, l * tra(.62, .82), r * .6, liv + 1); } };
-    cresci([0, -.3, 0], [0, 1, 0], alt * .72, tipo ? .27 : .34, 0);
-  }
-  const out = [...m.dati(50)], cy = foglie.reduce((a, f) => a + f[5][1], 0) / foglie.length;
-  // normali della chioma verso l'esterno: la luce gira attorno al volume, non sui singoli lembi
-  for (const [a, b, c, d, col, ce] of foglie) { const n0 = nor([ce[0], (ce[1] - cy) * .8 + .8, ce[2]]); for (const [p, u, v] of [[a, 0, 0], [b, 1, 0], [c, 1, 1], [a, 0, 0], [c, 1, 1], [d, 0, 1]]) { const n = nor([0, 1, 2].map(i => n0[i] + (p[i] - ce[i]) * .5)), pr = Math.min(1, .45 + .55 * Math.hypot(ce[0], ce[1] - cy, ce[2]) / 3.2); out.push(...p, ...n, col[0] * pr, col[1] * pr, col[2] * pr, u, .6, v, 10, 0); } }
-  return new Float32Array(out);
 }
 const cro = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nor = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
 
 // ---------- Fuoristrada di ricerca: x avanti, z a destra, ruote a RUOTE ----------
 export const RUOTE = { r: .41, av: 1.72, di: -1.55, z: .87 };
 export function fuoristrada() {
-  const m = new Maglia(), B = [.60, .615, .60], K = [.022, .023, .025], AR = [.62, .17, .025];
+  const m = new Maglia(), B = [.085, .115, .125], K = [.022, .023, .025], AR = [.52, .15, .03];
   // scocca: sezioni lungo x. t = quota superiore, w = mezza larghezza, b = quota inferiore
   const ST = [[-2.62, .92, .70, .52], [-2.60, 1.06, .84, .47], [-2.50, 1.14, .925, .43], [-2.2, 1.165, .955, .40], [-1.5, 1.17, .968, .38], [-.5, 1.165, .972, .36], [.5, 1.155, .972, .36], [.95, 1.15, .968, .37], [1.15, 1.13, .964, .38], [1.6, 1.10, .958, .40], [2.1, 1.05, .94, .44], [2.36, 1.0, .905, .48], [2.50, .93, .84, .52], [2.56, .84, .76, .56]];
   const sez = ([x, t, w, b]) => { const h = t - b, p = [[b, 0], [b, w * .55], [b + .015, w * .86], [b + .07, w * .955], [b + h * .30, w * .985], [b + h * .52, w], [b + h * .70, w * .995], [b + h * .80, w * .975], [t - .055, w * .945], [t - .018, w * .90], [t, w * .82], [t + .018, w * .45], [t + .024, 0]]; return [...p.map(([y, z]) => [x, y, z]), ...p.slice(1, -1).reverse().map(([y, z]) => [x, y, -z])]; };
   // interpolazione morbida delle sezioni
   const cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t), S = []; for (let i = 0; i < ST.length - 1; i++) { const g = k => ST[stringi(k, 0, ST.length - 1)], n = i < 2 || i > 10 ? 2 : 4; for (let k = 0; k < n; k++) { const t = k / n, v = [1, 2, 3].map(j => cr(g(i - 1)[j], g(i)[j], g(i + 1)[j], g(i + 2)[j], t)); S.push(sez([lerp(ST[i][0], ST[i + 1][0], t), ...v])); } } S.push(sez(ST[ST.length - 1]));
-  for (let i = 0; i < S.length - 1; i++) for (let k = 0; k < S[0].length; k++) { const q = (k + 1) % S[0].length; m.quad(S[i][k], S[i][q], S[i + 1][q], S[i + 1][k], B, VERNICE); }
+  for (let i = 0; i < S.length - 1; i++) for (let k = 0; k < S[0].length; k++) { const q = (k + 1) % S[0].length, c4 = [S[i][k], S[i][q], S[i + 1][q], S[i + 1][k]]; /* sotto i vetri la scocca è aperta */ if (c4.every(p => p[1] > 1.05 && Math.abs(p[2]) < .90 && p[0] < 1.13 && p[0] > -2.45)) continue; m.quad(S[i][k], S[i][q], S[i + 1][q], S[i + 1][k], B, VERNICE); }
   for (const [s, v] of [[S[0], 0], [S[S.length - 1], 1]]) for (let k = 1; k < s.length - 1; k++) v ? m.tri(s[0], s[k], s[k + 1], B, VERNICE) : m.tri(s[0], s[k + 1], s[k], B, VERNICE);
   // cofano: nervature
   for (const z of [-.42, .42]) m.tubo([[1.12, 1.150, z * 1.1], [1.7, 1.118, z], [2.28, 1.035, z * .92]], [.012, .022, .008], B, VERNICE, 6);
@@ -103,8 +109,8 @@ export function fuoristrada() {
   const X = k => [lerp(1.18, .42, k), lerp(-2.50, -2.28, k), lerp(.885, .735, k)], liv = (y, k, g = 0, r = .1) => { const [f, d, w] = X(k); return { y, x0: d - g, x1: f + g, w: w + g, r, b: .07 }; };
   m.guscio([liv(1.13, 0, -.012), liv(1.33, .33, -.012), liv(1.55, .70, -.012), liv(1.73, 1, -.012)], [.03, .035, .038], VETRO, false);
   m.guscio([liv(1.69, .93, .004), liv(1.745, 1, .010, .12), liv(1.79, 1.04, -.015, .14), liv(1.815, 1.12, -.09, .2), liv(1.825, 1.3, -.3, .3)], B, VERNICE);
-  const mon = (k, l, z) => { for (const s of [-1, 1]) { const P = [0, .33, .7, .96].map((q, i) => { const [f, d, w] = X(q), y = 1.13 + .6 * q; return [k(f, d), y, s * (w + .002) * (z || 1)]; }); m.tubo(P, l, B, VERNICE, 8); } };
-  mon((f, d) => f - .07, [.055, .05, .046, .045], .95); mon(() => .12 - 0, [.05, .045, .042, .04]); mon(() => -.92, [.05, .045, .042, .04]); mon((f, d) => d + .10, [.095, .085, .075, .07], .95);
+  const mon = (k, l, z, c = B, t = VERNICE) => { for (const s of [-1, 1]) { const P = [0, .33, .7, .96].map((q, i) => { const [f, d, w] = X(q), y = 1.13 + .6 * q; return [k(f, d), y, s * (w + .002) * (z || 1)]; }); m.tubo(P, l, c, t, 8); } };
+  mon((f, d) => f - .07, [.055, .05, .046, .045], .95); for (const x of [.12, -.92]) mon(() => x, [.05, .045, .042, .04], 1, K, [.35, 0, 0, 1]); mon((f, d) => d + .10, [.095, .085, .075, .07], .95);
   for (const s of [-1, 1]) m.tubo([[1.14, 1.155, s * .86], [.2, 1.166, s * .905], [-2.42, 1.168, s * .895]], .014, K, NERO, 5);
   // interno: sedili, volante, plancia
   m.scatola([.45, .95, -.76], [.98, 1.17, .76], K, BUIO, { s: .04 }); for (const z of [-.40, .40]) for (const x of [-.45, -1.4]) { m.scatola([x, .8, z - .25], [x + .5, 1.0, z + .25], [.05, .05, .055], BUIO, { s: .05 }); m.scatola([x - .12, .95, z - .24], [x + .06, 1.45, z + .24], [.05, .05, .055], BUIO, { s: .05 }); m.scatola([x - .09, 1.46, z - .13], [x + .01, 1.62, z + .13], [.05, .05, .055], BUIO, { s: .03 }); }
@@ -115,7 +121,7 @@ export function fuoristrada() {
   m.tubo([[2.62, .50, -.52], [2.80, .62, -.50], [2.78, 1.02, -.46], [2.74, 1.05, 0], [2.78, 1.02, .46], [2.80, .62, .50], [2.62, .50, .52]], .034, K, NERO, 9); m.tubo([[2.79, .80, -.49], [2.79, .80, .49]], .026, K, NERO, 8); m.scatola([2.68, .52, -.16], [2.76, .62, .16], [.25, .25, .25], ALLU, { s: .02 });
   // calandra, fari, luci posteriori, targa, gancio
   m.scatola([2.40, .72, -.52], [2.575, .925, .52], [.012, .012, .013], NERO, { rx1: .05, s: .03 }); for (let i = 0; i < 5; i++) m.scatola([2.55 - i * .006, .745 + i * .037, -.50], [2.588 - i * .010, .760 + i * .037, .50], [.18, .18, .19], CROMO, { s: .004 });
-  for (const s of [-1, 1]) { m.scatola([2.36, .765, s * .68 - .13], [2.565, .925, s * .68 + .13], K, NERO, { rx1: .06, s: .03 }); m.tornio([2.47, .845, s * .66], [[0, .098], [.052, .094], [.066, .07], [.07, 0]], [.95, .93, .86], FARO, [1, 0, 0], 16); m.tornio([2.46, .845, s * .775], [[0, .074], [.03, .072], [.038, .05], [.04, 0]], [.9, .42, .08], [.15, 0, 0, 0], [1, 0, 0], 12); m.tornio([2.66, .58, s * .66], [[0, .055], [.045, .05], [.055, 0]], [.95, .93, .8], FARO, [1, 0, 0], 12); m.scatola([-2.635, .84, s * .80 - .085], [-2.52, 1.10, s * .80 + .085], [.42, .012, .010], STOP, { s: .02 }); }
+  for (const s of [-1, 1]) { m.scatola([2.36, .765, s * .68 - .13], [2.565, .925, s * .68 + .13], K, NERO, { rx1: .06, s: .03 }); m.tornio([2.47, .845, s * .66], [[0, .098], [.052, .094], [.066, .07], [.07, 0]], [.95, .93, .86], FARO, [1, 0, 0], 16); m.tornio([2.46, .845, s * .775], [[0, .074], [.03, .072], [.038, .05], [.04, 0]], [.9, .42, .08], [.15, 0, 0, 0], [1, 0, 0], 12); m.tornio([2.66, .58, s * .66], [[0, .055], [.045, .05], [.055, 0]], [.95, .93, .8], FARO, [1, 0, 0], 12); m.scatola([-2.635, .84, s * .80 - .085], [-2.52, 1.10, s * .80 + .085], [.20, .008, .007], STOP, { s: .02 }); }
   m.scatola([-2.655, .80, -.17], [-2.61, .90, .17], [.62, .62, .58], NERO, { s: .01 }); m.scatola([-2.64, .985, -.42], [-2.612, 1.035, .42], K, NERO, { s: .008 }); m.scatola([-2.86, .42, -.05], [-2.6, .50, .05], K, ALLU, { s: .015 });
   // specchi, maniglie, tergicristalli
   for (const s of [-1, 1]) { m.tubo([[.74, 1.16, s * .90], [.72, 1.21, s * 1.02]], .022, K, NERO, 6); m.scatola([.60, 1.14, s * 1.10 - .10], [.74, 1.34, s * 1.10 + .10], K, NERO, { rx1: .04, s: .04 }); for (const x of [.02, -1.04]) m.scatola([x - .20, .985, s * .985 - .014], [x, 1.02, s * .985 + .014], K, NERO, { s: .01 }); m.tubo([[1.12, 1.155, s * .10], [.95, 1.31, s * .52]], .009, K, NERO, 4); }

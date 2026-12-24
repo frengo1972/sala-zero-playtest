@@ -247,5 +247,5 @@ function disponiUI() {
   if (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('tocco')) document.body.classList.add('tocco'); addEventListener('touchstart', () => document.body.classList.add('tocco'), { once: true, passive: true });
 }
 // Accesso per le verifiche automatiche
-window.vortice = { get s() { return { modo, t, tm, mezzo, vista, inPausa, scala: scena?.scala, gpu: qualita?.ms, media, auto, T, danni, mondo, scena, cond, sonde, case_, radarT, restanti, miss, ng, pCentro, cam }; }, aggiorna, rende, hud, inizia, vai, applica, pronto, scegli, posa, tasti, leve, salva, vista: v => { vista = v; camV = {}; }, orb: o => Object.assign(orb, o) };
+window.vortice = { get q() { return qualita; }, get s() { return { modo, t, tm, mezzo, vista, inPausa, scala: scena?.scala, gpu: qualita?.ms, media, auto, T, danni, mondo, scena, cond, sonde, case_, radarT, restanti, miss, ng, pCentro, cam }; }, aggiorna, rende, hud, inizia, vai, applica, pronto, scegli, posa, tasti, leve, salva, vista: v => { vista = v; camV = {}; }, orb: o => Object.assign(orb, o) };
 avvia();
