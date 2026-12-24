@@ -58,6 +58,19 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 ## Esiti
 
+### Sei giochi sul motore condiviso · 24 dicembre 2026
+
+Orizzonte 0.3.0, Risonanza 1.1.0, Tempeste solari 0.3.0, Tempeste di Giove 1.0.1, Nadir 1.5.0 e Burrasca 1.2.1. Origine `33815ec`, gioco `cb16ccf`.
+
+Prova superata su Chromium con scheda grafica RTX 2000 Ada. Ogni gioco avviato online dal catalogo di prova, a 1440×900 e in formato telefono emulato 390×844. Nessun errore in console, file online identici a quelli inviati. Mediana di 16,7 ms per fotogramma in tutti. Al 95° percentile 16,8 ms, tranne Tempeste di Giove: 66,8 ms sul computer e 50,1 ms nel formato telefono.
+
+- Orizzonte, Risonanza e Tempeste solari: luci con più gamma e risoluzione che si adatta alla scheda grafica.
+- Tempeste di Giove: tolte le pause di circa 0,3 secondi.
+- Nadir: trincea disegnata a piena risoluzione dalla scheda grafica.
+- Burrasca: la risoluzione torna al 100% dopo il rallentamento dell'avvio.
+
+Salvataggi compatibili, con le stesse chiavi. Nessuna prova su telefono fisico.
+
 ### Burrasca 1.2.0
 
 24 dicembre 2026 · [Gioco in prova](https://frengo1972.github.io/sala-zero-playtest/burrasca/?v=1.2.0) · origine `5d7aa91`, gioco `8ebeaec` · esito funzionale positivo, nessun blocco individuato su Chromium con WebGL2.
