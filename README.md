@@ -4,11 +4,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Vortice · 0.1.0
+### Vortice · 0.2.0
 
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/vortice/?v=0.1.0) del 24 dicembre 2026, origine `bc54e16`, gioco `23e29c0`. Simulatore di tornado: sette uscite in fuoristrada e un Osservatorio con dodici parametri. Provare fluidità e leve su telefono fisico, audio, difficoltà delle uscite e aspetto del vortice. Serve WebGL2. Primo rilascio: nessun salvataggio precedente.
-
-Prova automatica con Chromium: le sette uscite si completano con i comandi del giocatore e il pulsante che nasconde i comandi funziona su telefono e computer.
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/vortice/?v=0.2.0) del 24 dicembre 2026, origine `428634c`, gioco `f102c61`. Fattoria, alberi, auto ed erba rifatti; il tornado non cambia. Provare aspetto degli oggetti da vicino, fluidità e leve su telefono fisico, audio e difficoltà delle uscite. Serve WebGL2. I salvataggi della 0.1.0 restano validi.
 
 ### Buco nero condiviso · 24 dicembre 2026
 
