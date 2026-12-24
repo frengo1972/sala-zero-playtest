@@ -4,6 +4,7 @@ import { dentro, nebbiaDi } from './tunnel.js';
 import { altezza, normale } from './nemici.js';
 import { STAZ, TRINCEA } from './modelli.js';
 import { ATTI } from './atti.js';
+import { SALA, urtoSala, spintaSala } from './reattore.js';
 export const DIFF = [
   { nome: 'CADETTO', liv: 0, dmg: 0.6, cad: 1.5, mira: 0.55, err: 8, aiuto: 0.050, viv: 0.75 },
   { nome: 'PILOTA', liv: 1, dmg: 1.1, cad: 0.9, mira: 0.88, err: 3.8, aiuto: 0.030, viv: 1 },
@@ -25,14 +26,13 @@ export class Gioco {
   dopoCirca(t, f) { this.dopo.push({ t, f }); }
   // --- aiuti
   scritta(x, k = '#ffe08a', y = 0.3, s = 20, d = 1.5) { this.scritte = this.scritte.filter(q => q.y !== y); this.scritte.push({ x, k, y, s, d, t: 0 }); }
-  avviso(id) { const m = { scudato: 'SCUDO ATTIVO · DISTRUGGI PRIMA LE TORRETTE' }[id]; if (m && !(this.tAvv > this.t)) { this.tAvv = this.t + 3; this.scritta(m, '#ffb04a', 0.36, 14, 2); } }
+  avviso(id) { const m = { scudato: this.reatt ? 'GUSCIO CHIUSO · ' + (this.nemici.some(e => e.vivo && e.tipo === 'accoppiatore') ? 'PRIMA GLI ACCOPPIATORI' : 'ATTENDI CHE SI APRA') : 'SCUDO ATTIVO · DISTRUGGI PRIMA LE TORRETTE' }[id]; if (m && !(this.tAvv > this.t)) { this.tAvv = this.t + 3; this.scritta(m, '#ffb04a', 0.36, 14, 2); } }
   punti(n, p) { this.conto.punti += Math.round(n * this.combo * [0.7, 1, 1.4][this.livello]); }
   suonoDa(p) { const d = V.meno(p, this.cam.pos), D = V.lun(d); return { pan: cl(V.dot(d, this.cam.r) / (D + 20) * 1.2, -1, 1), dist: D }; }
   giu(p, e) { return this.per && !this.aperto ? V.per(this.per.a(e?.s ?? this.nave.s).u, -1) : this.per || this.reatt ? [0, -1, 0] : V.per(normale(p), -1); }
   campo(sz) { return [max(6, sz.w - 6), max(5, sz.h - 6)]; }
   urtoAmbiente(p, r, e) {
-    if (this.reatt) { const d = Math.hypot(p[0], p[2]); return d > 122 - r ? V.norm([-p[0], 0, -p[2]]) : abs(p[1]) > 70 ? [0, -Math.sign(p[1]), 0] : d < 13 + r && (r || abs(p[1]) > 17) ? V.norm([p[0], 0, p[2]]) : null; // ai colpi diretti al nucleo pensa lo schermo dei petali
-    }
+    if (this.reatt) return urtoSala(p, r);
     if (this.per && !this.aperto) { const l = this.per.locale(e.s ?? this.nave.s + (e.ds || 0), p); e.s = l.s; if (dentro(l.sz, l.x, l.y) > r) return null; const q = this.per.a(l.s); return V.norm(V.piu(V.per(q.r, -l.x), q.u, -l.y)); }
     for (const c of this.incr) { if (c.stato === 'rotto') continue; const d = V.meno(p, c.pos), x = V.dot(d, c.b.r), y = V.dot(d, c.b.u), z = V.dot(d, c.b.f); if (abs(z) < 92 && abs(x) < 14 - z * (z < 0 ? 0.15 : 0.1) + r && abs(y) < 11 + r) return V.per(c.b.u, y < 0 ? -1 : 1); }
     if (!this.per) { if (altezza(p) < r + 4 || this.suolo?.ostacolo(p, r)) return normale(p); } return null;
@@ -63,7 +63,7 @@ export class Gioco {
     this.t += dt; const { sc, cmd, nave: n } = this; sc.passo(dt); sc.trema *= exp(-3.2 * dt); sc.velo[3] *= exp(-4 * dt);
     if (this.inVolo || this.stato === 'morto') {
       this.tAtto += dt; this.conto.t += dt; this.batt?.passo(dt); for (const q of this.dopo) q.t -= dt; const ora = this.dopo.filter(q => q.t <= 0); this.dopo = this.dopo.filter(q => q.t > 0); for (const q of ora) q.f();
-      const c = cmd.leggi(dt, !this.per && !this.reatt); this.ing = c; if (this.stato === 'morto') this.caduta(dt); else { this.muovi(dt, c); this.atto.passo(this, dt); if (this.inVolo) this.armi(dt, c); }
+      const c = cmd.leggi(dt, !this.per); this.ing = c; if (this.stato === 'morto') this.caduta(dt); else { this.muovi(dt, c); this.atto.passo(this, dt); if (this.inVolo) this.armi(dt, c); }
       for (const e of this.nemici) e.passo(dt); this.nemici = this.nemici.filter(e => e.stato !== 'via' && e.stato !== 'fine' && !(this.per && e.fisso && e.s < n.s - 60)); this.proiettili(dt); this.missili(dt); if ((this.tCombo -= dt) < 0) this.combo = 1;
       for (const q of this.scritte) q.t += dt; this.scritte = this.scritte.filter(q => q.t < q.d);
     } else if (this.stato === 'film') this.film(dt);
@@ -81,7 +81,7 @@ export class Gioco {
       n.x = cl(n.x, -lx, lx); n.y = cl(n.y, -ly, ly); const m = dentro(sz, n.x, n.y); if (!this.aperto && m < 3) { const k = (3 - m) * 0.72; n.x -= Math.sign(n.x) * k; n.y -= Math.sign(n.y) * k; }
       n.pos = V.piu(V.piu(q.p, q.r, n.x), q.u, n.y); incl = cl(n.vx * 0.021, -1, 1); n.b = terna(V.piu(V.piu(V.per(q.f, 75), q.r, n.vx * 0.55), q.u, n.vy * 0.6), q.u); this.quadro = q;
     } else if (this.reatt) {
-      const w = c.guida[0] * 0.62 * (0.5 + 0.5 * MARCE[mr]) + sp * 0.8; n.w = verso(n.w || 0, w, 5 * dt); n.ang -= n.w * dt; n.vy = verso(n.vy, cl((c.guida[1] * 38 - n.y) * 5, -46, 46), 9 * dt); n.y += n.vy * dt; const R = 78; n.pos = [-R * sin(n.ang), n.y, R * cos(n.ang)]; incl = cl(n.w * 0.9, -0.8, 0.8); n.b = terna(V.piu([sin(n.ang), 0, -cos(n.ang)], [0, 1, 0], n.vy * 0.005));
+      incl = this.voloSala(dt, c, sp, dv);
     } else {
       const su = normale(n.pos), alt = altezza(n.pos) - (abs(n.pos[1]) < TRINCEA.w - 1 && abs(n.b.f[1]) > 0.55 && V.lun(n.pos) > STAZ.a ? TRINCEA.h : 0); let gx = c.guida[0], gy = c.guida[1], f = n.b.f; if (n.auto > 0) { n.auto -= dt; const o = this.obiettivi()[0]; gy = cl(-n.th * 1.5 + (o ? (V.dot(V.norm(V.meno(o.p, n.pos)), su) > 0.3 ? 0.3 : 0) : 0), -1, 1); if (o) { const d = V.norm(V.meno(o.p, n.pos)), h = V.norm(V.piu(d, su, -V.dot(d, su))), x = V.dot(h, n.b.r), z = V.dot(h, n.b.f); gx = cl(Math.atan2(x, z) * 1.8, -1.3, 1.3); } }
       f = V.gira(f, su, -gx * 1.55 * dt); n.th += gy * 1.35 * dt; if (abs(gy) < 0.08) n.th *= exp(-0.5 * dt); n.th = cl(n.th, -1.25, 1.25); const aiuto = [1, 0.5, 0.18][this.livello]; if (alt < 60 && n.auto <= 0) n.th = max(n.th, verso(n.th, liscio(60, 10, alt) * 0.7 - 0.25 * liscio(10, 60, alt) * 3, 3.2 * aiuto * dt)); if (n.auto > 0 && alt < 70) n.th = max(n.th, verso(n.th, 0.5, 4 * dt)); if (alt > 380) n.th = min(n.th, verso(n.th, -0.35, liscio(380, 560, alt) * 4 * dt));
@@ -93,6 +93,17 @@ export class Gioco {
     if (this.O) this.ostacoli(dt); for (const r of this.scogli) { r.b = { r: V.gira(r.b.r, r.k, r.w * dt), u: V.gira(r.b.u, r.k, r.w * dt), f: V.gira(r.b.f, r.k, r.w * dt) }; if (!r.preso && V.dist(r.p, n.pos) < r.s * 0.95 + 1.6) { r.preso = true; if (this.danno(30, r.p, 'urto')) this.sc.scoppio(n.pos, 1, V.per(n.vel, 0.6)); } }
     for (const p of n.piaghe) if (n.scafo < 65 && caso() < dt * (n.scafo < 35 ? 22 : 9)) { const q = inMondo(n.vis, n.pos, p); this.sc.fumo(q, V.per(n.vel, 0.8), 0.45); if (n.scafo < 35) this.sc.fiamma(q, V.per(n.vel, 0.9), 0.4); }
   }
+  // Dentro il reattore: volo libero come fuori, con pareti tutt'intorno e un aiuto che piega la rotta prima dell'urto
+  voloSala(dt, c, sp, dv) {
+    const n = this.nave, su = [0, 1, 0], k = [1, 0.65, 0.32][this.livello]; let gx = c.guida[0], gy = c.guida[1], f = n.b.f;
+    if (n.auto > 0) { n.auto -= dt; const o = this.obiettivi()[0]; if (o) { const d = V.norm(V.meno(o.p, n.pos)); gx = cl(Math.atan2(V.dot(d, n.b.r), V.dot(d, V.norm([f[0], 0, f[2]]))) * 1.8, -1.3, 1.3); gy = cl((Math.asin(cl(d[1], -1, 1)) - n.th) * 2, -1, 1); } }
+    const w = spintaSala(V.piu(n.pos, f, n.v * 0.55)), l = V.lun(w); if (l > 0.05) { const z = V.dot(w, f) / l, x = V.dot(w, n.b.r) / l; if (z < 0.25) { const s = abs(x) < 0.2 ? n.lato ||= x < 0 ? -1 : 1 : Math.sign(x); gx = cl(gx + s * min(1, l) * 1.5 * k, -1.3, 1.3); } gy = cl(gy + w[1] * k, -1.2, 1.2); } else n.lato = 0;
+    f = V.gira(f, su, -gx * 1.55 * dt); n.th = cl(n.th + gy * 1.35 * dt, -1.1, 1.1); if (abs(gy) < 0.08) n.th *= exp(-0.6 * dt); const h = V.norm([f[0], 0, f[2]]); f = V.piu(V.per(h, cos(n.th)), su, sin(n.th)); n.b = terna(f, su); n.pos = V.piu(V.piu(V.piu(n.pos, f, n.v * dt), n.b.r, sp * 40 * dt), su, dv * 30 * dt); n.alt = 200; n.rischio = urtoSala(V.piu(n.pos, f, n.v * 0.8), 4) ? 1 : 0;
+    const N = urtoSala(n.pos, 2.6); if (N) {
+      const contro = max(0, -V.dot(f, N)) * n.v, forte = contro > 26; if (n.inv <= 0) { if (this.danno(8 + contro * 0.5, n.pos, 'urto') && forte) { this.sc.scoppio(V.piu(n.pos, N, -2), 1.3, V.per(n.vel, 0.3)); this.au.suona('scoppio'); this.scritta('IMPATTO', '#ff6a50', 0.24, 18, 1); } n.inv = forte ? 0.9 : 0.35; this.sc.trema = max(this.sc.trema, forte ? 1 : 0.35); }
+      this.sc.scintille(V.piu(n.pos, N, -2), V.per(n.vel, 0.6), forte ? 24 : 5, 1.2); this.au.suona('raschia'); for (let i = 0; i < 14 && urtoSala(n.pos, 2.8); i++) n.pos = V.piu(n.pos, urtoSala(n.pos, 2.8)); f = V.norm(V.piu(f, N, max(0, -V.dot(f, N)) * 1.35)); n.th = Math.asin(cl(f[1], -0.85, 0.85)); n.b = terna(f, su); if (forte) n.v *= 0.7;
+    } return gx * 0.95;
+  }
   // Contro la corazza: di striscio si raschia e si rimbalza, di petto si perde quasi tutto. Le torri fermano la nave
   impatto(dt) {
     const n = this.nave, u = normale(n.pos), alt = altezza(n.pos), t = this.suolo?.ostacolo(n.pos, 2.2) || 0, av = V.piu(n.pos, n.b.f, n.v * 1.1); n.rischio = altezza(av) < 9 || this.suolo?.ostacolo(av, 3) || this.suolo?.ostacolo(V.piu(n.pos, n.b.f, n.v * 0.55), 3) ? 1 : 0;
@@ -102,7 +113,7 @@ export class Gioco {
   }
   // Frenata a cobra con esche: chi insegue ti sorpassa, i missili perdono la scia
   diversivo() {
-    const n = this.nave; if (n.cdDiv > 0 || n.div || this.reatt && !this.missiliN.length) return; n.div = { t: 0 }; n.cdDiv = 8; this.au.suona('avvita'); this.au.suona('missile'); for (const m of this.missiliN) if (V.dist(m.pos, n.pos) < 260) m.perso = true;
+    const n = this.nave; if (n.cdDiv > 0 || n.div) return; n.div = { t: 0 }; n.cdDiv = 8; this.au.suona('avvita'); this.au.suona('missile'); for (const m of this.missiliN) if (V.dist(m.pos, n.pos) < 260) m.perso = true;
     let k = 0; for (const e of this.nemici) if (!e.fisso && e.vivo && V.dist(e.pos, n.pos) < 380 && V.dot(V.meno(e.pos, n.pos), n.b.f) < 20) { e.superato = 2.8; k++; } for (let i = 0; i < 14; i++) this.sc.p(2, n.pos, V.piu(V.piu(V.per(n.vel, 0.35), n.b.r, (i - 6.5) * 6), n.b.u, caso(-22, 6)), caso(0.9, 1.7), 1.5, 0.5, [7, 4.4, 1.6], 0.7); this.scritta(k ? 'TI HANNO SORPASSATO: ORA SONO DAVANTI' : 'ESCHE LANCIATE', '#7dffb0', 0.31, 16, 1.6);
   }
   dietro() { const n = this.nave; return this.nemici.filter(e => !e.fisso && e.vivo && V.dist(e.pos, n.pos) < 340 && V.dot(V.meno(e.pos, n.pos), n.b.f) < -8); }
@@ -147,15 +158,14 @@ export class Gioco {
     if (vic < 260 && this.inVolo) { this.tAll = (this.tAll || 0) - dt; if (this.tAll <= 0) { this.au.suona('allarme'); this.tAll = cl(vic / 420, 0.1, 0.6); } }
   }
   caduta(dt) { // la nave del giocatore fa la stessa fine dei nemici
-    const n = this.nave; this.tMorte += dt; if (this.tMorte < 1.7) { if (this.per) { n.s += n.v * dt; const q = this.per.a(n.s); n.y -= (this.aperto ? 9 : 14) * dt * (0.4 + this.tMorte); n.y = max(n.y, -q.sz.h + 2); n.pos = V.piu(V.piu(q.p, q.r, n.x), q.u, n.y); if (!this.aperto && n.y <= -q.sz.h + 2.1) this.tMorte = 1.7; } else n.pos = V.piu(V.piu(n.pos, n.b.f, n.v * 0.8 * dt), this.giu(n.pos), 26 * this.tMorte * dt); n.vis = rolla(n.vis, 5 * dt); this.sc.fiamma(n.pos, V.per(n.b.f, n.v * 0.7), 1.5); this.sc.fumo(n.pos, V.per(n.b.f, n.v * 0.4), 1.1); }
+    const n = this.nave; this.tMorte += dt; if (this.tMorte < 1.7) { if (this.per) { n.s += n.v * dt; const q = this.per.a(n.s); n.y -= (this.aperto ? 9 : 14) * dt * (0.4 + this.tMorte); n.y = max(n.y, -q.sz.h + 2); n.pos = V.piu(V.piu(q.p, q.r, n.x), q.u, n.y); if (!this.aperto && n.y <= -q.sz.h + 2.1) this.tMorte = 1.7; } else { n.pos = V.piu(V.piu(n.pos, n.b.f, n.v * 0.8 * dt), this.giu(n.pos), 26 * this.tMorte * dt); if (this.reatt && urtoSala(n.pos, 2)) this.tMorte = 1.7; } n.vis = rolla(n.vis, 5 * dt); this.sc.fiamma(n.pos, V.per(n.b.f, n.v * 0.7), 1.5); this.sc.fumo(n.pos, V.per(n.b.f, n.v * 0.4), 1.1); }
     else if (!n.distrutta) { n.distrutta = true; this.sc.scoppio(n.pos, 3.2); this.au.suona('grande'); this.sc.trema = 1.4; for (let i = 0; i < 16; i++) this.rottame(n.pos, V.piu(V.caso(26), n.b.f, 20), caso(0.4, 1.4), true); } if (this.tMorte > 3.4) { this.stato = 'fine'; this.sullaFine?.(false); }
   }
   camera(dt) {
     const c = this.cam, n = this.nave, m = this.cmd.mira; let p, f, u, k = 9; if (this.stato === 'menu' || this.stato === 'film' || this.stato === 'fine' && !this.nave.distrutta) return; if (n.distrutta) { c.pos = V.piu(c.pos, c.f, -6 * dt); return; }
     if (this.per) { const dietro = 19, q = this.per.a(n.s - dietro), a = this.per.a(n.s + 48); let x = n.x * 0.74, y = n.y * 0.74 + 4.6; const mm = dentro(q.sz, x, y); if (!this.aperto && mm < 1.6) y -= Math.sign(y) * (1.6 - mm) * 1.2; p = V.piu(V.piu(q.p, q.r, x), q.u, y); const g = V.piu(V.piu(a.p, a.r, n.x * 0.55 + m[0] * 5), a.u, n.y * 0.55 + m[1] * 4); f = V.meno(g, p); u = V.norm(V.piu(q.u, q.r, n.incl * 0.12)); k = 30; }
-    else if (this.reatt) { p = V.piu(V.piu(n.pos, [n.pos[0], 0, n.pos[2]], 21 / 78), [0, 1, 0], 6); f = V.meno(V.piu([0, n.y * 0.6, 0], n.b.r, m[0] * 9), p); f = V.piu(f, [0, 1, 0], m[1] * 6); u = [0, 1, 0]; k = 14; }
     else { const b = n.b; p = V.piu(V.piu(n.pos, b.f, -19), b.u, 5.6); f = V.piu(V.piu(b.f, b.r, m[0] * 0.10), b.u, m[1] * 0.08 - 0.17); u = V.norm(V.piu(b.u, b.r, n.incl * 0.16)); k = 7; }
-    const b = terna(f, u), s = this.cameraSubito ? 1 : 1 - exp(-k * dt); this.cameraSubito = false; const nf = V.mix(c.f, b.f, s), nu = V.mix(c.u, b.u, s), q = terna(nf, nu); if (!this.per && !this.reatt) { p = V.piu(V.piu(n.pos, q.f, -19), q.u, 3.4); const h = altezza(p); if (h < 6) p = V.piu(p, normale(p), 6 - h); } Object.assign(c, q, { pos: p }); const T = this.sc.trema; if (T > 0.01) { c.pos = V.piu(c.pos, V.caso(T * 0.8)); }
+    const b = terna(f, u), s = this.cameraSubito ? 1 : 1 - exp(-k * dt); this.cameraSubito = false; const nf = V.mix(c.f, b.f, s), nu = V.mix(c.u, b.u, s), q = terna(nf, nu); if (!this.per) { p = V.piu(V.piu(n.pos, q.f, -19), q.u, 3.4); const h = this.reatt ? 9 : altezza(p); if (this.reatt) { const d = Math.hypot(p[0], p[2]), R = SALA.r - 5; if (d > R && !(p[2] > 0 && Math.hypot(p[0], p[1]) < 44)) p = [p[0] * R / d, p[1], p[2] * R / d]; p[1] = cl(p[1], 5 - SALA.h, SALA.h - 5); } if (h < 6) p = V.piu(p, normale(p), 6 - h); } Object.assign(c, q, { pos: p }); const T = this.sc.trema; if (T > 0.01) { c.pos = V.piu(c.pos, V.caso(T * 0.8)); }
     const alto = c.asp < 0.8; c.fov = verso(c.fov, (alto ? 1.42 : 1.12) + 0.2 * (n.turbo || 0), 6 * dt); this.sc.aberra = 0.05 * (n.turbo || 0) + T * 0.12;
   }
   // Volo visto da fuori: menu e finale

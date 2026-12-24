@@ -157,22 +157,8 @@ const blocco = (k, m, sm = 0.02) => { const g = new Maglia(); g.scatola([0, 0, 0
 function rotore() { const m = new Maglia(); m.tornio([0, 0, 0], [[0, -1.6], [2.2, -1.3], [2.6, 0], [2.2, 1.3], [0, 1.6]], OTTONE, M(), 12, 'z'); m.tornio([0, 0, 0], [[0, -1.7], [0.9, -1.65], [1, -1.4]], ROSSO, M(2.4, 4), 10, 'z'); return m; }
 function rottame(n) { const m = new Maglia(), r = seme(n * 91 + 5), A = [], B = [], k = [ACCIAIO, RUGGINE, PETROLIO, OTTONE][n % 4]; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, d = 0.5 + r() * 0.8; A.push([d * cos(a), -0.12 - r() * 0.1, d * sin(a)]); B.push([d * 0.9 * cos(a), 0.12 + r() * 0.2, d * 0.9 * sin(a)]); } m.pelle(A, B, k, M(0, 1)); return m; }
 function sfera(k, mm, n = 20, l = 12) { const m = new Maglia(); m.tornio([0, 0, 0], Array.from({ length: l + 1 }, (_, i) => [sin(PI * i / l), -cos(PI * i / l)]), k, mm, n); return m; }
-// Reattore: colonna alta con costole; il nucleo e gli accoppiatori sono maglie a parte
-function colonna() {
-  const m = new Maglia(); for (const s of [1, -1]) m.tornio([0, 0, 0], (s > 0 ? [[14, 15], [16, 17], [16, 22], [11, 26], [11, 44], [20, 52], [20, 90]] : [[20, -90], [20, -52], [11, -44], [11, -26], [16, -22], [16, -17], [14, -15]]), PETROLIO, M(0, 2), 12);
-  for (let i = 0; i < 6; i++) { const a = i * TAU / 6, x = cos(a), z = sin(a); for (const s of [1, -1]) m.scatola([12.5 * x, s * 35, 12.5 * z], [1.1, 9, 1.1], AMBRA, M(1.5, 4)); } return m;
-}
+// Reattore: il resto della sala sta in reattore.js
 function accoppiatore() { const m = new Maglia(); m.tornio([0, 0, 0], [[3.6, -3], [4.6, -1.4], [4.6, 1.4], [3.6, 3]], OTTONE, M(), 8, 'z'); m.tornio([0, 0, 0], [[3.4, 2.6], [2.8, 3.8], [0, 4.6]], AMBRA, M(2.6, 4), 8, 'z'); m.scatola([0, 0, -7], [1.6, 1.6, 5], PETROLIO, M()); return m; }
-function scudoPiastra() { const m = new Maglia(), n = 7, a0 = -0.42, a1 = 0.42; for (let i = 0; i < n; i++) { const a = lerp(a0, a1, i / n), b = lerp(a0, a1, (i + 1) / n), p = (r, t, y) => [r * sin(t), y, r * cos(t)]; m.pelle([p(1, a, -1), p(1, b, -1), p(1.05, b, -1), p(1.05, a, -1)], [p(1, a, 1), p(1, b, 1), p(1.05, b, 1), p(1.05, a, 1)], i % 3 === 1 ? RUGGINE : PETROLIO, M(0, 1)); } return m; }
-function petalo() { const m = new Maglia(), p = (r, t, y) => [r * sin(t), y, r * cos(t)], n = 4, w = TAU / 12 * 0.97; for (let i = 0; i < n; i++) { const a = lerp(-w, w, i / n), b = lerp(-w, w, (i + 1) / n); m.pelle([p(12, a, -15), p(12, b, -15), p(14, b, -15), p(14, a, -15)], [p(13, a, 0), p(13, b, 0), p(15.5, b, 0), p(15.5, a, 0)], OTTONE, M(0, 1)); m.pelle([p(13, a, 0), p(13, b, 0), p(15.5, b, 0), p(15.5, a, 0)], [p(12, a, 15), p(12, b, 15), p(14, b, 15), p(14, a, 15)], PETROLIO, M(0, 1)); } return m; }
-function sala() { // interno della camera del reattore: cilindro visto da dentro
-  const m = new Maglia(), n = 48, R = 128, p = (i, r, y) => [r * cos(TAU * i / n), y, r * sin(TAU * i / n)];
-  const L = [[R - 30, -88], [R, -62], [R, -40], [R - 5, -38], [R - 5, -34], [R, -32], [R, 32], [R - 5, 34], [R - 5, 38], [R, 40], [R, 62], [R - 30, 88]];
-  for (let j = 0; j < L.length - 1; j++) for (let i = 0; i < n; i++) { const a = p(i, ...L[j]), b = p(i + 1, ...L[j]), c = p(i + 1, ...L[j + 1]), d = p(i, ...L[j + 1]), luce = j === 3 || j === 7; m.quad(a, d, c, b, luce ? AMBRA : i % 6 === 0 ? VIOLA : PETROLIO, luce ? M(1.6, 0) : M(0, 2, 0.4, 0.5)); }
-  for (const s of [1, -1]) for (let i = 0; i < n; i++) { const a = p(i, R - 30, 88 * s), b = p(i + 1, R - 30, 88 * s), o = [0, 88 * s, 0]; s > 0 ? m.tri(a, o, b, PETROLIO, M(0, 2, 0.4, 0.3)) : m.tri(a, b, o, PETROLIO, M(0, 2, 0.4, 0.3)); }
-  for (let i = 0; i < 12; i++) { const a = TAU * i / 12, x = cos(a), z = sin(a), t = p => [p[0] * z + p[2] * x + (R - 5) * x, p[1], -p[0] * x + p[2] * z + (R - 5) * z], q = new Maglia(); q.scatola([0, 0, 0], [3, 60, 4], VIOLA, M(0, 1, 0.4, 0.3)); m.unisci(q, t, v => [v[0] * z + v[2] * x, v[1], -v[0] * x + v[2] * z]); }
-  return m;
-}
 export const STAZ = { a: 2600, b: 2600 }; // raggio della stazione
 export const TRINCEA = { w: 90, h: 80 }; // semilarghezza e profondità della gola equatoriale
 // Bocche nella corazza: longitudine, latitudine, raggio angolare. La prima è il grande diaframma a lame
@@ -220,7 +206,7 @@ export function tutti(altri = {}) {
   const g = {
     nave: nave(), caccia0: cacciaCorpo(), cacciaS: cacciaVela(1), cacciaD: cacciaVela(-1), pesante0: pesanteCorpo(), pesanteS: pesanteVela(1), pesanteD: pesanteVela(-1), fregata: fregata(), missileN: missile(ROSSO), missileG: missile(CIANO), base: base(), testa: testa(), lancia: lancia(), nodo: nodo(), generatore: generatore(),
     incrA: incrociatore(-1), incrB: incrociatore(1), blocco: blocco(PETROLIO, M(0, 1)), strisce: blocco([0.75, 0.42, 0.03], M(0, 3)), luce: blocco([1, 1, 1], M(2.4, 0)), rotore: rotore(),
-    colonna: colonna(), accoppiatore: accoppiatore(), piastra: scudoPiastra(), petalo: petalo(), sala: sala(), nucleo: sfera([1, 0.55, 0.2], M(3.5, 4)), stazione: stazione()
+    accoppiatore: accoppiatore(), nucleo: sfera([1, 0.55, 0.2], M(3.5, 4)), stazione: stazione()
   };
   for (let i = 0; i < 4; i++) g['rottame' + i] = rottame(i);
   Object.assign(g, altri);

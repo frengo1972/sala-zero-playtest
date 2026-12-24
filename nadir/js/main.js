@@ -1,4 +1,4 @@
-// NADIR 2.2.0 · © Sala Zero 2026. Grafica e suono originali generati dal codice.
+// NADIR 2.3.0 · © Sala Zero 2026. Grafica e suono originali generati dal codice.
 import { Scena } from './scena.js';
 import { Audio_ } from './audio.js';
 import { Comandi } from './comandi.js';
@@ -9,7 +9,7 @@ import { STAZ } from './modelli.js';
 import { ciclo } from './motore/ciclo.js';
 import { archivio } from './motore/salva.js';
 import { V, terna, rolla, cl, liscio, caso, sin, cos, TAU, min, max } from './mat.js';
-export const VERSIONE = '2.2.0';
+export const VERSIONE = '2.3.0';
 const $ = q => document.querySelector(q), arch = archivio('nadir-v2', { record: 0, livello: 1, raggiunto: 0, muto: false, voto: '' }), S = arch.dati, par = new URLSearchParams(location.search);
 const PIAN = [...V.norm([-0.62, -0.22, 0.75]), 0.93], punti = n => String(Math.round(n)).padStart(6, '0');
 let sc, g, quadro, cmd, au = new Audio_(), partenza = 0;
@@ -30,7 +30,7 @@ function menu(tag, h, desc, go, scelte = true) { interfaccia(false); testo('#tag
 const benvenuto = () => menu('ORBITA DI ELYA', 'NADIR', 'La stazione Nadir punta sul pianeta Elya. Entra nel suo reattore, distruggilo e scappa. Sono cinque atti.', 'DECOLLA');
 const spiega = () => testo('#parte', 'Atto ' + (partenza + 1) + ', ' + NOMI[partenza].toLowerCase() + '. ' + SCOPI[partenza]);
 let azione = () => gioca(partenza);
-function gioca(i) { au.avvia(); inPausa = false; interfaccia(true); document.activeElement?.blur(); g.nascondi = false; g.inizia(i); velo = 1; veloA = 0; azione = () => gioca(partenza); }
+function gioca(i) { au.avvia(); inPausa = false; interfaccia(true); document.activeElement?.blur(); g.nascondi = g.finito = false; g.inizia(i); velo = 1; veloA = 0; azione = () => gioca(partenza); }
 function pausa() { if (g.stato !== 'volo' && !inPausa) return; inPausa = !inPausa; if (inPausa) { cmd.azzera(); menu('VOLO SOSPESO', 'PAUSA', 'Atto ' + (g.iAtto + 1) + ', ' + NOMI[g.iAtto].toLowerCase() + '. ' + SCOPI[g.iAtto] + ' Punti ' + punti(g.conto.punti) + '.', 'RIPRENDI', false); azione = pausa; mostra('#abbandona', true); } else { interfaccia(true); mostra('#abbandona', false); au.avvia(); } }
 $('#abbandona').onclick = () => { inPausa = false; mostra('#abbandona', false); g.stato = 'menu'; g.svuota(); g.pareti?.libera(); g.pareti = null; g.O = null; g.per = null; azione = () => gioca(partenza); scenaMenu(); benvenuto(); };
 g.radio = (chi, t) => { testo('#chi', chi); testo('#dice', t); mostra('#radio', true); tRadio = 3 + t.length * 0.055; };
@@ -59,14 +59,14 @@ function posaMenu() { const t = g.t, alto = innerWidth / innerHeight < 0.8, c = 
 // --- ciclo
 function dimensiona() { const w = innerWidth, h = innerHeight, d = min(devicePixelRatio || 1, 2, 2560 / max(w, h)); sc.dimensiona(Math.round(w * d), Math.round(h * d)); quadro.dimensiona(w, h); }
 addEventListener('resize', dimensiona); dimensiona();
-const forze = [0.75, 0.8, 0.85, 1, 1];
+let daMenu = true;
 function passo(dt) {
   if (inPausa) return; if (g.stato === 'menu') posaMenu(); g.passo(dt); if (g.stato === 'menu') posaMenu();
   velo += (veloA - velo) * min(1, dt * (veloA ? 5 : 2.2)); if (veloA && velo > 0.97 && prossimo !== null) { const p = prossimo; prossimo = null; veloA = 0; if (p === 'fine') esplosione(); else if (g.stato === 'volo') { g.colpi = []; g.fuochi = []; g.rottami = []; sc.pulisci(); g.passaA(p); g.cameraSubito = true; } }
   if (tRadio > 0 && (tRadio -= dt) <= 0) mostra('#radio', false);
 }
 function pannelli() {
-  $('#velo').style.opacity = velo < 0.01 ? 0 : velo; const n = g.nave, vivo = g.stato === 'volo' && !inPausa; au.motore(n.v, n.turbo || 0, vivo); if (vivo || g.stato === 'film') au.musica(g.stato === 'film' ? 0.2 : forze[g.iAtto], g.stato === 'film' ? 0 : g.iAtto); else if (g.stato === 'menu') au.musica(0.12, 0);
+  $('#velo').style.opacity = velo < 0.01 ? 0 : velo; const n = g.nave, vivo = g.stato === 'volo' && !inPausa; au.motore(n.v, n.turbo || 0, vivo); if (vivo) { const [id, pr] = g.atto.brano?.(g) || ['marcia', 0]; au.musica(1, id, pr, daMenu); daMenu = false; } else if (g.stato === 'film') au.musica(g.filmT < 3 ? 0.2 : 1, g.filmT < 3 ? 'quiete' : 'vittoria', 0, true); else if (g.stato === 'menu') { au.musica(g.finito ? 1 : 0.12, g.finito ? 'vittoria' : 'quiete', 0, true); daMenu = true; }
   if (g.stato !== 'volo' && g.stato !== 'morto') return; testo('#punti', punti(g.conto.punti)); testo('#combo', g.combo > 1 ? '×' + g.combo : ''); const [t, v, come] = g.atto.stato?.(g) || ['', 0]; testo('#scopo', t); testo('#come', come || ''); const pronto = n.cdDiv <= 0; $('#bDiv').classList.toggle('attesa', !pronto); $('#bDiv').classList.toggle('chiama', pronto && g.dietro().length > 0); mostra('#marce', !g.atto.turboFisso); largo('#avanza i', v || 0); testo('#nMissili', String(n.missili)); mostra('#tocco', cmd.tocco);
 }
 scenaMenu(); posaMenu(); benvenuto(); $('#caricamento').remove();

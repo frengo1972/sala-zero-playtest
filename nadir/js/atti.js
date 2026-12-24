@@ -1,4 +1,5 @@
 // I cinque atti: flotta, assedio, tunnel, reattore, fuga. Ognuno prepara la scena, la fa avanzare e dichiara gli obiettivi.
+import { reattore } from './reattore.js';
 import { V, terna, rolla, inMondo, caso, segno, cl, lerp, liscio, sin, cos, abs, max, min, hypot, PI, TAU, seme } from './mat.js';
 import { Percorso, Pareti, tracciato, fuga, dentro, TR } from './tunnel.js';
 import { Battaglia } from './battaglia.js';
@@ -58,7 +59,7 @@ function flotta() {
     passo(g, dt) {
       ev(g.nave.s); for (const c of g.incr) c.passo(dt); g.quota = cl(g.nave.s / g.per.l);
       if (g.nave.s > g.per.l - 60 && !fine) { fine = true; for (const e of g.nemici) if (e.ia && e.vivo) e.ia = IA.libero(); g.passaA(1); }
-    }, disegna(g, sc) { stazione(sc); }, stato: g => ['RAGGIUNGI NADIR', g.quota, g.dietro().length ? 'Nemici alle spalle: usa la manovra diversiva' : 'Abbatti i caccia e resta vivo fino alla stazione']
+    }, disegna(g, sc) { stazione(sc); }, brano: g => ['marcia', g.nave.s / g.per.l], stato: g => ['RAGGIUNGI NADIR', g.quota, g.dietro().length ? 'Nemici alle spalle: usa la manovra diversiva' : 'Abbatti i caccia e resta vivo fino alla stazione']
   };
 }
 
@@ -90,7 +91,7 @@ function assedio() {
     },
     obiettivi(g) { if (porta) return [{ p: bocca, k: '#7dffb0', e: 'TRINCEA  ' + (V.dist(g.nave.pos, bocca) | 0) + ' m' }]; const v = gen.filter(q => q.vivo).sort((a, b) => V.dist(a.pos, g.nave.pos) - V.dist(b.pos, g.nave.pos))[0]; if (!v) return []; const L = V.dist(v.pos, g.nave.pos) | 0; return L < 330 && v.protetto ? v.guardie.filter(e => e.vivo).map(e => ({ p: e.centro, e: '' })) : [{ p: v.centro, e: v.nomeG + '  ' + L + ' m' }]; },
     disegna(g, sc) { stazione(sc); for (const G of gen) if (G.vivo && G.protetto) sc.bolla(G.centro, 36, [0.55, 0.2, 0.03]); if (porta) for (let i = -4; i < 5; i++) sc.bolla(sulFondo(lon0 + i * 0.045, -30), 34 + 3 * sin(g.t * 5 - i), V.per([0.05, 0.5, 0.2], cl((V.dist(sulFondo(lon0 + i * 0.045, -30), g.nave.pos) - 90) / 500, 0, 0.6))); if (prSalva) for (const { d, a } of BOCCHE) { const p = V.per(d, STAZ.a - 20); sc.bolla(p, STAZ.a * a * (0.3 + 0.05 * sin(g.t * 11)), [0.4, 3, 0.7]); sc.lampada(p, 160, [0.4, 3, 0.7]); } },
-    stato: g => [porta ? 'ENTRA NELLA TRINCEA' : 'GENERATORI  ' + gen.filter(q => !q.vivo).length + ' / 4', gen.reduce((s, q) => s + 1 - max(0, q.hp) / q.hpMax, 0) / 4, porta ? 'Segui la freccia verde e scendi nella gola all’equatore' : (() => { const v = gen.filter(q => q.vivo).sort((a, b) => V.dist(a.pos, g.nave.pos) - V.dist(b.pos, g.nave.pos))[0]; if (!v) return ''; const k = v.guardie.filter(e => e.vivo).length; return V.dist(v.pos, g.nave.pos) > 700 ? 'Segui la freccia gialla verso il prossimo generatore' : k ? 'Distruggi le torrette di guardia: ne restano ' + k : 'La torre è scoperta: spara alla sfera in cima'; })()]
+    brano: () => porta ? ['corsa', 0] : ['caccia', gen.filter(q => !q.vivo).length / 4], stato: g => [porta ? 'ENTRA NELLA TRINCEA' : 'GENERATORI  ' + gen.filter(q => !q.vivo).length + ' / 4', gen.reduce((s, q) => s + 1 - max(0, q.hp) / q.hpMax, 0) / 4, porta ? 'Segui la freccia verde e scendi nella gola all’equatore' : (() => { const v = gen.filter(q => q.vivo).sort((a, b) => V.dist(a.pos, g.nave.pos) - V.dist(b.pos, g.nave.pos))[0]; if (!v) return ''; const k = v.guardie.filter(e => e.vivo).length; return V.dist(v.pos, g.nave.pos) > 700 ? 'Segui la freccia gialla verso il prossimo generatore' : k ? 'Distruggi le torrette di guardia: ne restano ' + k : 'La torre è scoperta: spara alla sfera in cima'; })()]
   };
 }
 
@@ -114,39 +115,7 @@ function tunnel() {
       const q = g.per.a(g.nave.s), k = liscio(TR - 40, TR + 70, g.nave.s); if (g.nave.s > TR + 80) { if (sc.amb.buio) luce(g, { ...DENTRO, su: [0, 1, 0] }); return; }
       luce(g, { sole: V.norm([0.5, 0.7, 0.35]), soleK: V.per(SPAZIO.soleK, 1 - k), ambA: V.mix(SPAZIO.ambA, DENTRO.ambA, k), ambB: V.mix(SPAZIO.ambB, DENTRO.ambB, k), nebbia: DENTRO.nebbia * k, nebbiaK: V.mix([0.03, 0.045, 0.07], [0.012, 0.03, 0.042], k), buio: 1 - k, su: q.u });
     },
-    obiettivi: g => g.nemici.filter(e => e.tipo === 'nodo' && e.vivo && e.s > g.nave.s + 8).map(e => ({ p: e.centro, e: 'NODO' })), stato: g => g.nave.s < TR ? ['TRINCEA', g.nave.s / TR, 'Schiva ponti e raggi fino all’imbocco del tunnel'] : ['NODI  ' + presi + ' / ' + nodi + (persi ? '  ·  MANCATI ' + persi : ''), (g.nave.s - TR) / (g.per.l - TR), 'Colpisci le gemme gialle: spengono gli ostacoli']
-  };
-}
-
-function reattore() {
-  let A = [], nuc, fase = 1, giro = 0, apre = 0, tc = 0, att = 3, raggi = [], onda = 0, finito = 0, piastre = [0, TAU / 3, 2 * TAU / 3], k = 0; const R = 26; return {
-    nome: 'IL REATTORE',
-    prepara(g) {
-      luce(g, { ...DENTRO, ambA: [0.44, 0.36, 0.33], ambB: [0.36, 0.22, 0.16], nebbia: 0.0016, nebbiaK: [0.06, 0.024, 0.012] }); g.pareti?.libera(); g.pareti = null; g.per = null; g.O = null; g.reatt = true; g.aperto = false; g.nemici = []; g.colpiN = []; g.missiliN = []; const n = g.nave; Object.assign(n, { ang: 0, y: 0, vy: 0, w: 0, pos: [0, 0, 78] }); g.cmd.centra(); g.cameraSubito = true;
-      const extra = min(2, Math.ceil((g.mancati || 0) / 3)); k = 4 + extra; A = Array.from({ length: k }, (_, i) => { const e = new Nemico(g, 'accoppiatore', { a: i / k * TAU, y: i % 2 ? 23 : -23, scala: 1 }); g.nemici.push(e); return e; }); nuc = new Nemico(g, 'nucleo', { protetto: true }); nuc.hp = nuc.hpMax = [650, 900, 1150][g.dif.liv]; g.nemici.push(nuc); this.lega();
-      g.radio('TORRE ELYA', extra ? 'I nodi rimasti danno ' + extra + (extra > 1 ? ' accoppiatori' : ' accoppiatore') + ' in più al reattore. Distruggili tutti.' : 'Distruggi i quattro accoppiatori, poi il nucleo si aprirà.');
-      g.schermo = (a, b) => { const ra = hypot(a[0], a[2]), rb = hypot(b[0], b[2]); if (ra > 40 && rb <= 40 && abs(b[1]) < 13) { const an = Math.atan2(b[0], b[2]); for (const q of piastre) { let d = ((an - q) % TAU + TAU) % TAU; if (d > PI) d -= TAU; if (abs(d) < 0.42) return true; } } return rb < 15.5 && abs(b[1]) < 17 && fase === 1 || rb < 15.5 && abs(b[1]) < 17 && apre < 0.6 || rb < 11 && abs(b[1]) > 22; };
-    },
-    lega() { for (const e of A) { const a = e.a + giro; e.pos = [R * sin(a), e.y, R * cos(a)]; e.b = terna([sin(a), 0, cos(a)]); } },
-    abbattuto(g, e) { if (e.tipo === 'accoppiatore') { const v = A.filter(q => q.vivo).length; g.sc.trema = 0.8; g.scritta(v ? 'ACCOPPIATORI RIMASTI: ' + v : 'IL NUCLEO SI APRE', '#ffe08a', 0.24, 20, 2.2); if (!v) { fase = 2; tc = 0; g.radio('TORRE ELYA', 'Spara al nucleo quando i petali sono aperti!'); } } if (e.tipo === 'nucleo') { finito = 0.01; raggi = []; g.colpiN = []; g.missiliN = []; g.nave.inv = 9; g.au.suona('grande'); g.sc.trema = 1.5; g.scritta('NUCLEO DISTRUTTO  ·  FUGGI', '#ffd27a', 0.3, 26, 3); } },
-    passo(g, dt) {
-      const n = g.nave, liv = g.dif.liv, vivi = A.filter(e => e.vivo).length, furia = fase === 2 ? 1 : 1 - vivi / k; giro += (0.16 + furia * 0.22 + liv * 0.04) * dt; piastre = piastre.map(q => q - (0.35 + 0.2 * furia) * dt); this.lega();
-      if (finito) { finito += dt; if (caso() < dt * 14) g.sc.scoppio([caso(-30, 30), caso(-60, 60), caso(-30, 30)], caso(2, 6)); if (finito > 2.8) g.passaggio(4); return; }
-      if (fase === 2) { tc += dt; const c = tc % 10.5, ap = c < 6.5 && tc > 0.4 ? 1 : 0; apre += (ap - apre) * 4 * dt; nuc.protetto = false; nuc.spento = apre < 0.6; }
-      att -= dt; if (att <= 0 && g.tAtto > 3) {
-        const q = fase === 2 && caso() < 0.3 ? 3 : onda++ % 3; att = [2.6, 5.2, 3.4, 3][q] * g.dif.cad * (1.15 - 0.35 * furia); const an = Math.atan2(n.pos[0], n.pos[2]);
-        if (q === 0 || q === 3) { const m = 7 + liv * 2, righe = q === 3 ? [-16, 0, 16] : [0]; for (const [j, h] of righe.entries()) for (let i = 0; i < m; i++) { const a = an + (i - (m - 1) / 2) * 0.13 + (j % 2) * 0.065, d = V.norm([sin(a), (n.y + h) / 62, cos(a)]); g.colpiN.push({ p: V.per(d, 17), v: V.per(d, 58 + liv * 9), t: 0, danno: 13, gr: 1.7, vita: 3 }); } g.au.suona('laserN'); g.sc.p(3, [0, 0, 0], [0, 0, 0], 0.5, 12, 34, [2.4, 0.6, 0.6]); }
-        else if (q === 1) { const v = segno(); raggi = []; for (let i = 0; i < (furia > 0.6 ? 3 : 2); i++) raggi.push({ a: an + PI * 0.55 * v + i * TAU / (furia > 0.6 ? 3 : 2), v: -v * (0.75 + 0.12 * liv), y: cl(n.y, -26, 26), t: 0 }); g.au.suona('sirena'); g.scritta('RAGGIO ROTANTE · CAMBIA QUOTA', '#ff8a70', 0.2, 16, 1.8); }
-        else for (let i = 0; i < 1 + (furia > 0.5) + (liv > 1); i++) { const a = an + caso(-0.8, 0.8); g.missileN([18 * sin(a), segno() * 30, 18 * cos(a)], V.norm([sin(a), segno() * 0.7, cos(a)])); }
-      }
-      const an = Math.atan2(n.pos[0], n.pos[2]); raggi = raggi.filter(r => { r.t += dt; if (r.t < 1.3) return true; const p = r.a; r.a += r.v * dt; let d = ((an - r.a) % TAU + TAU) % TAU; if (d > PI) d -= TAU; if (abs(d) < 0.05 + abs(r.v) * dt && abs(n.y - r.y) < 3.4) g.danno(26, n.pos, 'raggio'); return r.t < 7.5; });
-    },
-    obiettivi: g => fase === 1 ? A.filter(e => e.vivo).map(e => ({ p: e.pos, e: '' })) : nuc.vivo ? [{ p: [0, 0, 0], e: apre > 0.6 ? 'FUOCO SUL NUCLEO' : 'ATTENDI L’APERTURA', k: apre > 0.6 ? '#7dffb0' : '#ff8a70' }] : [],
-    disegna(g, sc) {
-      sc.metti('sala', FISSA, [0, 0, 0]); sc.metti('colonna', terna([sin(giro * 0.3), 0, cos(giro * 0.3)]), [0, 0, 0]); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + giro * 0.5, f = [sin(a), 0, cos(a)], su = i % 2 ? 1 : -1; sc.metti('petalo', terna(f), V.piu(V.per(f, apre * 5), [0, su, 0], apre * 25), 1); }
-      for (const q of piastre) sc.metti('piastra', terna([sin(q), 0, cos(q)]), [0, 0, 0], [40, 12, 40]); for (let i = 0; i < 48; i++) { const a = i / 48 * TAU + giro, h = i % 2 ? 23 : -23; sc.metti('blocco', terna([sin(a), 0, cos(a)]), [R * 0.86 * sin(a), h, R * 0.86 * cos(a)], [3.2, 1.6, 1.6], { tinta: [2.4, 1.6, 0.9] }); }
-      for (const r of raggi) { const p = q => [q * sin(r.a), r.y, q * cos(r.a)]; r.t < 1.3 ? sc.scia(p(14), p(120), 0.25, [1.6, 0.2, 0.2]) : (sc.scia(p(14), p(122), 1.9, [6, 0.6, 0.5]), sc.lampada(p(78), 16, [3, 0.4, 0.3])); } sc.lampada([0, 40, 0], 40, [1.2, 0.5, 0.15]); sc.lampada([0, -40, 0], 40, [1.2, 0.5, 0.15]);
-    }, stato: g => fase === 1 ? ['ACCOPPIATORI  ' + A.filter(e => !e.vivo).length + ' / ' + k, A.reduce((s, e) => s + 1 - max(0, e.hp) / e.hpMax, 0) / k, 'Colpisci i blocchi gialli attorno alla colonna'] : ['NUCLEO  ' + Math.ceil(100 * max(0, nuc.hp) / nuc.hpMax) + '%', max(0, nuc.hp) / nuc.hpMax, apre > 0.6 ? 'Il nucleo è aperto: spara!' : 'Nucleo chiuso: schiva e aspetta che si apra']
+    obiettivi: g => g.nemici.filter(e => e.tipo === 'nodo' && e.vivo && e.s > g.nave.s + 8).map(e => ({ p: e.centro, e: 'NODO' })), brano: g => ['corsa', g.nave.s / g.per.l], stato: g => g.nave.s < TR ? ['TRINCEA', g.nave.s / TR, 'Schiva ponti e raggi fino all’imbocco del tunnel'] : ['NODI  ' + presi + ' / ' + nodi + (persi ? '  ·  MANCATI ' + persi : ''), (g.nave.s - TR) / (g.per.l - TR), 'Colpisci le gemme gialle: spengono gli ostacoli']
   };
 }
 
@@ -158,8 +127,8 @@ function via() {
       const n = g.nave, { sc } = g; sc.trema = max(sc.trema, 0.16); for (let i = 0; i < 3; i++) { const q = g.per.a(n.s - caso(14, 34)), a = caso(TAU); sc.p(0, V.piu(V.piu(q.p, q.r, cos(a) * q.sz.w * 0.8), q.u, sin(a) * q.sz.h * 0.8), V.per(q.f, n.v * 0.98), caso(0.4, 0.8), 4, 12, [1, 1, 1]); }
       if ((tb -= dt) < 0) { tb = caso(0.16, 0.42); const q = g.per.a(n.s + caso(60, 230)), a = caso(TAU), p = V.piu(V.piu(q.p, q.r, cos(a) * q.sz.w * 0.95), q.u, sin(a) * q.sz.h * 0.95); sc.scoppio(p, caso(1.5, 3.4)); g.au.suona('scoppio', g.suonoDa(p)); for (let i = 0; i < 3; i++) g.rottame(p, V.piu(V.caso(18), V.meno(q.p, p), 0.6), caso(0.8, 2), true); } if ((tv -= dt) < 0) { tv = 6; g.au.suona('grande'); }
       if (n.s > g.per.l - 90) { this.fatto = true; g.vittoria(); }
-    }, stato: g => ['FUGGI', g.nave.s / g.per.l, 'Evita gli ostacoli fino all’uscita']
+    }, brano: g => ['fuga', g.nave.s / g.per.l], stato: g => ['FUGGI', g.nave.s / g.per.l, 'Evita gli ostacoli fino all’uscita']
   };
 }
-export const ATTI = [flotta, assedio, tunnel, reattore, via], NOMI = ['La flotta', 'L’assedio', 'La trincea', 'Il reattore', 'La fuga'];
-export const SCOPI = ['Attraversa la flotta nemica e raggiungi la stazione Nadir.', 'Distruggi i quattro generatori che tengono su lo scudo.', 'Percorri la trincea e il tunnel. Colpisci le gemme gialle.', 'Distruggi gli accoppiatori, poi colpisci il nucleo.', 'La stazione sta per esplodere. Esci in tempo.'];
+export const ATTI = [flotta, assedio, tunnel, () => reattore(luce, DENTRO), via], NOMI = ['La flotta', 'L’assedio', 'La trincea', 'Il reattore', 'La fuga'];
+export const SCOPI = ['Attraversa la flotta nemica e raggiungi la stazione Nadir.', 'Distruggi i quattro generatori che tengono su lo scudo.', 'Percorri la trincea e il tunnel. Colpisci le gemme gialle.', 'Vola attorno al nucleo: distruggi gli accoppiatori, colpisci il nucleo, esci.', 'La stazione sta per esplodere. Esci in tempo.'];

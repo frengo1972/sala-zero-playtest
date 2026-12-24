@@ -29,7 +29,7 @@ export class Quadro {
     if (n.bloccata) this.testo('SURRISCALDATO', mx, my + 48, '#ff6a50', 12); for (let i = 0; i < 4; i++) { c.fillStyle = i < n.missili ? '#58ffd8' : '#58ffd830'; c.fillRect(mx + r + 16, my - 13 + i * 7, 9, 4); }
     if (g.cmd.tocco) for (const d of g.cmd.dita.values()) if (d.lato === 'sx') { this.arco(d.x, d.y, 46, 0, TAU, '#ffffff44', 2); this.arco(d.x + g.cmd.guida[0] * 40, d.y - g.cmd.guida[1] * 40, 18, 0, TAU, '#c8fbffaa', 3); }
     if (g.missiliN.some(m => V.dist(m.pos, n.pos) < 200)) this.testo('MISSILE  ·  AVVITATI O ABBATTILO', w / 2, h * 0.2, t * 6 % 2 < 1 ? '#ff5068' : '#ffd0d0', 15);
-    if (n.rischio && t * 7 % 2 < 1.3) this.testo('QUOTA  ·  RISALI', w / 2, h * 0.2 + 22, '#ff8a70', 15);
+    if (n.rischio && t * 7 % 2 < 1.3) this.testo(g.reatt ? 'OSTACOLO  ·  VIRA' : 'QUOTA  ·  RISALI', w / 2, h * 0.2 + 22, '#ff8a70', 15);
     for (const s of g.scritte) { const e = s.t / s.d; c.globalAlpha = cl(4 * (1 - e)); this.testo(s.x, w / 2, h * (s.y || 0.3) - e * 18, s.k, s.s || 20); c.globalAlpha = 1; }
   }
   // Scudo a sinistra e scafo a destra, ad arco attorno alla nave: trasparenti se tutto va bene, accesi quando serve

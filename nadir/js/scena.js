@@ -4,6 +4,7 @@ import { Luce } from './motore/luce.js';
 import { Qualita } from './motore/qualita.js';
 import { V, prospettiva, cl, caso, TAU, tan, max, min, exp } from './mat.js';
 import { tutti, PASSO } from './modelli.js';
+import { modelliReattore } from './reattore.js';
 import { isolati } from './superficie.js';
 
 const RUMORE = `float h1(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -112,7 +113,7 @@ const NI = 24, MAXP = 3600;
 
 export class Scena {
   constructor(tela) {
-    this.tela = tela; const k = creaGL(tela); if (!k) throw new Error('WebGL2 assente'); this.k = k; this.gl = k.gl; this.maglie = {}; this.dati = tutti(isolati()); this.persa = false;
+    this.tela = tela; const k = creaGL(tela); if (!k) throw new Error('WebGL2 assente'); this.k = k; this.gl = k.gl; this.maglie = {}; this.dati = tutti({ ...isolati(), ...modelliReattore() }); this.persa = false;
     this.q = new Qualita(this.gl, { min: 0.4 }); this.part = []; this.scie = []; this.luci = []; this.cam = null; this.t = 0; this.velo = [0, 0, 0, 0]; this.aberra = 0; this.trema = 0;
     this.amb = { sole: V.norm([0.55, 0.42, -0.62]), soleK: [2.5, 2.25, 1.9], ambA: [0.10, 0.14, 0.2], ambB: [0.05, 0.035, 0.03], su: [0, 1, 0], nebbiaK: [0.01, 0.015, 0.03], nebbia: 0, buio: 1, pianeta: [...V.norm([-0.5, -0.3, 0.8]), 0.93], buco: [...V.norm([0.52, 0.2, 0.83]), 0.982] };
     this.crea(); seContestoPerso(tela, () => { this.persa = true; }, () => { this.crea(); this.persa = false; });

@@ -1,6 +1,7 @@
 // Nemici: caccia, difese fisse, incrociatori. Ogni colpo lascia fuoco nel punto preciso; chi muore precipita e si schianta.
 import { V, terna, rolla, giraTerna, inLocale, inMondo, caso, segno, cl, lerp, liscio, verso, sin, cos, abs, max, min, exp, PI, TAU } from './mat.js';
 import { dentro } from './tunnel.js';
+import { spintaSala, urtoSala } from './reattore.js';
 import { STAZ, TRINCEA } from './modelli.js';
 export const SCHEDE = { // vita, raggio utile al colpo, punti
   caccia: { hp: 30, r: 4.2, punti: 100 }, pesante: { hp: 90, r: 5.6, punti: 250 }, torretta: { hp: 56, r: 3.6, punti: 150 }, lancia: { hp: 72, r: 4, punti: 200 }, nodo: { hp: 64, r: 3.4, punti: 500 },
@@ -28,7 +29,7 @@ export class Nemico {
   }
   muori(p, d = [0, 0, 1]) {
     const { g } = this; this.stato = 'cade'; g.abbattuto(this);
-    if (this.fisso) { this.stato = 'rotto'; const c = this.centro, k = this.tipo === 'generatore' ? 9 : this.tipo === 'nucleo' ? 14 : this.tipo === 'accoppiatore' ? 5 : 2.4; g.sc.scoppio(c, k); g.au.suona(k > 4 ? 'grande' : 'scoppio', g.suonoDa(c)); for (let i = 0; i < 7; i++) g.rottame(c, V.piu(V.caso(caso(8, 30)), this.b.u, 12), caso(0.5, 1.6) * (k > 4 ? 2.4 : 1), true); this.hp = 0; return; }
+    if (this.fisso) { this.stato = 'rotto'; const c = this.centro, k = this.tipo === 'generatore' ? 9 : this.tipo === 'nucleo' ? 26 : this.tipo === 'accoppiatore' ? 8 : 2.4; g.sc.scoppio(c, k); g.au.suona(k > 4 ? 'grande' : 'scoppio', g.suonoDa(c)); for (let i = 0; i < 7; i++) g.rottame(c, V.piu(V.caso(caso(8, 30)), this.b.u, 12), caso(0.5, 1.6) * (k > 4 ? 2.4 : 1), true); this.hp = 0; return; }
     // Fuori controllo: ruota attorno al lato colpito, brucia, perde quota
     this.stato = 'cade'; this.tc = 0; const l = inLocale(this.b, this.pos, p); this.giro = (l[0] > 0 ? 1 : -1) * caso(3, 6.5); this.perso = l[0] > 0 ? 'S' : 'D'; g.rottame(this.pos, V.piu(V.piu(this.vel, this.b.r, l[0] > 0 ? -16 : 16), V.caso(6)), this.scala, true, this.tipo + this.perso, this.b); this.asse = V.norm(V.piu(this.b.f, V.caso(0.35))); this.vel = V.piu(this.vel, d, 9);
     g.sc.scoppio(p, 0.8, this.vel); g.au.suona('scoppio', g.suonoDa(p)); for (let i = 0; i < 4; i++) g.rottame(p, V.piu(this.vel, V.caso(16)), caso(0.5, 1.1), true);
@@ -65,7 +66,7 @@ export class Nemico {
       case 'nodo': sc.metti('nodo', b, pos, s, { ...o, emi: o.emi * (1 + 0.5 * sin(this.t * 5)) }); if (this.vivo) sc.lampada(this.centro, 9, [2, 0.8, 0.12]); break;
       case 'generatore': sc.metti('generatore', b, pos, s, o); if (this.vivo) sc.lampada(this.centro, 30, [2, 0.8, 0.12]); break;
       case 'accoppiatore': sc.metti('accoppiatore', b, pos, s, { ...o, emi: o.emi * (1 + 0.4 * sin(this.t * 6)) }); break;
-      case 'nucleo': { const k = 1 + 0.05 * sin(this.t * 9); if (this.vivo) sc.metti('nucleo', b, pos, 10 * k, { lampo: this.lampo * 0.3, brucia: null, emi: 0.8 + 0.5 * (1 - this.hp / this.hpMax) + 0.2 * sin(this.t * 13) }); sc.lampada(pos, 40, [3, 1.3, 0.4]); break; }
+      case 'nucleo': { const k = 1 + 0.05 * sin(this.t * 9); if (this.vivo) sc.metti('nucleo', b, pos, 10 * s * k, { lampo: this.lampo * 0.3, brucia: null, emi: 0.8 + 0.5 * (1 - this.hp / this.hpMax) + 0.2 * sin(this.t * 13) });  break; }
     }
     if (!this.fisso && this.vivo) { const c = inMondo(b, pos, [0, 0, (this.tipo === 'pesante' ? -3.6 : -1.9) * s]); sc.scia(c, V.piu(c, b.f, -(this.tipo === 'pesante' ? 4.4 : 3)), 0.5, [3.4, 0.35, 0.12]); }
   }
@@ -85,11 +86,11 @@ export const IA = {
   assalto: ({ x, y, dist = 210, resta = 14 }) => { let ds = 620; const f = caso(TAU); let mi = 2.2; return (e, dt) => { const via = e.t > resta; ds = via ? ds - 80 * dt : verso(ds, dist, 1.1 * dt); const a = e.t * 0.7 + f; suBinario(e, ds, x + 0.4 * sin(a), y + 0.25 * cos(a * 1.4), true, dt, 0.5 * cos(a)); raffica(e, dt, 60, 300, 4); if (ds < 330 && (mi -= dt) <= 0 && !via) { mi = caso(3.6, 5) * e.g.dif.cad; e.g.missileN(inMondo(e.b, e.pos, [segno() * 3, -0.8, 3]), e.b.f); } if (ds < -30) e.stato = 'via'; }; },
   // Volo libero: insegue, spara in avvicinamento, si sgancia, evita la superficie
   libero: ({ vel = 88 } = {}) => { let fase = 'attacco', tf = 0, meta = null, incl = 0; return (e, dt) => {
-    const { g } = e, n = g.nave.pos, d = V.meno(n, e.pos), D = V.lun(d), su = normale(e.pos), alt = altezza(e.pos); tf -= dt; if (e.superato > 0) { e.superato -= dt; const f = V.norm(V.mix(e.b.f, V.norm(V.piu(g.nave.b.f, su, 0.12)), cl(4 * dt))); e.b = terna(f, su); e.pos = V.piu(e.pos, f, vel * 1.7 * dt); if (alt < 40) e.pos = V.piu(e.pos, su, 40 * dt); fase = 'via'; tf = 1.2; meta = V.piu(V.piu(g.nave.pos, g.nave.b.f, 420), su, 40); return; }
+    const { g } = e, n = g.nave.pos, d = V.meno(n, e.pos), D = V.lun(d), sala = g.reatt, su = sala ? [0, 1, 0] : normale(e.pos), alt = sala ? 200 : altezza(e.pos); tf -= dt; if (e.superato > 0) { e.superato -= dt; const f = V.norm(V.mix(e.b.f, V.norm(V.piu(g.nave.b.f, su, 0.12)), cl(4 * dt))); e.b = terna(f, su); e.pos = V.piu(e.pos, f, vel * 1.7 * dt); if (alt < 40) e.pos = V.piu(e.pos, su, 40 * dt); fase = 'via'; tf = 1.2; meta = V.piu(V.piu(g.nave.pos, g.nave.b.f, 420), su, 40); return; }
     if (fase === 'attacco' && (D < 48 || tf < -9)) { fase = 'via'; tf = caso(1.8, 3); meta = V.piu(V.piu(e.pos, V.caso(200)), su, 70); } else if (fase === 'via' && tf < 0) fase = 'attacco';
-    let q = V.norm(fase === 'attacco' ? V.meno(g.anticipo(e.pos, 220, [0, 0, 0]), e.pos) : V.meno(meta, e.pos)); if (alt < 95) q = V.norm(V.piu(q, su, liscio(95, 40, alt) * 2.2)); if (alt > 420) q = V.norm(V.piu(q, su, -0.8));
-    const f0 = e.b.f, giro = V.croce(f0, q), an = Math.asin(cl(V.lun(giro))), mass = (1.05 + g.dif.liv * 0.18) * dt; let f = f0; if (an > 1e-3 || V.dot(f0, q) < 0) f = V.gira(f0, V.norm(V.lun(giro) > 1e-3 ? giro : e.b.u), min(V.dot(f0, q) < 0 ? PI : an, mass));
-    incl = verso(incl, cl(-V.dot(giro, su) * 2, -1.2, 1.2), 3 * dt); e.b = rolla(terna(f, su), incl); e.pos = V.piu(e.pos, f, (fase === 'via' ? vel * 1.15 : vel) * dt); if (alt < 7) e.pos = V.piu(e.pos, su, 7 - alt);
+    let q = V.norm(fase === 'attacco' ? V.meno(g.anticipo(e.pos, 220, [0, 0, 0]), e.pos) : V.meno(meta, e.pos)); if (alt < 95) q = V.norm(V.piu(q, su, liscio(95, 40, alt) * 2.2)); if (alt > 420) q = V.norm(V.piu(q, su, -0.8)); if (sala) { const w = spintaSala(V.piu(e.pos, e.b.f, 55)); if (V.lun(w) > 0.05) q = V.norm(V.piu(q, w, 1.6)); }
+    const f0 = e.b.f, giro = V.croce(f0, q), an = Math.asin(cl(V.lun(giro))), mass = (1.05 + g.dif.liv * 0.18 + (sala ? 0.5 : 0)) * dt; let f = f0; if (an > 1e-3 || V.dot(f0, q) < 0) f = V.gira(f0, V.norm(V.lun(giro) > 1e-3 ? giro : e.b.u), min(V.dot(f0, q) < 0 ? PI : an, mass));
+    incl = verso(incl, cl(-V.dot(giro, su) * 2, -1.2, 1.2), 3 * dt); e.b = rolla(terna(f, su), incl); e.pos = V.piu(e.pos, f, (fase === 'via' ? vel * 1.15 : vel) * dt); if (alt < 7) e.pos = V.piu(e.pos, su, 7 - alt); if (sala) { const N = urtoSala(e.pos, 5); if (N) { e.pos = V.piu(e.pos, N, 3); e.b = terna(V.piu(e.b.f, N, max(0, -V.dot(e.b.f, N)) * 1.2), su); } }
     if (fase === 'attacco' && D < 260 && D > 40 && V.dot(f, V.per(d, 1 / D)) > 0.965) { e.ds = 100; raffica(e, dt, 0, 1e3, e.tipo === 'pesante' ? 4 : 3); } if (e.tipo === 'pesante') { e.mi = (e.mi ?? 3) - dt; if (e.mi <= 0 && D < 320 && V.dot(f, V.per(d, 1 / D)) > 0.85) { e.mi = caso(5, 7) * g.dif.cad; g.missileN(inMondo(e.b, e.pos, [3, -0.8, 3]), f); } }
   }; }
 };

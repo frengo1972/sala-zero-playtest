@@ -2,7 +2,7 @@
 import { caso, cl } from './mat.js';
 import { Marcia } from './musica.js';
 export class Audio_ {
-  constructor() { this.acceso = true; this.ac = null; this.forza = 0; this.tema = 0; this.prox = 0; this.ultimi = {}; }
+  constructor() { this.acceso = true; this.ac = null; this.forza = 0; this.prox = 0; this.ultimi = {}; }
   avvia() {
     if (!this.ac) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const a = this.ac = new AC();
@@ -38,9 +38,9 @@ export class Audio_ {
       passa: () => this.soffio(500, 1500, 0.35, 0.55 * k, 'bandpass', pan), turbo: () => this.soffio(300, 1700, 0.8, 0.5, 'bandpass'), sirena: () => { for (let i = 0; i < 3; i++) this.tono(330, 520, 0.4, 0.16, 'sawtooth', 0, t + i * 0.5); }
     }; F[nome]?.();
   }
-  // Musica: un quarto alla volta, programmato in anticipo; `forza` 0-1 apre gli strati
-  musica(forza, tema = this.tema) {
-    if (!this.ac || this.ac.state !== 'running') return; this.marcia ||= new Marcia(this); this.forza += (forza - this.forza) * 0.02; if (tema !== this.tema) { this.tema = tema; this.marcia.b = 0; } const t0 = this.ac.currentTime; if (this.prox < t0) this.prox = t0 + 0.06;
-    while (this.prox < t0 + 0.3) { this.marcia.quarto(this.prox, forza < 0.25 ? forza : Math.max(this.forza, 0.3), tema); this.prox += this.marcia.battuta(tema); }
+  // Musica: un quarto alla volta, programmato in anticipo; `forza` 0-1 apre gli strati, `pr` 0-1 fa accelerare il brano
+  musica(forza, brano = 'marcia', pr = 0, subito = false) {
+    if (!this.ac || this.ac.state !== 'running') return; const m = this.marcia ||= new Marcia(this); this.forza += (forza - this.forza) * 0.02; m.scegli(brano, subito); const t0 = this.ac.currentTime; if (this.prox < t0) this.prox = t0 + 0.06;
+    while (this.prox < t0 + 0.3) this.prox += m.quarto(this.prox, forza < 0.25 ? forza : Math.max(this.forza, 0.3), pr);
   }
 }
