@@ -10,10 +10,6 @@ Origine `1300298`, giochi `2279f31`. Un pulsante in alto a destra (tasto N) nasc
 
 Prova automatica sulle pagine pubblicate, con Chromium in formato 390×844, 844×390 e 1280×720: con i comandi nascosti resta solo il pulsante, la scena riceve i tocchi e i comandi tornano tutti. Nessun errore in console. Da provare su telefoni fisici.
 
-### Nadir · 2.3.2
-
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=2.3.2) del 24 dicembre 2026, origine `fe6b600`, gioco `d13768e`. Istruzioni su una riga sottile in fondo allo schermo, disattivabili dal menu. Da provare su telefono fisico in orizzontale. Salvataggi compatibili con la 2.3.1.
-
 ### Cedimento · 0.2.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/cedimento/?v=0.2.0) del 24 dicembre 2026, origine `ad31546`. Simulatore di demolizioni con ventidue opere famose, nove strumenti e crolli calcolati. Provare la fluidità su telefono fisico, la difficoltà e i bilanci degli incarichi, l’audio e il secondo tocco per minare gli elementi interni. Serve WebGL2. Primo rilascio: nessun salvataggio precedente.
@@ -71,6 +67,14 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 [Gioca a Impero a luci rosse V2](https://frengo1972.github.io/sala-zero-playtest/impero-luci-rosse-v2/) e prova la classifica ospite. Il sito di test viene pubblicato dal ramo `playtest`. Le partite e i profili ospite di prova hanno chiavi di salvataggio dedicate.
 
 ## Esiti
+
+### Nadir 2.3.2 · rilasciata il 24 dicembre 2026
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=2.3.2) del 24 dicembre 2026, origine `fe6b600`, gioco `d13768e`. Istruzioni su una riga sottile in fondo allo schermo, disattivabili dal menu.
+
+Rilascio approvato dal proprietario. Prova automatica superata: missione completa in Cadetto, ripresa dagli atti 1-4, istruzioni e interruttore su telefono emulato 844×390, 667×375 e 390×844 e a 1280×720. Nessun errore del gioco in console.
+
+[Pubblicazione](https://frengo1972.github.io/sala-zero/nadir/?v=2.3.2) del 24 dicembre 2026 con commit `30c48f6`, stessi file. Salvataggi compatibili con la 2.3.1.
 
 ### Nadir 2.3.1 · rilasciata il 24 dicembre 2026
 
