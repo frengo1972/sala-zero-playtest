@@ -35,10 +35,6 @@ La verifica numerica ha rilevato circa 72 km/s per la pioggia e 680 km/s per il 
 
 Verificati con una prova numerica JavaScript il periodo di rotazione, la soglia di condensazione, la velocità di caduta, l’innesco e la fine dell’eruzione, il cambio di scenario, il reset e il salvataggio del diario. Su Chromium desktop sono state completate tutte e quattro le missioni nella 0.1.0. Nella 0.1.1 verificati accesso dall’indice, vista della pioggia a 390 px, passaggio al brillamento e riapertura del diario con le osservazioni precedenti. Nessun errore di console in queste prove. Su telefoni fisici resta da verificare la fluidità allo zoom massimo.
 
-### Tempeste di Giove · versione 0.2.3
-
-[Gioca a Tempeste di Giove](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=0.2.3) il 10 dicembre 2026 (lab `1c0c71e`, playtest `78c0d6b`). In Osservatorio aprire «Foto e simulazione» per vedere la simulazione accanto al ritaglio Hubble del 10 dicembre 2023 con centri allineati e scala approssimativamente uguale. Nel preset A–E sono stati ricalibrati la corsia scura d’ingresso, la scia e il pigmento. Da osservare al giorno zero e dopo qualche giorno simulato la compattezza del nucleo, il tratto in uscita e la leggibilità delle pieghe. Finestra affiancata verificata a 1280 e 390 px. Salvataggi compatibili.
-
 ### Orizzonte · versione 0.2.0
 
 [Gioca a Orizzonte](https://frengo1972.github.io/sala-zero-playtest/orizzonte/), aggiornata il 7 dicembre 2026 (lab `5ae8369`, playtest `d9fb295`; la 0.1.0 era lab `3a0f075`, playtest `aee1764`). Novità della 0.2.0: Osservatorio con il simulatore libero, menu di lato che lasciano visibile il buco nero, sezione “Come funziona” con matematica e laboratorio interattivo dei raggi. Salvataggi della 0.1.0 compatibili. Arcade per tutti (10+) attorno a un buco nero, con la luce calcolata sulle geodetiche di Schwarzschild in WebGL2. Quattro modalità a livelli: Orbita (6), Tiro curvo (8), Fionda (6), Sentinella (6). Pubblicati solo `orizzonte/index.html` e l’aggiornamento dell’indice. Salvataggio dedicato `orizzonte-v1-playtest`.
@@ -61,6 +57,17 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 [Gioca a Impero a luci rosse V2](https://frengo1972.github.io/sala-zero-playtest/impero-luci-rosse-v2/) e prova la classifica ospite. Il sito di test viene pubblicato dal ramo `playtest`. Le partite e i profili ospite di prova hanno chiavi di salvataggio dedicate.
 
 ## Esiti
+
+### Tempeste di Giove 1.0.0
+
+24 dicembre 2026 · [Gioco in prova](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=1.0.0) · origine `8a5895b`, gioco `f066143` · esito funzionale positivo, nessun blocco individuato su Chromium con WebGL2. Sostituisce la candidata 0.2.3.
+
+- Le nubi partono da una mappa Hubble del 5–6 gennaio 2024 e il calcolo va da 57,6° S a 57,6° N. Nuovi salti di 1 mese, 6 mesi, 1 anno e 5 anni, eventi delle fasce e diario di confronto con la foto.
+- Chromium con SwiftShader a 1280×720 in inglese e 390×844 in italiano: menu, Osservatorio, salto nel tempo, eventi, diario e foto senza errori in console. Provati tutti gli scenari e i livelli Bozza, Media e Alta.
+- Evoluzione lunga: in una replica delle stesse equazioni la Macchia resta tra 10.300 e 11.100 km di larghezza per 1380 giorni e deriva di 0,2–0,3° al giorno verso ovest. Hubble ha misurato 0,319°.
+- Esperimenti 2 e 3 completati. Esperimenti 1 e 4 provati per i primi 3 giorni simulati.
+- Salvataggi compatibili: le stelle restano nella chiave `tempeste-di-giove-v1`, in prova con il suffisso `-playtest`.
+- Da provare: fluidità su telefoni e schede grafiche reali, livello Massima, durata dei salti di anni.
 
 ### Burrasca 1.0.0
 
