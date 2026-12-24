@@ -4,6 +4,12 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Vortice · 0.1.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/vortice/?v=0.1.0) del 24 dicembre 2026, origine `bc54e16`, gioco `23e29c0`. Simulatore di tornado: sette uscite in fuoristrada e un Osservatorio con dodici parametri. Provare fluidità e leve su telefono fisico, audio, difficoltà delle uscite e aspetto del vortice. Serve WebGL2. Primo rilascio: nessun salvataggio precedente.
+
+Prova automatica con Chromium: le sette uscite si completano con i comandi del giocatore e il pulsante che nasconde i comandi funziona su telefono e computer.
+
 ### Buco nero condiviso · 24 dicembre 2026
 
 [Orizzonte 0.4.0](https://frengo1972.github.io/sala-zero-playtest/orizzonte/?v=0.4.0) e [Atlante cosmico 0.1.14](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.14), origine `0133072`, giochi `ea313f9`. Sostituiscono la 0.3.1 e la 0.1.12.1. Lo stesso calcolo disegna il buco nero nei due giochi: in Atlante l'anello di luce non è più seghettato e le stelle hanno i loro colori, in Orizzonte l'immagine non cambia. Salvataggi compatibili.
