@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14130f">
+<meta name="game-version" content="0.2.0">
+<meta name="description" content="Simulatore di demolizioni: ventidue palazzi, monumenti, grattacieli, stadi e ponti famosi da far cadere con strumenti diversi. Rotture e crolli sono calcolati dalla fisica.">
+<title>Cedimento · Sala Zero</title>
+<link rel="stylesheet" href="css/stile.css">
+</head>
+<body class="carica">
+<canvas id="scena" tabindex="0" aria-label="Scena in tre dimensioni. Trascina per girare intorno, tocca per scegliere il punto."></canvas>
+
+<main id="menu" hidden>
+  <header><h1>Cedimento</h1><p>Ventidue strutture vere. Ogni crollo è calcolato, nessuno è preparato.</p>
+    <div class="scelta" role="group" aria-label="Modalità"><button id="m-sfide" aria-pressed="true">Incarichi</button><button id="m-lab" aria-pressed="false">Laboratorio</button></div></header>
+  <ol id="elenco"></ol>
+  <footer><button id="b-come">Come funziona</button><label>Grafica <select id="s-qual"><option value="0">Leggera</option><option value="1">Media</option><option value="2">Alta</option></select></label><a href="../">Sala Zero</a></footer>
+</main>
+
+<section id="gioco" hidden>
+  <div id="alto"><button id="b-esci" aria-label="Torna all’elenco">‹</button><div id="titolo"><h2 id="t-nome"></h2><p id="t-luogo"></p></div>
+    <div id="viste"><button id="b-sforzi" aria-pressed="false">Sforzi</button><button id="b-vista">Visuale</button><button id="b-audio" aria-pressed="true">Audio</button></div></div>
+  <div id="obiettivi"></div>
+  <p id="avviso" role="status"></p>
+  <div id="basso">
+    <div id="tempo"><button id="b-pausa">Pausa</button><button id="b-lento">Velocità 1×</button><button id="b-rivedi" disabled>Rivedi</button><button id="b-ripeti">Ricomincia</button></div>
+    <div id="strumenti" role="group" aria-label="Strumenti"></div>
+    <div id="regola"><p id="r-testo"></p><label for="r-par"><span id="r-nome"></span><output id="r-val"></output></label><input id="r-par" type="range"><div id="r-carichi" hidden><label for="r-rit"><span>Ritardo tra le cariche</span><output id="o-rit"></output></label><input id="r-rit" type="range" min="0" max="1000" step="25" value="150"></div>
+      <div class="azioni"><button id="b-piano" hidden>Tutto il piano</button><button id="b-togli" hidden>Togli</button><button id="b-applica" class="primo" disabled>Applica</button></div></div>
+  </div>
+</section>
+
+<section id="esito" class="foglio" hidden role="dialog" aria-labelledby="e-titolo"><h2 id="e-titolo"></h2><ul id="e-voci"></ul><p id="e-misure"></p><p id="e-nota"></p><div class="azioni"><button id="e-rivedi">Rivedi il crollo</button><button id="e-ripeti">Riprova</button><button id="e-avanti" class="primo">Prossimo incarico</button></div></section>
+
+<section id="come" class="foglio" hidden role="dialog" aria-labelledby="c-titolo"><h2 id="c-titolo">Come funziona</h2>
+  <p>Ogni opera è divisa in centinaia di blocchi con massa e resistenza dei materiali veri, uniti da collegamenti che si deformano, si snervano e si spezzano. Prima di cominciare il gioco calcola come il peso si distribuisce. Quando togli un sostegno, il peso cerca un’altra strada: se la trova l’opera resta in piedi, altrimenti cede.</p>
+  <ul><li>Trascina per girare intorno, con due dita o con la rotella ti avvicini, con il tasto destro ti sposti.</li><li>Tocca l’opera per scegliere il punto, regola la quantità e premi <b>Applica</b>.</li><li>Con le cariche, tocca di nuovo lo stesso punto per scegliere l’elemento che sta dietro.</li><li><b>Sforzi</b> colora ogni blocco: blu è scarico, rosso è vicino alla rottura.</li><li>Tasti: <kbd>1</kbd>–<kbd>9</kbd> strumenti, <kbd>Invio</kbd> applica, <kbd>Spazio</kbd> pausa, <kbd>S</kbd> sforzi, <kbd>V</kbd> visuale, <kbd>R</kbd> ricomincia, frecce per girare.</li></ul>
+  <h3>Quanto è vero</h3>
+  <p>Forma, altezze, luci e pesi vengono da misure pubbliche. La struttura interna è semplificata e gli esiti sono inventati: non descrivono il comportamento reale di queste opere. I giunti sono un poco più elastici del vero, e i blocchi a secco del Pont du Gard hanno una piccola resistenza a trazione che sostituisce l’incastro tra le pietre. Se il calcolo è pesante la scena rallenta, ma non cambia. Nel gioco tutte le opere sono vuote e le auto sono radiocomandate.</p>
+  <h3>Crediti</h3><p>Onda d’urto secondo Kinney e Graham; resistenza al fuoco secondo gli Eurocodici 2 e 3; metodo degli elementi applicati. Grafica con three.js, licenza MIT (<a href="js/vendor/three-LICENSE.txt">testo</a>). Modelli, texture e suoni sono generati dal codice.</p>
+  <div class="azioni"><button id="c-chiudi" class="primo">Chiudi</button></div></section>
+
+<div id="velo"><b id="v-nome">Cedimento</b><p id="v-stato" role="status">Preparo la struttura…</p></div>
+<noscript>Cedimento ha bisogno di JavaScript e di una scheda grafica con WebGL2.</noscript>
+<script type="module" src="js/gioco.js"></script>
+</body>
+</html>
