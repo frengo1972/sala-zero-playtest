@@ -58,6 +58,16 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 ## Esiti
 
+### Burrasca 1.1.0
+
+24 dicembre 2026 · [Gioco in prova](https://frengo1972.github.io/sala-zero-playtest/burrasca/?v=1.1.0) · origine `a59679c`, gioco `8d1aed7` · esito funzionale positivo, nessun blocco individuato su Chromium con WebGL2.
+
+- Motovedetta rimodellata, con vernice consumata, scritte, ruggine, vetri trasparenti e ombre di contatto. Fulmine con canale ramificato, più colpi nello stesso percorso, luce nelle nubi e riflesso sul mare. Corretti il titolo tagliato nel menu su schermo largo e il salto della barca quando si cambia mare nell’Osservatorio.
+- Prima missione completata da tastiera con tre stelle, pausa, salvataggio e seconda missione aperta dopo la ricarica. Leve touch a 844×390. Schermate a 390×844, 844×390 e 1280×720. Nessun errore in console.
+- Fisica della barca e missioni invariate. I salvataggi della 1.0.0 restano validi.
+- Con «Riduci il movimento della camera» il fulmine ha un solo lampo, senza sfarfallio.
+- Restano da provare fluidità e tempi di avvio su telefoni e computer reali: la barca è più pesante della 1.0.0 e il rendering software non dà una misura attendibile.
+
 ### Tempeste di Giove 1.0.0
 
 24 dicembre 2026 · [Gioco in prova](https://frengo1972.github.io/sala-zero-playtest/tempeste-di-giove/?v=1.0.0) · origine `8a5895b`, gioco `f066143` · esito funzionale positivo, nessun blocco individuato su Chromium con WebGL2. Sostituisce la candidata 0.2.3.
