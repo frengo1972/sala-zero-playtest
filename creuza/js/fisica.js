@@ -12,7 +12,7 @@ export class Corsa {
   azzeraStat() { this.stat = { vmax: 0, gmax: 0, aria: 0, salto: 0, fondoAnt: 0, fondoPost: 0, usoAnt: 0, usoPost: 0, stall: 0, urti: 0, slitta: 0, tempoAnt: new Float32Array(10), tempoPost: new Float32Array(10), campioni: [] }; }
   metti(s, n, v) {
     const { b, pista } = this, z = pista.quota(s, n), p = pista.val(pista.pend, s);
-    Object.assign(this, { s, n, v, w: 0, psi: 0, pie: 0, vpie: 0, zf: z + p * b.a + b.raggio, zr: z - p * b.b + b.raggio, vzf: 0, vzr: 0, zb: z + .62, vzb: v * p, th: Math.atan(p), vth: 0, l: 0, vl: 0, Nf: b.M * g * .45, Nr: b.M * g * .55, caduta: null, terra: true, volo: 0, bucata: this.bucata || 0, disco: this.disco || 40, fiato: 1, scossa: 0, sc2: 0, ax: 0, ay: 0, acc: 0, scivola: 0, sterzo: 0, giri: this.giri || 0, urto: 0, colpo: 0, spinta: 0, carica: 0, mollaPrima: 0, Ffreno: 0, mTet: undefined, mNf: undefined, mNr: undefined, vzu: undefined, hf0: undefined, hr0: undefined, eventi: this.eventi || [], xf: 0, xr: 0, slitF: 0, slitR: 0, vzl: 0 });
+    Object.assign(this, { s, n, v, w: 0, psi: 0, pie: 0, vpie: 0, zf: z + p * b.a + b.raggio, zr: z - p * b.b + b.raggio, vzf: 0, vzr: 0, zb: z + .62, vzb: v * p, th: Math.atan(p), vth: 0, l: 0, vl: 0, Nf: b.M * g * .45, Nr: b.M * g * .55, caduta: null, terra: true, volo: 0, bucata: this.bucata || 0, disco: this.disco || 40, fiato: 1, scossa: 0, sc2: 0, ax: 0, ay: 0, acc: 0, scivola: 0, sterzo: 0, giri: this.giri || 0, urto: 0, colpo: 0, spinta: 0, tira: 0, forzaS: 0, carica: 0, mollaPrima: 0, Ffreno: 0, mTet: undefined, mNf: undefined, mNr: undefined, vzu: undefined, hf0: undefined, hr0: undefined, eventi: this.eventi || [], xf: 0, xr: 0, slitF: 0, slitR: 0, vzl: 0 });
     // sospensioni già affondate sotto il peso
     this.Lf = .62 + b.ant.T - b.raggio; this.Lr = .62 + b.post.T - b.raggio;
     this.xf = b.ant.T * b.c.affAnt / 100; this.xr = b.post.T * b.c.affPost / 100;
@@ -44,8 +44,8 @@ export class Corsa {
     const Ff = this.sosp(b.ant, xf, vf), Fr = this.sosp(b.post, xr, vr); this.xf = xf; this.xr = xr;
     // gambe: molla attorno alla posizione d'attacco, più la spinta di chi salta. l > 0 = gambe raccolte
     const mu = b.kgUomo, voluto = c.molla > 0 ? .16 * c.molla : 0; this.carica = lim((this.carica || 0) + (c.molla > 0 ? dt * 3 : -dt * 7), 0, 1);
-    if (this.mollaPrima > 0 && !c.molla && this.terra) this.spinta = .15; this.mollaPrima = c.molla; if (this.spinta > 0) this.spinta -= dt;
-    let Fg = mu * g + 4300 * (this.l - voluto) + (this.vl > 0 ? 720 : 520) * this.vl; if (this.spinta > 0) Fg += 1150 * Math.min(1, this.spinta / .05); if (this.l > .36) Fg += (this.l - .36) * 60000; if (this.l < -.1) Fg += (this.l + .1) * 9000; Fg = Math.max(-500, Fg);
+    if (this.mollaPrima > 0 && !c.molla && this.terra) { this.spinta = .16; this.forzaS = .45 + 1.05 * this.carica; } this.mollaPrima = c.molla; if (this.spinta > 0 && (this.spinta -= dt) <= 0) this.tira = .24; else if (this.tira > 0) this.tira -= dt;
+    let Fg = mu * g + 4300 * (this.l - voluto) + (this.vl > 0 ? 720 : 520) * this.vl; if (this.spinta > 0) Fg += 1700 * this.forzaS * Math.min(1, this.spinta / .05); if (this.l > .36) Fg += (this.l - .36) * 60000; if (this.l < -.1) Fg += (this.l + .1) * 9000; Fg = Math.max(-500, Fg); if (this.tira > 0 && this.vzb < this.vzu + .3) Fg = -880 * this.forzaS; // braccia e piedi si portano su la bici: il corpo sta già salendo
     // baricentro: in discesa e in frenata il ciclista arretra, ma solo fino a dove arriva
     const pesa = Nf + Nr > 80, frena = -this.ax, avanti = lim(-sx * b.alto + frena / g * 0, -.6, .6), arretra = lim(avanti * .95 + Math.max(0, frena) * .024 - c.avanti * .1, -.14, .32), xu = avanti - arretra;
     const mb = b.mTel, Iy = 7.5 * b.stabile; let azb = (Ff + Fr - Fg) / mb - g, M = Ff * b.a - Fr * b.b - Fg * xu - this.vth * (pesa ? 95 : 40);
@@ -72,12 +72,14 @@ export class Corsa {
     const cad = this.v / b.sviluppo * 60; let P = 0; if (c.pedala > 0 && terra && cad < 128) { P = (this.fiato > .02 ? 980 : 320) * c.pedala * lim((128 - cad) / 22, 0, 1); this.fiato = Math.max(0, this.fiato - dt * .06 * c.pedala); } else this.fiato = Math.min(1, this.fiato + dt * .05); this.cadenza = P ? cad : 0;
     const Ft = P ? Math.min(P / Math.max(1.5, this.v), 520, Pr * .9) : 0, CdA = P ? .5 : c.molla ? .40 : .46;
     const Fr0 = (Nf * fondoF.crr * b.gAnt.crr * (buca === 1 ? 5 : 1) + Nr * fr.crr * b.gPost.crr * (buca === 2 ? 5 : 1)) * lim(this.v, 0, 1);
-    let Fx = Ft - Bf - Br - Fr0 - .6 * CdA * this.v * this.v - Nf * pf - Nr * pr; const ax = Fx / b.mEq; this.ax += (ax - this.ax) * Math.min(1, dt * 14); this.v = Math.max(0, this.v + ax * dt);
+    let Fx = Ft - Bf - Br - Fr0 - .6 * CdA * this.v * this.v - Nf * pf - Nr * pr;
+    // pompare: distendere le gambe quando la strada preme verso l'alto trasforma il lavoro muscolare in velocità
+    if (terra && this.vl < 0 && Fg > mu * g) Fx += Math.min(260, .5 * (Fg - mu * g) * -this.vl / Math.max(3, this.v)); const ax = Fx / b.mEq; this.ax += (ax - this.ax) * Math.min(1, dt * 14); this.v = Math.max(0, this.v + ax * dt);
     if (!terra) { this.volo += dt; } else { if (this.volo > .12) { const vz = Math.abs(this.vzu - (this.v * pista.val(pista.pend, this.s))); this.evento('atterra', Math.min(1, vz / 6)); S.aria += this.volo; S.salto = Math.max(S.salto, this.volo * this.v); if (Math.abs(this.th - Math.atan(pista.val(pista.pend, this.s))) > .95) this.cade('muso'); } this.volo = 0; } this.terra = terra;
     if (Math.abs(this.th - Math.atan(pista.val(pista.pend, this.s))) > 1.25) this.cade('ribaltato');
     // --- piega e curva
     const e = .25, ban = (pista.quota(this.s, this.n + e) - pista.quota(this.s, this.n - e)) / (2 * e), aBase = this.v * this.v * K * co, av = Math.max(3, this.v);
-    const rif = this.aiuto * (aBase * 1.0 - this.psi * av * 2.6 - this.w * .5), manuale = c.sterzo * Math.min(9.4, 1.2 + av * av * .42) * (1 - .45 * this.aiuto); let chiesto = manuale + rif + trema * 14 * Math.sin(this.t * 5.3 + Math.sin(this.t * 3.1) * 2);
+    const rif = this.aiuto * (aBase * 1.0 - this.psi * av * 2.6 - this.w * .5), manuale = c.sterzo * Math.min(9.4, 1.2 + av * av * .42) * (1 - .36 * this.aiuto); let chiesto = manuale + rif + trema * 14 * Math.sin(this.t * 5.3 + Math.sin(this.t * 3.1) * 2);
     const riserva = (Pf * Math.sqrt(Math.max(.04, 1 - (Bf / (Pf + 1)) ** 2)) + Pr * Math.sqrt(Math.max(.04, 1 - ((Br + Ft) / (Pr + 1)) ** 2)) * (bloccaP ? .55 : 1)) / b.M, spal = -ban * g, tetto = riserva * (1 + Math.min(.8, Math.abs(ban * this.ay) / g));
     if (this.tieni) { const m = .93 * (this.mTet = (this.mTet ?? tetto) + (tetto - (this.mTet ?? tetto)) * Math.min(1, dt * 7)); chiesto = lim(chiesto, spal - m, spal + m); }
     const minR = this.v * this.v / 2.1; chiesto = lim(chiesto, -minR - .5, minR + .5);
