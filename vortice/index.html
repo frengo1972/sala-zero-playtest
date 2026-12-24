@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15181a">
+<meta name="game-version" content="0.1.0">
+<meta name="description" content="Simulatore di tornado: vento, pressione e nube calcolati dalle formule della fisica. Insegui il vortice, posa le sonde e avvisa le fattorie.">
+<title>Vortice · Sala Zero</title>
+<link rel="stylesheet" href="css/stile.css">
+</head>
+<body class="carica">
+<canvas id="scena" aria-label="Tornado simulato in tempo reale"></canvas>
+
+<section id="avvio" class="pieno"><h1>Vortice</h1><p id="stato" role="status">Preparo la pianura…</p><div class="barra"><i id="avanza"></i></div></section>
+
+<nav id="menu" class="menu" hidden>
+  <h1>Vortice</h1>
+  <p class="sotto">Un tornado calcolato dalle sue formule. Il vento che vedi è lo stesso che piega l’erba e strappa i tetti.</p>
+  <button class="primo" data-vai="missioni">Inseguimento</button>
+  <button data-vai="libero">Osservatorio</button>
+  <button data-vai="come">Come funziona</button>
+  <div class="riga"><button data-vai="opzioni">Opzioni</button><a href="../">Sala Zero</a></div>
+</nav>
+
+<section id="missioni" class="foglio" hidden aria-labelledby="t-miss">
+  <header><h2 id="t-miss">Inseguimento</h2><button class="chiudi" data-vai="menu" aria-label="Torna al menu">×</button></header>
+  <ol id="elenco"></ol>
+  <p class="nota"><kbd>W</kbd> <kbd>S</kbd> gas e freno, <kbd>A</kbd> <kbd>D</kbd> sterzo, <kbd>Spazio</kbd> posa una sonda, <kbd>C</kbd> cambia visuale, <kbd>M</kbd> ingrandisce la mappa, <kbd>N</kbd> nasconde i comandi, <kbd>Esc</kbd> mette in pausa.</p>
+  <p class="nota">È un gioco. Con un tornado vero si va subito al riparo, mai in auto verso il vortice.</p>
+</section>
+
+<section id="hud" hidden>
+  <ul id="scopi"></ul>
+  <button id="b-pausa" aria-label="Pausa">Ⅱ</button><span id="b-comandi"></span><button id="b-vista">Visuale</button>
+  <div id="dati"><p><b id="h-vel">0</b> km/h</p><p><b id="h-vento">0</b> km/h di vento</p><p id="p-stato"><b id="h-stato">100%</b> mezzo</p></div>
+  <button id="b-mappa" aria-label="Ingrandisci la mappa"><canvas id="mappa" width="400" height="400"></canvas></button>
+  <button id="b-sonda">Sonda <b id="h-sonde">3</b></button>
+  <p id="avviso" role="status"></p>
+  <div id="leva-t" class="leva oriz" aria-label="Sterzo"><i></i></div><div id="leva-g" class="leva vert" aria-label="Gas e freno"><i></i></div>
+</section>
+
+<section id="pausa" class="finestra" hidden><h2>In pausa</h2><button class="primo" id="riprendi">Riprendi</button><button id="ripeti">Ricomincia</button><button data-vai="opzioni" data-torna="pausa">Opzioni</button><button data-vai="missioni">Esci dall’uscita</button></section>
+<section id="esito" class="finestra larga" hidden><h2 id="e-titolo"></h2><p id="e-stelle"></p><p id="e-testo"></p><canvas id="e-grafico" width="880" height="300" aria-label="Vento e pressione registrati dalla sonda migliore"></canvas><div class="riga"><button class="primo" id="e-avanti">Prossima uscita</button><button id="e-ripeti">Ripeti</button><button data-vai="missioni">Elenco</button></div></section>
+
+<aside id="libero" class="lato" hidden aria-labelledby="t-lib">
+  <header><h2 id="t-lib">Osservatorio</h2><button class="chiudi" data-vai="menu" aria-label="Torna al menu">×</button></header>
+  <div class="corpo">
+    <div id="pronti" class="gruppo"></div>
+    <div class="gruppo" id="viste"><button data-vista="attorno" aria-pressed="true">Attorno</button><button data-vista="terra">Da terra</button><button data-vista="fattoria">Fattoria</button><button data-vista="occhio">Nell’occhio</button><button data-vista="insegui">Auto</button></div>
+    <details open><summary>Vortice</summary>
+      <label>Vento massimo a 10 m <output id="o-V"></output><input id="s-V" type="range" min="20" max="115" step="1"></label>
+      <label>Raggio del vento massimo <output id="o-rm"></output><input id="s-rm" type="range" min="1.2" max="2.85" step="0.01"></label>
+      <label>Rapporto di swirl <output id="o-S"></output><input id="s-S" type="range" min="0.25" max="2" step="0.05"></label>
+      <label>Avanzamento <output id="o-vt"></output><input id="s-vt" type="range" min="0" max="28" step="0.5"></label>
+      <label>Inclinazione <output id="o-tilt"></output><input id="s-tilt" type="range" min="0" max="45" step="1"></label>
+    </details>
+    <details><summary>Aria e suolo</summary>
+      <label>Temperatura <output id="o-T"></output><input id="s-T" type="range" min="12" max="38" step="0.5"></label>
+      <label>Punto di rugiada <output id="o-Td"></output><input id="s-Td" type="range" min="4" max="27" step="0.5"></label>
+      <label>Terra che si solleva <output id="o-polvere"></output><input id="s-polvere" type="range" min="0" max="1" step="0.05"></label>
+      <label>Pioggia <output id="o-pioggia"></output><input id="s-pioggia" type="range" min="0" max="1" step="0.05"></label>
+    </details>
+    <details><summary>Luce e nube</summary>
+      <label>Altezza del sole <output id="o-alt"></output><input id="s-alt" type="range" min="-3" max="70" step="0.5"></label>
+      <label>Direzione del sole <output id="o-az"></output><input id="s-az" type="range" min="0" max="355" step="5"></label>
+      <label>Ampiezza della nube <output id="o-estesa"></output><input id="s-estesa" type="range" min="0.5" max="1.5" step="0.05"></label>
+    </details>
+    <div class="gruppo"><button id="vita" aria-pressed="false">Ciclo di vita</button><button id="lento" aria-pressed="false">Rallenta 4×</button><button id="fulmina">Fulmine</button><button id="ripara">Ricostruisci</button></div>
+    <table><caption>Misurato sul campo di vento simulato</caption>
+      <tr><th>Vento massimo a 10 m</th><td id="m-v"></td></tr><tr><th>Calo di pressione al centro</th><td id="m-p"></td></tr><tr><th>Base della nube</th><td id="m-h"></td></tr><tr><th>Punta dell’imbuto</th><td id="m-i"></td></tr><tr><th>Vortici secondari</th><td id="m-n"></td></tr><tr><th>Pezzi di edifici strappati</th><td id="m-d"></td></tr></table>
+    <p class="nota">Vento (giallo) e pressione (azzurro) a 10 m, dal centro verso l’esterno</p><canvas id="profilo" width="560" height="190"></canvas>
+  </div>
+</aside>
+
+<section id="come" class="foglio largo" hidden aria-labelledby="t-come"><header><h2 id="t-come">Come funziona</h2><button class="chiudi" data-vai="menu" aria-label="Torna al menu">×</button></header><div id="c-corpo"></div></section>
+
+<section id="opzioni" class="finestra" hidden><h2>Opzioni</h2>
+  <label>Volume <input id="op-vol" type="range" min="0" max="1" step="0.05"></label>
+  <label>Dettaglio <select id="op-q"><option value="auto">Automatico</option><option value="bassa">Basso</option><option value="media">Medio</option><option value="alta">Alto</option></select></label>
+  <label class="spunta"><input id="op-sug" type="checkbox"> Mostra i suggerimenti in basso</label>
+  <label class="spunta"><input id="op-mov" type="checkbox"> Riduci movimento e lampi</label>
+  <button class="primo" id="op-ok">Fatto</button></section>
+<script type="module" src="js/gioco.js"></script>
+</body>
+</html>
