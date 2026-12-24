@@ -4,10 +4,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Vortice · 0.2.0
-
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/vortice/?v=0.2.0) del 24 dicembre 2026, origine `428634c`, gioco `f102c61`. Fattoria, alberi, auto ed erba rifatti; il tornado non cambia. Provare aspetto degli oggetti da vicino, fluidità e leve su telefono fisico, audio e difficoltà delle uscite. Serve WebGL2. I salvataggi della 0.1.0 restano validi.
-
 ### Buco nero condiviso · 24 dicembre 2026
 
 [Orizzonte 0.4.0](https://frengo1972.github.io/sala-zero-playtest/orizzonte/?v=0.4.0) e [Atlante cosmico 0.1.14](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.14), origine `0133072`, giochi `ea313f9`. Sostituiscono la 0.3.1 e la 0.1.12.1. Lo stesso calcolo disegna il buco nero nei due giochi: in Atlante l'anello di luce non è più seghettato e le stelle hanno i loro colori, in Orizzonte l'immagine non cambia. Salvataggi compatibili.
@@ -77,6 +73,14 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 [Gioca a Impero a luci rosse V2](https://frengo1972.github.io/sala-zero-playtest/impero-luci-rosse-v2/) e prova la classifica ospite. Il sito di test viene pubblicato dal ramo `playtest`. Le partite e i profili ospite di prova hanno chiavi di salvataggio dedicate.
 
 ## Esiti
+
+### Vortice 0.3.0 · rilasciata il 24 dicembre 2026
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/vortice/?v=0.3.0) del 24 dicembre 2026, origine `7f1b17a`, gioco `2051ea0`. Simulatore di tornado: nubi, imbuto e luce rifatti confrontandoli con foto reali.
+
+Rilascio approvato dal proprietario. Prova automatica superata: sette uscite su sette portate a termine, comandi nascosti e riportati, avvio a 1280×720 e su telefono emulato 844×390, nessun errore in console. Non ancora provati: telefoni fisici e audio.
+
+[Pubblicazione](https://frengo1972.github.io/sala-zero/vortice/?v=0.3.0) del 24 dicembre 2026 con commit `02fccb7`, stessi file. Serve WebGL2. I salvataggi delle versioni di prova restano validi in playtest.
 
 ### Nadir 2.3.2 · rilasciata il 24 dicembre 2026
 
