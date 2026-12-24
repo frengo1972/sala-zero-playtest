@@ -58,6 +58,16 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 ## Esiti
 
+### Burrasca 1.2.0
+
+24 dicembre 2026 · [Gioco in prova](https://frengo1972.github.io/sala-zero-playtest/burrasca/?v=1.2.0) · origine `5d7aa91`, gioco `8ebeaec` · esito funzionale positivo, nessun blocco individuato su Chromium con WebGL2.
+
+- Collisioni tra scafo, zattera, naufraghi e boa. In 12 prove con la zattera (prua, mascone, fianco e poppa, vento 9,5, 19 e 30 m/s) la compenetrazione massima è 7 cm in un solo fotogramma. Senza collisioni arrivava a 1,7 m. Oltre 2,5 m/s con la zattera o 1,5 m/s con una persona si perdono secondi.
+- Indicatore della potenza dei motori, con avanti, indietro, comando dato, motori spenti e getti fuori dall'acqua.
+- Tutte e sette le missioni completate da un pilota automatico con la fisica del gioco. In «Lo squarcio» il primo pilota ha esaurito il tempo girando attorno a un naufrago; con una rotta migliore la missione riesce.
+- Nel browser: prima missione completata da tastiera con tre stelle, pausa, salvataggio e seconda missione aperta dopo la ricarica. Leva del gas touch a 844×390, schermate a 390×844 e 1280×720. Nessun errore in console.
+- I salvataggi precedenti restano validi. Restano da provare i telefoni reali.
+
 ### Burrasca 1.1.0
 
 24 dicembre 2026 · [Gioco in prova](https://frengo1972.github.io/sala-zero-playtest/burrasca/?v=1.1.0) · origine `a59679c`, gioco `8d1aed7` · esito funzionale positivo, nessun blocco individuato su Chromium con WebGL2.
