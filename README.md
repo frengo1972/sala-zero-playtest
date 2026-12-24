@@ -8,9 +8,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/cedimento/?v=0.2.0) del 24 dicembre 2026, origine `ad31546`. Simulatore di demolizioni con ventidue opere famose, nove strumenti e crolli calcolati. Provare la fluidità su telefono fisico, la difficoltà e i bilanci degli incarichi, l’audio e il secondo tocco per minare gli elementi interni. Serve WebGL2. Primo rilascio: nessun salvataggio precedente.
 
-### Nadir · 2.1.0
+### Nadir · 2.2.0
 
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=2.1.0) del 24 dicembre 2026, origine `c80302b`, gioco `0cef27e`. Sostituisce la 2.0.0 (`e1f1914`): tornano la stazione con la trincea equatoriale e le bocche arancioni, caccia e incrociatori hanno forme nuove, le flotte combattono sullo sfondo. Provare la corsa nella trincea (`?atto=3`), la difficoltà dei tre livelli, i suoni e i comandi a due pollici su telefono fisico. Serve WebGL2. Salvataggi compatibili con la 2.0.0.
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=2.2.0) del 24 dicembre 2026, origine `e721ac4`, gioco `d50d595`. Sostituisce la 2.1.0 (`0cef27e`): stazione quasi sei volte più grande con superficie dettagliata e collisioni, nave nuova, tre velocità, manovra diversiva, radar, specchio con i nemici alle spalle, scudo e scafo attorno alla nave, marcia orchestrale originale, buco nero sullo sfondo. Provare la difficoltà del reattore (`?atto=4`), il livello Asso, la musica e i comandi su telefono fisico in orizzontale. Serve WebGL2. Salvataggi compatibili con la 2.1.0.
 
 ### GULP · 1.0.0
 
