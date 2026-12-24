@@ -290,18 +290,304 @@ const P={
   }
 };
 
+// motore:inizio gl luce qualita ciclo salva
+// Sala Zero, motore 1.0.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+const Motore = (() => {
+let creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Luce, Qualita, ciclo, archivio;
+// --- gl
+{
+// Contesto WebGL2, programmi, tessiture e bersagli. Stessa forma delle funzioni nate in Burrasca.
+const TESTA = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler3D;\n';
+
+// Le estensioni valgono finché vive il contesto: dopo una perdita vanno richieste di nuovo.
+function estensioni(gl) {
+  gl.getExtension('OES_texture_float_linear');
+  return !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+}
+
+// Restituisce null se manca WebGL2. `mezzo` dice se si può disegnare in virgola mobile (luce HDR).
+creaGL = function creaGL(tela, opzioni = {}) {
+  const gl = tela.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', ...opzioni });
+  if (!gl) return null;
+  return { gl, mezzo: estensioni(gl) };
+}
+
+// Compila e collega. Gli uniform si impostano per nome con usa({nome: valore}); quelli assenti si ignorano.
+programma = function programma(gl, vs, fs, nome = 'programma') {
+  const p = gl.createProgram();
+  for (const [tipo, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(tipo);
+    gl.shaderSource(s, src.startsWith('#version') ? src : TESTA + src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(nome + ': ' + gl.getShaderInfoLog(s));
+    gl.attachShader(p, s); gl.deleteShader(s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(nome + ': ' + gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
+  let unita = 0;
+  gl.useProgram(p);
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(p, i), base = info.name.replace('[0]', ''), loc = gl.getUniformLocation(p, info.name);
+    const b = { [gl.SAMPLER_2D]: gl.TEXTURE_2D, [gl.SAMPLER_3D]: gl.TEXTURE_3D }[info.type];
+    if (b) { u[base] = { loc, b, unita }; gl.uniform1i(loc, unita++); } else u[base] = { loc, tipo: info.type };
+  }
+  const usa = (...gruppi) => {
+    gl.useProgram(p);
+    for (const g of gruppi) for (const k in g) {
+      const x = u[k], v = g[k];
+      if (!x || v == null) continue;
+      if (x.b) { gl.activeTexture(gl.TEXTURE0 + x.unita); gl.bindTexture(x.b, v.tex || v); continue; }
+      switch (x.tipo) {
+        case gl.FLOAT: v.length === undefined ? gl.uniform1f(x.loc, v) : gl.uniform1fv(x.loc, v); break;
+        case gl.INT: case gl.BOOL: gl.uniform1i(x.loc, v); break;
+        case gl.FLOAT_VEC2: gl.uniform2fv(x.loc, v); break;
+        case gl.FLOAT_VEC3: gl.uniform3fv(x.loc, v); break;
+        case gl.FLOAT_VEC4: gl.uniform4fv(x.loc, v); break;
+        case gl.FLOAT_MAT3: gl.uniformMatrix3fv(x.loc, false, v); break;
+        case gl.FLOAT_MAT4: gl.uniformMatrix4fv(x.loc, false, v); break;
+        default: throw new Error(nome + ': tipo di uniform non gestito, ' + k);
+      }
+    }
+  };
+  return { p, usa };
+}
+
+// Triangolo che copre lo schermo, senza buffer. Scrive vUv tra 0 e 1.
+VS_PIENO = 'out vec2 vUv;void main(){vUv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(vUv*2.-1.,0.,1.);}';
+
+// Bersaglio di disegno: tessitura con framebuffer, profondità facoltativa.
+bersaglio = function bersaglio(gl, w, h, { interno = gl.RGBA8, filtro = gl.LINEAR, profondita = false } = {}) {
+  const tex = gl.createTexture(), fb = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, interno, w, h);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filtro], [gl.TEXTURE_MAG_FILTER, filtro], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  let rb = null;
+  if (profondita) {
+    rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+  }
+  const stato = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (stato !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost()) throw new Error('bersaglio incompleto: ' + stato);
+  return { tex, fb, w, h,
+    lega() { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); },
+    elimina() { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); if (rb) gl.deleteRenderbuffer(rb); } };
+}
+
+// Il sistema può togliere la scheda grafica alla pagina: `ricrea` rifà programmi e tessiture quando torna.
+seContestoPerso = function seContestoPerso(tela, perso, ricrea) {
+  tela.addEventListener('webglcontextlost', e => { e.preventDefault(); perso(); });
+  tela.addEventListener('webglcontextrestored', () => { estensioni(tela.getContext('webgl2')); ricrea(); });
+}
+}
+// --- luce
+{
+// Luce HDR: la scena si disegna in virgola mobile, poi bagliore a piramide, curva tonale, antialias e dithering.
+
+const GIU = `in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uPx;uniform float uPrimo,uSoglia;
+vec3 t(float x,float y){return min(textureLod(uT,vUv+vec2(x,y)*uPx,0.).rgb,vec3(6e4));}
+float peso(vec3 c){return uPrimo>.5?1./(1.+max(c.r,max(c.g,c.b))):1.;}
+void main(){
+ vec3 g[5];
+ vec3 a=t(-2.,-2.),b=t(0.,-2.),c=t(2.,-2.),d=t(-2.,0.),e=t(0.,0.),f=t(2.,0.),h=t(-2.,2.),i=t(0.,2.),l=t(2.,2.);
+ g[0]=(t(-1.,-1.)+t(1.,-1.)+t(-1.,1.)+t(1.,1.))*.25;
+ g[1]=(a+b+d+e)*.25;g[2]=(b+c+e+f)*.25;g[3]=(d+e+h+i)*.25;g[4]=(e+f+i+l)*.25;
+ vec3 s=vec3(0.);float w=0.;
+ for(int k=0;k<5;k++){float p=(k==0?.5:.125)*peso(g[k]);s+=g[k]*p;w+=p;}
+ s/=w;
+ if(uPrimo>.5&&uSoglia>0.){float m=max(s.r,max(s.g,s.b));s*=max(m-uSoglia,0.)/max(m,1e-4);}
+ o=vec4(max(s,0.),1.);}`;
+const SU = `in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uPx;
+vec3 t(float x,float y){return textureLod(uT,vUv+vec2(x,y)*uPx,0.).rgb;}
+void main(){o=vec4((t(0.,0.)*4.+(t(-1.,0.)+t(1.,0.)+t(0.,-1.)+t(0.,1.))*2.+t(-1.,-1.)+t(1.,-1.)+t(-1.,1.)+t(1.,1.))/16.,1.);}`;
+const FINE = finale => `in vec2 vUv;out vec4 o;uniform sampler2D uScena,uBagliore;uniform float uForza,uEsposizione,uGrana;
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+vec3 scena(vec2 uv){return textureLod(uScena,uv,0.).rgb;}
+float retino(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+${finale}
+void main(){vec3 c=finale((scena(vUv)+textureLod(uBagliore,vUv,0.).rgb*uForza)*uEsposizione,vUv);
+ o=vec4(c+(retino(gl_FragCoord.xy+5.588238*uGrana)-.5)/255.,1.);}`;
+const LISCIO = `in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uPx;
+float l(vec3 c){return dot(c,vec3(.299,.587,.114));}vec3 t(vec2 d){return textureLod(uT,vUv+d*uPx,0.).rgb;}
+void main(){
+ vec3 m=t(vec2(0.));float a=l(t(vec2(-1.,-1.))),b=l(t(vec2(1.,-1.))),c=l(t(vec2(-1.,1.))),d=l(t(vec2(1.,1.))),e=l(m);
+ float lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));
+ if(hi-lo<max(.03,hi*.1)){o=vec4(m,1.);return;}
+ vec2 v=vec2(c+d-a-b,a+c-b-d);
+ v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+d)*.03125,.0078125)),-8.,8.);
+ vec3 p=.5*(t(v*(1./3.-.5))+t(v*(2./3.-.5))),q=p*.5+.25*(t(v*-.5)+t(v*.5));float k=l(q);
+ o=vec4(k<lo||k>hi?p:q,1.);}`;
+
+// Curva tonale di base. Un gioco può passare la sua: vec3 finale(vec3 c, vec2 uv), con aces() e scena() a disposizione.
+const FINALE = 'vec3 finale(vec3 c,vec2 uv){return pow(aces(c),vec3(1./2.2));}';
+
+Luce = class Luce {
+  constructor({ gl, mezzo }, { finale = FINALE, profondita = false, livelli = 6, liscio = false } = {}) {
+    Object.assign(this, { gl, mezzo, profondita, livelli, liscio, w: 0, h: 0, piramide: [] });
+    this.giu = programma(gl, VS_PIENO, GIU, 'bagliore, discesa');
+    this.su = programma(gl, VS_PIENO, SU, 'bagliore, salita');
+    this.fine = programma(gl, VS_PIENO, FINE(finale), 'immagine finale');
+    if (liscio) this.antialias = programma(gl, VS_PIENO, LISCIO, 'antialias');
+    this.vao = gl.createVertexArray();
+  }
+  // Prepara la scena a w×h pixel e la rende il bersaglio corrente.
+  scena(w, h) {
+    const { gl } = this;
+    if (w !== this.w || h !== this.h) {
+      for (const b of [this.sc, this.ldr, ...this.piramide]) b?.elimina();
+      this.w = w; this.h = h;
+      const interno = this.mezzo ? gl.RGBA16F : gl.RGBA8;
+      this.sc = bersaglio(gl, w, h, { interno, profondita: this.profondita });
+      this.ldr = this.liscio ? bersaglio(gl, w, h) : null;
+      this.piramide = [];
+      for (let i = 1; i <= this.livelli && Math.min(w, h) >> i >= 2; i++) this.piramide.push(bersaglio(gl, w >> i, h >> i, { interno }));
+    }
+    this.sc.lega();
+  }
+  pieno() { this.gl.drawArrays(this.gl.TRIANGLES, 0, 3); }
+  // Porta la scena sulla tela. `valori` sono gli uniform della funzione finale() del gioco.
+  mostra(W, H, { forza = 0.06, soglia = 0, esposizione = 1, grana = 0 } = {}, valori = {}) {
+    const { gl, piramide: P } = this;
+    gl.bindVertexArray(this.vao); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    let da = this.sc;
+    P.forEach((b, i) => { b.lega(); this.giu.usa({ uT: da, uPx: [1 / da.w, 1 / da.h], uPrimo: i ? 0 : 1, uSoglia: soglia }); this.pieno(); da = b; });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = P.length - 1; i > 0; i--) { P[i - 1].lega(); this.su.usa({ uT: P[i], uPx: [1 / P[i].w, 1 / P[i].h] }); this.pieno(); }
+    gl.disable(gl.BLEND);
+    const tela = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); };
+    this.liscio ? this.ldr.lega() : tela();
+    this.fine.usa({ uScena: this.sc, uBagliore: P[0], uForza: forza / P.length, uEsposizione: esposizione, uGrana: grana % 64 }, valori); this.pieno();
+    if (this.liscio) { tela(); this.antialias.usa({ uT: this.ldr, uPx: [1 / this.w, 1 / this.h] }); this.pieno(); }
+    gl.bindVertexArray(null);
+  }
+}
+}
+// --- qualita
+{
+// Risoluzione adattiva. Misura il lavoro della scheda grafica, non solo la cadenza: a 60 Hz un fotogramma dura
+// sempre almeno 16,7 ms, quindi la cadenza da sola non dice mai che c'è margine per salire.
+const FINESTRA = 24;
+const mediana = v => [...v].sort((a, b) => a - b)[v.length >> 1];
+
+Qualita = class Qualita {
+  constructor(gl, { min = 0.5, max = 1, inizio = max, obiettivo = 1000 / 60 } = {}) {
+    Object.assign(this, { gl, min, max, scala: inizio, obiettivo, fissa: 0, ms: 0, attese: [], prova: null, tetto: max, sblocco: 0 });
+    this.ext = gl?.getExtension('EXT_disjoint_timer_query_webgl2') || null;
+    this.azzera();
+  }
+  azzera() { this.cad = []; this.gpu = []; this.stabile = 0; this.salta = 4; }
+  // Tra inizio() e fine() va il disegno del fotogramma.
+  inizio() {
+    const { gl, ext } = this;
+    this.q = null;
+    if (!ext || this.attese.length > 3) return;
+    this.q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, this.q);
+  }
+  fine() { if (this.q) { this.gl.endQuery(this.ext.TIME_ELAPSED_EXT); this.attese.push(this.q); this.q = null; } }
+  leggi() {
+    const { gl, ext } = this;
+    if (!ext) return;
+    const rotto = gl.getParameter(ext.GPU_DISJOINT_EXT);
+    while (this.attese.length && (rotto || gl.getQueryParameter(this.attese[0], gl.QUERY_RESULT_AVAILABLE))) {
+      const q = this.attese.shift();
+      if (!rotto && this.salta <= 0) this.gpu.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+      gl.deleteQuery(q);
+    }
+  }
+  // Una volta per fotogramma, con l'intervallo in ms dal precedente. Restituisce la scala da usare.
+  passo(ms) {
+    this.leggi();
+    if (this.fissa) return this.fissa;
+    if (ms > 250) { this.azzera(); return this.scala; }        // scheda sospesa o pagina appena tornata
+    if (this.salta > 0) { this.salta--; return this.scala; }   // i primi fotogrammi dopo un cambio non contano
+    this.cad.push(ms);
+    if (this.cad.length < FINESTRA) return this.scala;
+    const cadenza = mediana(this.cad), gpu = this.gpu.length >= 8 ? mediana(this.gpu) : 0;
+    this.ms = gpu; this.cad = []; this.gpu = []; this.stabile += cadenza * FINESTRA; this.sblocco -= cadenza * FINESTRA;
+    this.decidi(cadenza, gpu);
+    return this.scala;
+  }
+  cambia(s) {
+    s = Math.round(Math.min(this.max, Math.max(this.min, s)) * 20) / 20;
+    if (s === this.scala) return false;
+    this.scala = s; this.azzera(); return true;
+  }
+  decidi(cadenza, gpu) {
+    const { obiettivo: o, scala: s } = this, lento = cadenza > o * 1.2;
+    if (this.prova) {
+      // Dopo una riduzione senza timer: se in tre passi la cadenza non migliora, il limite non è la grafica
+      // (per esempio 30 Hz imposti dal sistema). Un passo solo può non bastare, perché il vsync va a scalini.
+      const { da, prima, passi } = this.prova; this.prova = null;
+      if (cadenza > prima * 0.92) {
+        if (passi < 3 && this.cambia(s * 0.85)) this.prova = { da, prima, passi: passi + 1 };
+        else { this.tetto = this.max; this.cambia(da); this.sblocco = 20000; }
+        return;
+      }
+    }
+    if (lento) {
+      if (gpu) { if (gpu > o * 0.8) this.cambia(Math.min(s - 0.05, s * Math.sqrt(o * 0.7 / gpu))); }
+      else if (this.sblocco <= 0) { this.tetto = Math.max(this.min, s - 0.05); this.dalTetto = 0; if (this.cambia(s * 0.85)) this.prova = { da: s, prima: cadenza, passi: 1 }; }
+      return;
+    }
+    if (s >= this.max) return;
+    if (gpu) { const su = Math.min(this.max, s * Math.sqrt(o * 0.6 / gpu)); if (su >= s + 0.05) this.cambia(Math.min(su, s + 0.2)); }
+    else if (this.stabile > 4000) {
+      // Senza timer si sale a piccoli passi; oltre un livello già risultato lento si riprova solo dopo 30 secondi.
+      this.dalTetto = (this.dalTetto || 0) + this.stabile;
+      if (this.dalTetto > 30000) this.tetto = this.max;
+      if (s + 0.1 <= this.tetto + 1e-6) this.cambia(s + 0.1); else this.stabile = 0;
+    }
+  }
+}
+}
+// --- ciclo
+{
+// Ciclo di gioco. Chiama fotogramma(dt, ora, ms): dt in secondi con un massimo, ms l'intervallo vero.
+// A pagina nascosta si ferma e al ritorno riparte da zero, senza recuperare il tempo perso.
+ciclo = function ciclo(fotogramma, { massimo = 0.05 } = {}) {
+  let prima = 0;
+  document.addEventListener('visibilitychange', () => { prima = 0; });
+  const giro = ora => {
+    requestAnimationFrame(giro);
+    if (document.hidden) return;
+    const ms = prima ? Math.max(0, ora - prima) : 1000 / 60;
+    prima = ora;
+    fotogramma(Math.min(massimo, ms / 1000), ora, ms);
+  };
+  requestAnimationFrame(giro);
+}
+}
+// --- salva
+{
+// Salvataggi in localStorage. Il sito di prova e il catalogo stanno sulla stessa origine: la chiave di prova
+// prende il suffisso -playtest, così le prove non toccano i progressi veri. La chiave pubblica non cambia.
+archivio = function archivio(chiave, base = {}) {
+  const k = chiave + (location.pathname.includes('playtest') ? '-playtest' : '');
+  let letto = null;
+  try { letto = JSON.parse(localStorage.getItem(k)); } catch { /* assente, illeggibile o memoria negata */ }
+  const dati = Object.assign(base, letto && typeof letto === 'object' && !Array.isArray(letto) ? letto : {});
+  return { chiave: k, dati, scrivi() { try { localStorage.setItem(k, JSON.stringify(dati)); return true; } catch { return false; } } };
+}
+}
+return { creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Luce, Qualita, ciclo, archivio };
+})();
+// motore:fine
+const {creaGL,programma,VS_PIENO,seContestoPerso,Luce,Qualita,ciclo,archivio}=Motore;
+
 // ---------- motore grafico: WebGL2, un fragment shader che integra i raggi di luce ----------
 function makeEngine(cv){
-  const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
-  if(!gl)return null;
-  const hdr=!!gl.getExtension('EXT_color_buffer_float');
-  const VS=`#version 300 es
-in vec2 aP;out vec2 vUv;void main(){vUv=aP*.5+.5;gl_Position=vec4(aP,0.,1.);}`;
+  const c0=creaGL(cv);
+  if(!c0)return null;
+  const {gl}=c0;
   const FS=`#version 300 es
 precision highp float;
 in vec2 vUv;out vec4 frag;
 uniform vec2 uRes;uniform vec3 uCam;uniform mat3 uBasis;uniform float uTan,uTime,uPix;
-uniform vec3 uDisk;uniform vec2 uOff;uniform float uLens,uExp;uniform int uDop,uSky;uniform int uHDR,uN;uniform vec4 uO[16];uniform vec3 uOC[16];
+uniform vec3 uDisk;uniform vec2 uOff;uniform float uLens,uExp;uniform int uDop,uSky;uniform int uN;uniform vec4 uO[16];uniform vec3 uOC[16];
 float h13(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
 float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
@@ -321,8 +607,8 @@ vec3 sky(vec3 d){
  float band=exp(-pow(dot(d,gn)/.22,2.));
  col+=band*(.35+.65*fbm(d*3.5+3.))*vec3(.05,.045,.06)+pow(fbm(d*2.2),3.)*vec3(.03,.02,.05);
  for(int i=0;i<3;i++){float sc=60.*pow(1.9,float(i));vec3 p=d*sc,c=floor(p),h=h33(c+float(i)*31.7);
-  float dist=length(p-(c+.25+.5*h));float sz=.06+.05*h.y;
-  col+=bb(3000.+h.z*9000.)*1.6*pow(h.x,40.)*(1.+band*4.)*exp(-dist*dist/(sz*sz))*6.;}
+  float dist=length(p-(c+.25+.5*h));float sz0=.032+.03*h.y,sz=max(sz0,uPix*sc*.72);
+  col+=bb(3000.+h.z*9000.)*20.*pow(h.x,75.)*(1.+band*4.)*exp(-dist*dist/(sz*sz))*sz0*sz0/(sz*sz);}
  return col;}
 vec3 acc(vec3 p,float h2){float r2=dot(p,p);return -1.5*uLens*h2*p/(r2*r2*sqrt(r2));}
 vec4 disk(vec3 p,float Ly){
@@ -347,9 +633,8 @@ vec3 glow(vec3 a,vec3 b,float trav,float A){
   float I=exp(-pp/(s*s))*.886*(tanh(1.2025*(L-t0)/s)-tanh(-1.2025*t0/s));
   c+=uOC[k]*I*(s0/s);}
  return c*(1.-A);}
-vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){
- vec2 uv=(vUv*2.-1.)*uRes/min(uRes.x,uRes.y)-uOff;
+vec3 raggio(vec2 fc){
+ vec2 uv=(fc*2.-uRes)/min(uRes.x,uRes.y)-uOff;
  vec3 v=normalize(uBasis*vec3(uv*uTan,1.)),p=uCam;
  vec3 hv=cross(p,v);float h2=dot(hv,hv),Ly=-hv.y;
  vec3 col=vec3(0);float A=0.,trav=0.;bool hole=false,esc=false;
@@ -366,47 +651,28 @@ void main(){
   if(uDisk.z>0.&&p.y*np.y<0.){vec4 e=disk(mix(p,np,p.y/(p.y-np.y)),Ly);col+=(1.-A)*e.rgb;A+=(1.-A)*e.a;if(A>.985)break;}
   trav+=length(np-p);p=np;v=nv;}
  if(!hole&&A<.985)col+=(1.-A)*sky(esc?normalize(v):normalize(p));
- col*=exp2(uExp);
- frag=uHDR==1?vec4(col,1.):vec4(pow(aces(col),vec3(1./2.2)),1.);}`;
-  const FC=`#version 300 es
-precision highp float;
-in vec2 vUv;out vec4 frag;uniform sampler2D uT;uniform vec4 uFlash;uniform float uWarn;
-vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec3 c=textureLod(uT,vUv,0.).rgb;
- vec3 b=textureLod(uT,vUv,2.).rgb*.2+textureLod(uT,vUv,3.).rgb*.25+textureLod(uT,vUv,4.).rgb*.25+textureLod(uT,vUv,5.).rgb*.2+textureLod(uT,vUv,6.).rgb*.15;
- c+=max(b-.08,0.)*.4;
- float vg=smoothstep(.35,.95,length(vUv-.5)*1.5);c+=vec3(1.,.12,.05)*vg*uWarn*.8;
- c=mix(c,uFlash.rgb,uFlash.a);
- frag=vec4(pow(aces(c),vec3(1./2.2)),1.);}`;
-  const prog=fs=>{
-    const mk=(t,s)=>{const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
-      if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;};
-    const p=gl.createProgram();gl.attachShader(p,mk(gl.VERTEX_SHADER,VS));gl.attachShader(p,mk(gl.FRAGMENT_SHADER,fs));
-    gl.bindAttribLocation(p,0,'aP');gl.linkProgram(p);
-    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
-    const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
-    for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name.replace('[0]','')]=gl.getUniformLocation(p,a.name);}
-    return {p,u};
-  };
-  const S=prog(FS),C=prog(FC);
-  const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);
-  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
-  let tex=null,fbo=null,rw=0,rh=0;
-  const target=(w,h)=>{
-    if(w===rw&&h===rh)return;rw=w;rh=h;
-    if(tex)gl.deleteTexture(tex);if(!fbo)fbo=gl.createFramebuffer();
-    tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
-    gl.texStorage2D(gl.TEXTURE_2D,Math.floor(Math.log2(Math.max(w,h)))+1,gl.RGBA16F,w,h);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
-    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-  };
+ return col;}
+// L'anello dei fotoni è più sottile di un pixel: solo lì si tracciano quattro raggi invece di uno.
+void main(){
+ vec2 uv=(gl_FragCoord.xy*2.-uRes)/min(uRes.x,uRes.y)-uOff;
+ vec3 v=normalize(uBasis*vec3(uv*uTan,1.)),hv=cross(uCam,v);
+ float r0=length(uCam),h2=dot(hv,hv),b=sqrt(h2/max(1e-3,1.-uLens*h2/(r0*r0*r0))),px=uPix*r0*1.5;
+ vec3 col;
+ if(uLens>.5&&b>2.598-px&&b<2.70+px){col=vec3(0);
+  for(int i=0;i<4;i++){vec2 o=vec2(i==0?.125:i==1?.375:i==2?-.125:-.375,i==0?-.375:i==1?.125:i==2?.375:-.125);vec3 c=raggio(gl_FragCoord.xy+o);col+=c/(1.+max(c.r,max(c.g,c.b)));}
+  col*=.25;col/=max(.02,1.-max(col.r,max(col.g,col.b)));
+ }else col=raggio(gl_FragCoord.xy);
+ frag=vec4(col*exp2(uExp),1.);}`;
+  const FINALE=`uniform vec4 uFlash;uniform float uWarn;
+vec3 finale(vec3 c,vec2 uv){
+ c+=vec3(1.,.12,.05)*smoothstep(.35,.95,length(uv-.5)*1.5)*uWarn*.8;
+ return pow(aces(mix(c,uFlash.rgb,uFlash.a)),vec3(1./2.2));}`;
+  let S,luce,vao,perso=false;
+  const crea=()=>{S=programma(gl,VS_PIENO,FS,'raggi');luce=new Luce(c0,{finale:FINALE});vao=gl.createVertexArray();Q=new Qualita(gl,{min:.35,inizio:.6});perso=false;};
+  let Q;crea();
+  seContestoPerso(cv,()=>{perso=true;},crea);
   const O=new Float32Array(64),OC=new Float32Array(48);
-  const E={hdr,objs:[],disk:[3,10,1],fov:60,off:[0,0],lens:1,dop:1,sky:0,exp:0,warn:0,flash:[0,0,0,0],scale:.6,ft:16,adj:0,
+  const E={objs:[],disk:[3,10,1],fov:60,off:[0,0],lens:1,dop:1,sky:0,exp:0,warn:0,flash:[0,0,0,0],get scale(){return Q.scala;},get qualita(){return Q;},
     cam:{pos:[0,2,20],f:[0,0,-1],r:[1,0,0],u:[0,1,0]},W:innerWidth,H:innerHeight};
   E.look=(pos,tg,up=[0,1,0])=>{
     const f=V.norm(V.sub(tg,pos));let r=V.cross(f,up);if(V.len(r)<1e-4)r=V.cross(f,[1,0,0]);r=V.norm(r);
@@ -418,31 +684,20 @@ void main(){vec3 c=textureLod(uT,vUv,0.).rgb;
     return {x:E.W/2+(V.dot(d,c.r)/(z*tn())+E.off[0])*m,y:E.H/2-(V.dot(d,c.u)/(z*tn())+E.off[1])*m,vis:true,z};};
   E.ray=(x,y)=>{const c=E.cam,m=Math.min(E.W,E.H)/2,t=tn();
     return V.norm(V.add(c.f,V.add(V.mul(c.r,((x-E.W/2)/m-E.off[0])*t),V.mul(c.u,(-(y-E.H/2)/m-E.off[1])*t))));};
-  E.render=(dt,time)=>{
-    E.ft=E.ft*.92+dt*1000*.08;
-    const now=performance.now();
-    if(now-E.adj>700){E.adj=now;
-      if(E.ft>24&&E.scale>.3)E.scale=Math.max(.3,E.scale-.08);else if(E.ft<15&&E.scale<1)E.scale=Math.min(1,E.scale+.05);}
+  E.render=(ms,time)=>{
+    if(perso)return;Q.passo(ms);
     const dpr=Math.min(devicePixelRatio||1,2);E.W=innerWidth;E.H=innerHeight;
     const cw=Math.round(E.W*dpr),ch=Math.round(E.H*dpr);
     if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch;}
     const w=Math.max(64,Math.round(cw*E.scale)),h=Math.max(64,Math.round(ch*E.scale));
-    gl.useProgram(S.p);
-    if(hdr){target(w,h);gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,w,h);}
-    else{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cw,ch);}
     const c=E.cam;
-    gl.uniform2f(S.u.uRes,w,h);gl.uniform3f(S.u.uCam,...c.pos);
-    gl.uniformMatrix3fv(S.u.uBasis,false,[...c.r,...c.u,...c.f]);
-    gl.uniform1f(S.u.uTan,tn());gl.uniform1f(S.u.uTime,time);gl.uniform1f(S.u.uPix,2*tn()/Math.min(w,h));
-    gl.uniform3f(S.u.uDisk,...E.disk);gl.uniform2f(S.u.uOff,...E.off);gl.uniform1f(S.u.uLens,E.lens);gl.uniform1f(S.u.uExp,E.exp);gl.uniform1i(S.u.uDop,E.dop);gl.uniform1i(S.u.uSky,E.sky);gl.uniform1i(S.u.uHDR,hdr?1:0);
     const n=Math.min(16,E.objs.length);O.fill(0);OC.fill(0);
     for(let i=0;i<n;i++){const o=E.objs[i];O.set([o.p[0],o.p[1],o.p[2],o.s],i*4);OC.set(o.c,i*3);}
-    gl.uniform1i(S.u.uN,n);gl.uniform4fv(S.u.uO,O);gl.uniform3fv(S.u.uOC,OC);
+    Q.inizio();luce.scena(w,h);gl.bindVertexArray(vao);
+    S.usa({uRes:[w,h],uCam:c.pos,uBasis:[...c.r,...c.u,...c.f],uTan:tn(),uTime:time,uPix:2*tn()/Math.min(w,h),uDisk:E.disk,uOff:E.off,uLens:E.lens,uExp:E.exp,uDop:E.dop,uSky:E.sky,uN:n,uO:O,uOC:OC});
     gl.drawArrays(gl.TRIANGLES,0,3);
-    if(hdr){gl.bindTexture(gl.TEXTURE_2D,tex);gl.generateMipmap(gl.TEXTURE_2D);
-      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cw,ch);gl.useProgram(C.p);
-      gl.uniform1i(C.u.uT,0);gl.uniform4f(C.u.uFlash,...E.flash);gl.uniform1f(C.u.uWarn,E.warn);
-      gl.drawArrays(gl.TRIANGLES,0,3);}
+    luce.mostra(cw,ch,{forza:.24,soglia:.05,grana:time*60|0},{uFlash:E.flash,uWarn:E.warn});
+    Q.fine();
   };
   return E;
 }
@@ -469,10 +724,8 @@ const SFX=(()=>{
 })();
 
 // ---------- salvataggio ----------
-const KEY='orizzonte-v1-playtest';
-let SAVE={st:{},best:{},mute:false};
-try{Object.assign(SAVE,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
-const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(SAVE));}catch(e){}};
+const KEY='orizzonte-v1';
+const ARCH=archivio(KEY,{st:{},best:{},mute:false}),SAVE=ARCH.dati,store=ARCH.scrivi;
 SFX.muted=!!SAVE.mute;
 
 // ---------- interfaccia ----------
@@ -986,11 +1239,10 @@ $('bView').onclick=()=>pressed.add('view');
 $('lvBack').onclick=renderMenu;
 
 // ---------- ciclo principale ----------
-let prev=performance.now(),hudT=0;
-function loop(now){
-  const dt=Math.min(.05,(now-prev)/1000);prev=now;
+let hudT=0;
+ciclo((dt,now,ms)=>{
   G.fc=(G.fc||0)+1;G.ft=(G.ft||0)+dt;if(G.ft>.5){G.fps=Math.round(G.fc/G.ft);G.fc=0;G.ft=0;}
-  if(G.theory){pressed.clear();requestAnimationFrame(loop);return;}
+  if(G.theory){pressed.clear();return;}
   G.t+=dt;
   if(pressed.has('pause'))pause(G.state==='play');
   if(pressed.has('mute'))$('bMute').click();
@@ -1004,7 +1256,7 @@ function loop(now){
    const pan=['menu','levels','ov'].map($).find(x=>!x.hidden);
    if(pan){if(W>700)o=[Math.min(460,W)/2/m,0];else{const h=pan.firstElementChild.getBoundingClientRect().height+10;o=[0,Math.min(h,H*.62)/2/m];}}
    const k=1-Math.exp(-dt*6);E.off=[E.off[0]+(o[0]-E.off[0])*k,E.off[1]+(o[1]-E.off[1])*k];}
-  E.render(dt,G.t);
+  E.render(ms,G.t);
   const dpr=Math.min(devicePixelRatio||1,2),W=innerWidth,H=innerHeight;
   if(fx.width!==Math.round(W*dpr)||fx.height!==Math.round(H*dpr)){fx.width=Math.round(W*dpr);fx.height=Math.round(H*dpr);}
   cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
@@ -1013,12 +1265,10 @@ function loop(now){
     $('chips').innerHTML=M.hud(L).map(([k,v,bad])=>`<div class="chip${bad?' bad':''}"><small>${k}</small><b>${v}</b></div>`).join('');}
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').classList.remove('on');}
   pressed.clear();
-  requestAnimationFrame(loop);
-}
+});
 renderMenu();
-requestAnimationFrame(loop);
 // accesso per le prove automatiche
-window.__oz={MODES,P,V,G,openTheory,DG,get M(){return M;},get L(){return L;},start(m,i){G.mode=m;G.lv=i;L=MODES[m].levels[i];start();}};
+window.__oz={E,MODES,P,V,G,openTheory,DG,get M(){return M;},get L(){return L;},start(m,i){G.mode=m;G.lv=i;L=MODES[m].levels[i];start();}};
 }
 </script>
 </body>

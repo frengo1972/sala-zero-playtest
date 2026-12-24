@@ -50,19 +50,305 @@ meter,progress{display:block;width:100%;height:6px;accent-color:var(--ice);margi
 <div id="ui"></div><div id="debug" hidden><div id="stats"></div><select id="jump"></select><label>Invincibile<input type="checkbox" id="god"></label><label>Hitbox<input type="checkbox" id="boxes"></label></div>
 <script>
 'use strict';
+// motore:inizio gl luce qualita ciclo salva
+// Sala Zero, motore 1.0.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+const Motore = (() => {
+let creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Luce, Qualita, ciclo, archivio;
+// --- gl
+{
+// Contesto WebGL2, programmi, tessiture e bersagli. Stessa forma delle funzioni nate in Burrasca.
+const TESTA = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler3D;\n';
+
+// Le estensioni valgono finché vive il contesto: dopo una perdita vanno richieste di nuovo.
+function estensioni(gl) {
+  gl.getExtension('OES_texture_float_linear');
+  return !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+}
+
+// Restituisce null se manca WebGL2. `mezzo` dice se si può disegnare in virgola mobile (luce HDR).
+creaGL = function creaGL(tela, opzioni = {}) {
+  const gl = tela.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', ...opzioni });
+  if (!gl) return null;
+  return { gl, mezzo: estensioni(gl) };
+}
+
+// Compila e collega. Gli uniform si impostano per nome con usa({nome: valore}); quelli assenti si ignorano.
+programma = function programma(gl, vs, fs, nome = 'programma') {
+  const p = gl.createProgram();
+  for (const [tipo, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(tipo);
+    gl.shaderSource(s, src.startsWith('#version') ? src : TESTA + src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(nome + ': ' + gl.getShaderInfoLog(s));
+    gl.attachShader(p, s); gl.deleteShader(s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(nome + ': ' + gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
+  let unita = 0;
+  gl.useProgram(p);
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(p, i), base = info.name.replace('[0]', ''), loc = gl.getUniformLocation(p, info.name);
+    const b = { [gl.SAMPLER_2D]: gl.TEXTURE_2D, [gl.SAMPLER_3D]: gl.TEXTURE_3D }[info.type];
+    if (b) { u[base] = { loc, b, unita }; gl.uniform1i(loc, unita++); } else u[base] = { loc, tipo: info.type };
+  }
+  const usa = (...gruppi) => {
+    gl.useProgram(p);
+    for (const g of gruppi) for (const k in g) {
+      const x = u[k], v = g[k];
+      if (!x || v == null) continue;
+      if (x.b) { gl.activeTexture(gl.TEXTURE0 + x.unita); gl.bindTexture(x.b, v.tex || v); continue; }
+      switch (x.tipo) {
+        case gl.FLOAT: v.length === undefined ? gl.uniform1f(x.loc, v) : gl.uniform1fv(x.loc, v); break;
+        case gl.INT: case gl.BOOL: gl.uniform1i(x.loc, v); break;
+        case gl.FLOAT_VEC2: gl.uniform2fv(x.loc, v); break;
+        case gl.FLOAT_VEC3: gl.uniform3fv(x.loc, v); break;
+        case gl.FLOAT_VEC4: gl.uniform4fv(x.loc, v); break;
+        case gl.FLOAT_MAT3: gl.uniformMatrix3fv(x.loc, false, v); break;
+        case gl.FLOAT_MAT4: gl.uniformMatrix4fv(x.loc, false, v); break;
+        default: throw new Error(nome + ': tipo di uniform non gestito, ' + k);
+      }
+    }
+  };
+  return { p, usa };
+}
+
+// Triangolo che copre lo schermo, senza buffer. Scrive vUv tra 0 e 1.
+VS_PIENO = 'out vec2 vUv;void main(){vUv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(vUv*2.-1.,0.,1.);}';
+
+// Bersaglio di disegno: tessitura con framebuffer, profondità facoltativa.
+bersaglio = function bersaglio(gl, w, h, { interno = gl.RGBA8, filtro = gl.LINEAR, profondita = false } = {}) {
+  const tex = gl.createTexture(), fb = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, interno, w, h);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filtro], [gl.TEXTURE_MAG_FILTER, filtro], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  let rb = null;
+  if (profondita) {
+    rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+  }
+  const stato = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (stato !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost()) throw new Error('bersaglio incompleto: ' + stato);
+  return { tex, fb, w, h,
+    lega() { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); },
+    elimina() { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); if (rb) gl.deleteRenderbuffer(rb); } };
+}
+
+// Il sistema può togliere la scheda grafica alla pagina: `ricrea` rifà programmi e tessiture quando torna.
+seContestoPerso = function seContestoPerso(tela, perso, ricrea) {
+  tela.addEventListener('webglcontextlost', e => { e.preventDefault(); perso(); });
+  tela.addEventListener('webglcontextrestored', () => { estensioni(tela.getContext('webgl2')); ricrea(); });
+}
+}
+// --- luce
+{
+// Luce HDR: la scena si disegna in virgola mobile, poi bagliore a piramide, curva tonale, antialias e dithering.
+
+const GIU = `in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uPx;uniform float uPrimo,uSoglia;
+vec3 t(float x,float y){return min(textureLod(uT,vUv+vec2(x,y)*uPx,0.).rgb,vec3(6e4));}
+float peso(vec3 c){return uPrimo>.5?1./(1.+max(c.r,max(c.g,c.b))):1.;}
+void main(){
+ vec3 g[5];
+ vec3 a=t(-2.,-2.),b=t(0.,-2.),c=t(2.,-2.),d=t(-2.,0.),e=t(0.,0.),f=t(2.,0.),h=t(-2.,2.),i=t(0.,2.),l=t(2.,2.);
+ g[0]=(t(-1.,-1.)+t(1.,-1.)+t(-1.,1.)+t(1.,1.))*.25;
+ g[1]=(a+b+d+e)*.25;g[2]=(b+c+e+f)*.25;g[3]=(d+e+h+i)*.25;g[4]=(e+f+i+l)*.25;
+ vec3 s=vec3(0.);float w=0.;
+ for(int k=0;k<5;k++){float p=(k==0?.5:.125)*peso(g[k]);s+=g[k]*p;w+=p;}
+ s/=w;
+ if(uPrimo>.5&&uSoglia>0.){float m=max(s.r,max(s.g,s.b));s*=max(m-uSoglia,0.)/max(m,1e-4);}
+ o=vec4(max(s,0.),1.);}`;
+const SU = `in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uPx;
+vec3 t(float x,float y){return textureLod(uT,vUv+vec2(x,y)*uPx,0.).rgb;}
+void main(){o=vec4((t(0.,0.)*4.+(t(-1.,0.)+t(1.,0.)+t(0.,-1.)+t(0.,1.))*2.+t(-1.,-1.)+t(1.,-1.)+t(-1.,1.)+t(1.,1.))/16.,1.);}`;
+const FINE = finale => `in vec2 vUv;out vec4 o;uniform sampler2D uScena,uBagliore;uniform float uForza,uEsposizione,uGrana;
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+vec3 scena(vec2 uv){return textureLod(uScena,uv,0.).rgb;}
+float retino(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+${finale}
+void main(){vec3 c=finale((scena(vUv)+textureLod(uBagliore,vUv,0.).rgb*uForza)*uEsposizione,vUv);
+ o=vec4(c+(retino(gl_FragCoord.xy+5.588238*uGrana)-.5)/255.,1.);}`;
+const LISCIO = `in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uPx;
+float l(vec3 c){return dot(c,vec3(.299,.587,.114));}vec3 t(vec2 d){return textureLod(uT,vUv+d*uPx,0.).rgb;}
+void main(){
+ vec3 m=t(vec2(0.));float a=l(t(vec2(-1.,-1.))),b=l(t(vec2(1.,-1.))),c=l(t(vec2(-1.,1.))),d=l(t(vec2(1.,1.))),e=l(m);
+ float lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));
+ if(hi-lo<max(.03,hi*.1)){o=vec4(m,1.);return;}
+ vec2 v=vec2(c+d-a-b,a+c-b-d);
+ v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+d)*.03125,.0078125)),-8.,8.);
+ vec3 p=.5*(t(v*(1./3.-.5))+t(v*(2./3.-.5))),q=p*.5+.25*(t(v*-.5)+t(v*.5));float k=l(q);
+ o=vec4(k<lo||k>hi?p:q,1.);}`;
+
+// Curva tonale di base. Un gioco può passare la sua: vec3 finale(vec3 c, vec2 uv), con aces() e scena() a disposizione.
+const FINALE = 'vec3 finale(vec3 c,vec2 uv){return pow(aces(c),vec3(1./2.2));}';
+
+Luce = class Luce {
+  constructor({ gl, mezzo }, { finale = FINALE, profondita = false, livelli = 6, liscio = false } = {}) {
+    Object.assign(this, { gl, mezzo, profondita, livelli, liscio, w: 0, h: 0, piramide: [] });
+    this.giu = programma(gl, VS_PIENO, GIU, 'bagliore, discesa');
+    this.su = programma(gl, VS_PIENO, SU, 'bagliore, salita');
+    this.fine = programma(gl, VS_PIENO, FINE(finale), 'immagine finale');
+    if (liscio) this.antialias = programma(gl, VS_PIENO, LISCIO, 'antialias');
+    this.vao = gl.createVertexArray();
+  }
+  // Prepara la scena a w×h pixel e la rende il bersaglio corrente.
+  scena(w, h) {
+    const { gl } = this;
+    if (w !== this.w || h !== this.h) {
+      for (const b of [this.sc, this.ldr, ...this.piramide]) b?.elimina();
+      this.w = w; this.h = h;
+      const interno = this.mezzo ? gl.RGBA16F : gl.RGBA8;
+      this.sc = bersaglio(gl, w, h, { interno, profondita: this.profondita });
+      this.ldr = this.liscio ? bersaglio(gl, w, h) : null;
+      this.piramide = [];
+      for (let i = 1; i <= this.livelli && Math.min(w, h) >> i >= 2; i++) this.piramide.push(bersaglio(gl, w >> i, h >> i, { interno }));
+    }
+    this.sc.lega();
+  }
+  pieno() { this.gl.drawArrays(this.gl.TRIANGLES, 0, 3); }
+  // Porta la scena sulla tela. `valori` sono gli uniform della funzione finale() del gioco.
+  mostra(W, H, { forza = 0.06, soglia = 0, esposizione = 1, grana = 0 } = {}, valori = {}) {
+    const { gl, piramide: P } = this;
+    gl.bindVertexArray(this.vao); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    let da = this.sc;
+    P.forEach((b, i) => { b.lega(); this.giu.usa({ uT: da, uPx: [1 / da.w, 1 / da.h], uPrimo: i ? 0 : 1, uSoglia: soglia }); this.pieno(); da = b; });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = P.length - 1; i > 0; i--) { P[i - 1].lega(); this.su.usa({ uT: P[i], uPx: [1 / P[i].w, 1 / P[i].h] }); this.pieno(); }
+    gl.disable(gl.BLEND);
+    const tela = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); };
+    this.liscio ? this.ldr.lega() : tela();
+    this.fine.usa({ uScena: this.sc, uBagliore: P[0], uForza: forza / P.length, uEsposizione: esposizione, uGrana: grana % 64 }, valori); this.pieno();
+    if (this.liscio) { tela(); this.antialias.usa({ uT: this.ldr, uPx: [1 / this.w, 1 / this.h] }); this.pieno(); }
+    gl.bindVertexArray(null);
+  }
+}
+}
+// --- qualita
+{
+// Risoluzione adattiva. Misura il lavoro della scheda grafica, non solo la cadenza: a 60 Hz un fotogramma dura
+// sempre almeno 16,7 ms, quindi la cadenza da sola non dice mai che c'è margine per salire.
+const FINESTRA = 24;
+const mediana = v => [...v].sort((a, b) => a - b)[v.length >> 1];
+
+Qualita = class Qualita {
+  constructor(gl, { min = 0.5, max = 1, inizio = max, obiettivo = 1000 / 60 } = {}) {
+    Object.assign(this, { gl, min, max, scala: inizio, obiettivo, fissa: 0, ms: 0, attese: [], prova: null, tetto: max, sblocco: 0 });
+    this.ext = gl?.getExtension('EXT_disjoint_timer_query_webgl2') || null;
+    this.azzera();
+  }
+  azzera() { this.cad = []; this.gpu = []; this.stabile = 0; this.salta = 4; }
+  // Tra inizio() e fine() va il disegno del fotogramma.
+  inizio() {
+    const { gl, ext } = this;
+    this.q = null;
+    if (!ext || this.attese.length > 3) return;
+    this.q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, this.q);
+  }
+  fine() { if (this.q) { this.gl.endQuery(this.ext.TIME_ELAPSED_EXT); this.attese.push(this.q); this.q = null; } }
+  leggi() {
+    const { gl, ext } = this;
+    if (!ext) return;
+    const rotto = gl.getParameter(ext.GPU_DISJOINT_EXT);
+    while (this.attese.length && (rotto || gl.getQueryParameter(this.attese[0], gl.QUERY_RESULT_AVAILABLE))) {
+      const q = this.attese.shift();
+      if (!rotto && this.salta <= 0) this.gpu.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+      gl.deleteQuery(q);
+    }
+  }
+  // Una volta per fotogramma, con l'intervallo in ms dal precedente. Restituisce la scala da usare.
+  passo(ms) {
+    this.leggi();
+    if (this.fissa) return this.fissa;
+    if (ms > 250) { this.azzera(); return this.scala; }        // scheda sospesa o pagina appena tornata
+    if (this.salta > 0) { this.salta--; return this.scala; }   // i primi fotogrammi dopo un cambio non contano
+    this.cad.push(ms);
+    if (this.cad.length < FINESTRA) return this.scala;
+    const cadenza = mediana(this.cad), gpu = this.gpu.length >= 8 ? mediana(this.gpu) : 0;
+    this.ms = gpu; this.cad = []; this.gpu = []; this.stabile += cadenza * FINESTRA; this.sblocco -= cadenza * FINESTRA;
+    this.decidi(cadenza, gpu);
+    return this.scala;
+  }
+  cambia(s) {
+    s = Math.round(Math.min(this.max, Math.max(this.min, s)) * 20) / 20;
+    if (s === this.scala) return false;
+    this.scala = s; this.azzera(); return true;
+  }
+  decidi(cadenza, gpu) {
+    const { obiettivo: o, scala: s } = this, lento = cadenza > o * 1.2;
+    if (this.prova) {
+      // Dopo una riduzione senza timer: se in tre passi la cadenza non migliora, il limite non è la grafica
+      // (per esempio 30 Hz imposti dal sistema). Un passo solo può non bastare, perché il vsync va a scalini.
+      const { da, prima, passi } = this.prova; this.prova = null;
+      if (cadenza > prima * 0.92) {
+        if (passi < 3 && this.cambia(s * 0.85)) this.prova = { da, prima, passi: passi + 1 };
+        else { this.tetto = this.max; this.cambia(da); this.sblocco = 20000; }
+        return;
+      }
+    }
+    if (lento) {
+      if (gpu) { if (gpu > o * 0.8) this.cambia(Math.min(s - 0.05, s * Math.sqrt(o * 0.7 / gpu))); }
+      else if (this.sblocco <= 0) { this.tetto = Math.max(this.min, s - 0.05); this.dalTetto = 0; if (this.cambia(s * 0.85)) this.prova = { da: s, prima: cadenza, passi: 1 }; }
+      return;
+    }
+    if (s >= this.max) return;
+    if (gpu) { const su = Math.min(this.max, s * Math.sqrt(o * 0.6 / gpu)); if (su >= s + 0.05) this.cambia(Math.min(su, s + 0.2)); }
+    else if (this.stabile > 4000) {
+      // Senza timer si sale a piccoli passi; oltre un livello già risultato lento si riprova solo dopo 30 secondi.
+      this.dalTetto = (this.dalTetto || 0) + this.stabile;
+      if (this.dalTetto > 30000) this.tetto = this.max;
+      if (s + 0.1 <= this.tetto + 1e-6) this.cambia(s + 0.1); else this.stabile = 0;
+    }
+  }
+}
+}
+// --- ciclo
+{
+// Ciclo di gioco. Chiama fotogramma(dt, ora, ms): dt in secondi con un massimo, ms l'intervallo vero.
+// A pagina nascosta si ferma e al ritorno riparte da zero, senza recuperare il tempo perso.
+ciclo = function ciclo(fotogramma, { massimo = 0.05 } = {}) {
+  let prima = 0;
+  document.addEventListener('visibilitychange', () => { prima = 0; });
+  const giro = ora => {
+    requestAnimationFrame(giro);
+    if (document.hidden) return;
+    const ms = prima ? Math.max(0, ora - prima) : 1000 / 60;
+    prima = ora;
+    fotogramma(Math.min(massimo, ms / 1000), ora, ms);
+  };
+  requestAnimationFrame(giro);
+}
+}
+// --- salva
+{
+// Salvataggi in localStorage. Il sito di prova e il catalogo stanno sulla stessa origine: la chiave di prova
+// prende il suffisso -playtest, così le prove non toccano i progressi veri. La chiave pubblica non cambia.
+archivio = function archivio(chiave, base = {}) {
+  const k = chiave + (location.pathname.includes('playtest') ? '-playtest' : '');
+  let letto = null;
+  try { letto = JSON.parse(localStorage.getItem(k)); } catch { /* assente, illeggibile o memoria negata */ }
+  const dati = Object.assign(base, letto && typeof letto === 'object' && !Array.isArray(letto) ? letto : {});
+  return { chiave: k, dati, scrivi() { try { localStorage.setItem(k, JSON.stringify(dati)); return true; } catch { return false; } } };
+}
+}
+return { creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Luce, Qualita, ciclo, archivio };
+})();
+// motore:fine
+const {creaGL,programma,seContestoPerso,Luce,Qualita,ciclo,archivio}=Motore;
 // Core · unità in metri, radianti e secondi
 const CONFIG={v0:16,cap:32,growth:.035,omega:5.6,reaction:.60,last:.30,assist:.93,bpm:[118,122,126,130,135,140],duration:[63,68,72,76,82],density:4.5,step:.07,breath:1.23,perfect:.12,range:40,charge:4,dt:1/120};
-const $=id=>document.getElementById(id),ui=$('ui'),hud=$('hud'),canvas=$('screen3d'),gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:false});
+const $=id=>document.getElementById(id),ui=$('ui'),hud=$('hud'),canvas=$('screen3d'),scheda=creaGL(canvas),gl=scheda&&scheda.gl;
 if(!gl){ui.innerHTML='<article><h2>WebGL 2 non disponibile</h2><p>Apri Risonanza in Chrome o Safari con accelerazione grafica attiva.</p></article>'}
 else game();
 function game(){
 const PI=Math.PI,T=PI*2,D=PI/180,{sin,cos,abs,min,max,floor,round,pow}=Math,wrap=a=>a-T*floor((a+PI)/T),clamp=(n,a,b)=>min(b,max(a,n));
 const names=['Soglia','Corrente','Vortice','Eco','Eclissi','Nucleo'],bosses=['Monolite','Idra anulare','Occhio del vortice','Sciame','Eclisse','Cuore prismatico'],colors=['#00e5ff','#ff2bd6','#ffc400'],icons=['▲','●','■'],themes=[[.21,.12,.87],[0,.54,.75],[.56,.09,.93],[.95,.15,.25],[.25,.25,.58],[.99,.45,.04]];
 // Save · la stessa sorgente separa i profili dei due siti
-const key='risonanza-v1'+(location.pathname.includes('sala-zero-playtest')?'-playtest':''),day=new Date().toISOString().slice(0,10),debug=new URLSearchParams(location.search).get('debug')==='1';
-let save={open:1,stars:{},records:{},fails:{},skin:0,music:.48,fx:.68,sense:1,buttons:false,vibe:true,reduce:false,quality:0,seen:{}};
-try{Object.assign(save,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
-function persist(){try{localStorage.setItem(key,JSON.stringify(save))}catch{}}
+const day=new Date().toISOString().slice(0,10),debug=new URLSearchParams(location.search).get('debug')==='1';
+const arch=archivio('risonanza-v1',{open:1,stars:{},records:{},fails:{},skin:0,music:.48,fx:.68,sense:1,buttons:false,vibe:true,reduce:false,quality:0,seen:{}}),save=arch.dati;
+const persist=arch.scrivi;
 let state='home',mode='story',L=1,S=0,beat=.5,speed=16,duration=65,t=0,oldT=0,real=0,angle=0,oldA=0,target=0,tilt=0,tiltV=0,shade=0,changed=-10,hp=3,hits=0,combo=0,best=0,mult=1,score=0,energy=0,regen=0,found=0,total=0,boss=0,bhp=0,maxhp=0,slow=0,shock=0,light=0,wave=0,tip=0,sectorTime=0,lap=0,offset=0,twist=0,gravity=0,hunter=null,seed=1,first=0,count=0,goal=0,clock=0,prevBeat=-1;
 function random(){let x=seed+=0x6d2b79f5;x=Math.imul(x^x>>>15,x|1);x^=x+Math.imul(x^x>>>7,x|61);return ((x^x>>>14)>>>0)/4294967296}
 // LevelGen · lettere = requisiti, cifra = passo angolare relativo sulla via sicura.
@@ -283,7 +569,7 @@ function settings(){
  back=state;let s='<label>Qualità<select id="quality"><option>Automatica</option><option>Alta</option><option>Bassa</option></select></label>';
  for(let [k,v] of Object.entries({sense:'Sensibilità',music:'Musica',fx:'Effetti',buttons:'Pulsanti',vibe:'Vibrazione',reduce:'Movimento ridotto'})){
  s+='<label>'+v+'<input data-opt="'+k+'" '+(typeof save[k]==='boolean'?'type="checkbox" '+(save[k]?'checked':''):'type="range" min="'+(k==='sense'?.4:0)+'" max="'+(k==='sense'?2:1)+'" step=".02" value="'+save[k]+'"')+'></label>'}
- panel('settings','Impostazioni',s+btn('Indietro',back)+'<small>1.0.0 · Grafica e suono procedurali</small>');
+ panel('settings','Impostazioni',s+btn('Indietro',back)+'<small>1.1.0 · Grafica e suono procedurali</small>');
  $('quality').selectedIndex=save.quality
 }
 ui.oninput=e=>{let a=e.target;if(a.id==='quality'){save.quality=a.selectedIndex;resize()}else save[a.dataset.opt]=a.type==='checkbox'?a.checked:+a.value;volume();persist()};
@@ -449,62 +735,33 @@ void main(){
 const particleFS=head+`
 in vec4 col;out vec4 outColor;
 void main(){vec2 q=gl_PointCoord-.5;if(abs(q.x)+abs(q.y)>.48)discard;outColor=col;}`;
-const flatVS=head+`out vec2 uv;void main(){uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(uv*2.-1.,0.,1.);}`;
-const blurFS=head+`in vec2 uv;uniform sampler2D src;out vec4 outColor;
-void main(){
- vec2 p=1./vec2(textureSize(src,0));vec2 d=vec2(p.x,-p.y);
- vec3 c=(texture(src,uv+p).rgb+texture(src,uv-p).rgb+texture(src,uv+d).rgb+texture(src,uv-d).rgb)*.25;
- outColor=vec4(max(c-vec3(h.x),0.),1.);}`;
-const mixFS=head+`in vec2 uv;uniform sampler2D src,bloom;out vec4 outColor;
-void main(){
- vec2 q=uv-.5;vec2 shift=q*h.x*.027;vec3 c=texture(src,uv).rgb;
- if(h.x>.0){c.r=texture(src,uv+shift).r;c.b=texture(src,uv-shift).b;}
- c+=texture(bloom,uv).rgb*.64;
+// Immagine finale · la scena arriva in luce HDR: aberrazione, bagliore e lampi si sommano prima della curva
+const finalFS=`uniform vec4 h;uniform float t;
+vec3 finale(vec3 c,vec2 uv){
+ vec2 q=uv-.5;
+ if(h.x>0.){vec2 d=q*h.x*.027;c.r+=scena(uv+d).r-scena(uv).r;c.b+=scena(uv-d).b-scena(uv).b;}
  c*=1.08-.92*dot(q,q);c+=h.y*vec3(.84,.9,1.)+h.x*vec3(.37,0.,.04);
- c+=(hash(dot(gl_FragCoord.xy,vec2(13.13,71.21))+u.x)-.5)*.021;
- outColor=vec4(c,1.);}`;
+ // sotto 0,85 i colori restano quelli disegnati; sopra si comprimono invece di tagliarsi, e tendono al bianco
+ float m=max(c.r,max(c.g,c.b));
+ if(m>.85){float n=.85+.15*(1.-exp(-(m-.85)/.15));c=mix(c*(n/m),vec3(n),.35*(1.-exp(-max(0.,m-1.)*.8)));}
+ return max(c,0.);}`;
 // Renderer · buffer interlacciati persistenti e piramide di bloom
 const G=gl,particles=new Float32Array(2048*8),data=new Float32Array(4096*12),sizes=[192,192,192,192,24,36,6,6,3,6],used=new Int32Array(10),bases=[0,80,160,560,656,1256,1280,1450,1900,1920];
-let tunnel,obj,points,blur,post,buf,pbuf,vao,pvao,depth,targets=[],cursor=0,dirty=false,scale=1,calls=0,fov=1,aspect=1,spin=0,dist=0,beatPos=0,pump=0,squeeze=0,shake=0,sun=0,dim=1,lost=false;
-function program(vs,fs){
- let p=G.createProgram();
- function attach(type,src){let s=G.createShader(type);G.shaderSource(s,src);G.compileShader(s);if(!G.getShaderParameter(s,G.COMPILE_STATUS))throw Error(G.getShaderInfoLog(s));G.attachShader(p,s);G.deleteShader(s)}
- attach(G.VERTEX_SHADER,vs);attach(G.FRAGMENT_SHADER,fs);G.linkProgram(p);if(!G.getProgramParameter(p,G.LINK_STATUS))throw Error(G.getProgramInfoLog(p));
- let o={p};for(let k of ['u','v','h','tint','src','bloom'])o[k]=G.getUniformLocation(p,k);return o
-}
+let tunnel,obj,points,luce,qualita,buf,pbuf,vao,pvao,cursor=0,dirty=false,calls=0,fov=1,aspect=1,spin=0,dist=0,beatPos=0,pump=0,squeeze=0,shake=0,sun=0,dim=1,lost=false;
 function buffer(arr){let b=G.createBuffer();G.bindBuffer(G.ARRAY_BUFFER,b);G.bufferData(G.ARRAY_BUFFER,arr,G.DYNAMIC_DRAW);return b}
 function init(){
- tunnel=program(tunnelVS,tunnelFS);obj=program(objectVS,objectFS);points=program(particleVS,particleFS);blur=program(flatVS,blurFS);post=program(flatVS,mixFS);
+ tunnel=programma(G,tunnelVS,tunnelFS,'tunnel');obj=programma(G,objectVS,objectFS,'oggetti');points=programma(G,particleVS,particleFS,'particelle');luce=new Luce(scheda,{finale:finalFS,profondita:true,liscio:true});qualita=new Qualita(G,{min:.5});
  vao=G.createVertexArray();G.bindVertexArray(vao);buf=buffer(data);
  for(let i=0;i<3;i++){G.enableVertexAttribArray(i);G.vertexAttribDivisor(i,1)}
  pvao=G.createVertexArray();G.bindVertexArray(pvao);pbuf=buffer(particles);
  for(let i=0;i<2;i++){G.enableVertexAttribArray(i);G.vertexAttribPointer(i,4,G.FLOAT,false,32,i*16)}
- G.bindVertexArray(null);depth=G.createRenderbuffer();targets=[];
- for(let i=0;i<5;i++){let tex=G.createTexture(),fb=G.createFramebuffer();G.bindTexture(G.TEXTURE_2D,tex);
- G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MIN_FILTER,G.LINEAR);G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MAG_FILTER,G.LINEAR);
- G.texParameteri(G.TEXTURE_2D,G.TEXTURE_WRAP_S,G.CLAMP_TO_EDGE);G.texParameteri(G.TEXTURE_2D,G.TEXTURE_WRAP_T,G.CLAMP_TO_EDGE);
- G.bindFramebuffer(G.FRAMEBUFFER,fb);G.framebufferTexture2D(G.FRAMEBUFFER,G.COLOR_ATTACHMENT0,G.TEXTURE_2D,tex,0);
- targets.push({tex,fb,w:1,h:1})}
- resize()
+ G.bindVertexArray(null);dirty=true;resize()
 }
 function resize(){
- if(lost)return;let r=min(devicePixelRatio||1,2);canvas.width=round(innerWidth*r);canvas.height=round(innerHeight*r);aspect=canvas.width/canvas.height;
- let factor=save.quality===1?1:save.quality===2?.6:scale;
- for(let i=0;i<5;i++){let a=targets[i];a.w=max(1,round(canvas.width*factor/(1<<i)));a.h=max(1,round(canvas.height*factor/(1<<i)));
- G.bindTexture(G.TEXTURE_2D,a.tex);G.texImage2D(G.TEXTURE_2D,0,G.RGBA8,a.w,a.h,0,G.RGBA,G.UNSIGNED_BYTE,null)}
- bind(0);G.bindRenderbuffer(G.RENDERBUFFER,depth);G.renderbufferStorage(G.RENDERBUFFER,G.DEPTH_COMPONENT16,targets[0].w,targets[0].h);G.framebufferRenderbuffer(G.FRAMEBUFFER,G.DEPTH_ATTACHMENT,G.RENDERBUFFER,depth)
+ if(lost)return;let r=min(devicePixelRatio||1,2);canvas.width=round(innerWidth*r);canvas.height=round(innerHeight*r);aspect=canvas.width/canvas.height;qualita.azzera()
 }
-function bind(i){let a=targets[i];G.bindFramebuffer(G.FRAMEBUFFER,a.fb);G.viewport(0,0,a.w,a.h)}
 function use(p){
- G.useProgram(p.p);G.uniform4f(p.u,clock,dist,fov,aspect);G.uniform4f(p.v,spin,beatPos,squeeze,pump);G.uniform3fv(p.tint,themes[S]);G.uniform4f(p.h,shake*sin(clock*124)*.18,shake*cos(clock*156)*.14,dim,targets[0].h/850)
-}
-function composite(){
- G.bindVertexArray(null);G.disable(G.DEPTH_TEST);G.disable(G.BLEND);G.activeTexture(G.TEXTURE0);G.useProgram(blur.p);
- for(let i=1;i<=4;i++){bind(i);G.bindTexture(G.TEXTURE_2D,targets[i-1].tex);G.uniform4f(blur.h,i===1?.26:0,0,0,0);G.drawArrays(G.TRIANGLES,0,3);calls++}
- G.enable(G.BLEND);G.blendFunc(G.ONE,G.ONE);
- for(let i=3;i>0;i--){bind(i);G.bindTexture(G.TEXTURE_2D,targets[i+1].tex);G.drawArrays(G.TRIANGLES,0,3);calls++}
- G.disable(G.BLEND);G.bindFramebuffer(G.FRAMEBUFFER,null);G.viewport(0,0,canvas.width,canvas.height);G.useProgram(post.p);
- G.activeTexture(G.TEXTURE1);G.bindTexture(G.TEXTURE_2D,targets[1].tex);G.uniform1i(post.bloom,1);G.activeTexture(G.TEXTURE0);G.bindTexture(G.TEXTURE_2D,targets[0].tex);G.uniform4f(post.h,shake,sun,0,0);G.drawArrays(G.TRIANGLES,0,3);calls++
+ p.usa({u:[clock,dist,fov,aspect],v:[spin,beatPos,squeeze,pump],tint:themes[S],h:[shake*sin(clock*124)*.18,shake*cos(clock*156)*.14,dim,luce.h/850]})
 }
 function clearParticles(){for(let i=3;i<particles.length;i+=8)particles[i]=-100;dirty=true}
 function burst(a,c,n,z,center=false){
@@ -598,7 +855,7 @@ function draw(alpha){
  if(play&&boss===6&&!bhp){squeeze=.75*sin(time*2);dim=1}
  shake=play&&!save.reduce?max(0,shock/.4):0;sun=play?max(0,light,mode==='endless'?0:1-(duration-time)*2)*(save.reduce?.16:1):0;
  dim=play?(S===4&&!save.reduce?.27+.66*pump:L%3===0?1:.74):1;
- scene(time,play);bind(0);G.enable(G.DEPTH_TEST);G.depthMask(true);G.clearColor(.044,.019,.14,1);G.clear(G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT);
+ qualita.inizio();scene(time,play);let f=qualita.fissa||qualita.scala;luce.scena(max(1,round(canvas.width*f)),max(1,round(canvas.height*f)));G.enable(G.DEPTH_TEST);G.depthMask(true);G.clearColor(.044,.019,.14,1);G.clear(G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT);
  use(tunnel);G.drawArraysInstanced(G.TRIANGLES,0,18,24*86);calls=1;
  use(obj);G.bindVertexArray(vao);G.bindBuffer(G.ARRAY_BUFFER,buf);
  G.enable(G.BLEND);G.blendFunc(G.SRC_ALPHA,G.ONE_MINUS_SRC_ALPHA);
@@ -610,25 +867,21 @@ function draw(alpha){
  G.drawArraysInstanced(G.TRIANGLES,0,sizes[k],used[k]);calls++
  }
  if(play){use(points);G.bindVertexArray(pvao);if(dirty){G.bindBuffer(G.ARRAY_BUFFER,pbuf);G.bufferSubData(G.ARRAY_BUFFER,0,particles);dirty=false}G.drawArrays(G.POINTS,0,2048);calls++}
- G.depthMask(true);composite()
+ G.depthMask(true);luce.mostra(canvas.width,canvas.height,{forza:1.7,soglia:.2,grana:clock*60|0},{h:[shake,sun,0,0]});qualita.fine();calls+=13
 }
 // Debug · strumentazione su richiesta e controllo del tempo di rendering
-let last=0,acc=0,over=0,under=0,frames=0,elapsed=0;
+let acc=0,frames=0,elapsed=0;
 if(debug){$('debug').hidden=false;for(let i=1;i<=30;i++)$('jump').add(new Option('Livello '+i,i));$('jump').selectedIndex=-1;$('jump').onchange=e=>start(+e.target.value)}
-function frame(ms){
- let raw=(ms-last)/1000,delta=min(.12,raw);last=ms;
- if(!lost&&!document.hidden){
+ciclo((delta,ora,ms)=>{
+ if(!lost){
+ qualita.fissa=save.quality===1?1:save.quality===2?.6:0;qualita.passo(ms);
  clock+=delta;
  if(state==='run'){if(connected)pad();acc+=delta;while(acc>=CONFIG.dt&&state==='run'){tick(CONFIG.dt);acc-=CONFIG.dt}if(state==='run')updateHUD()}
  draw(acc/CONFIG.dt);
- if(!save.quality){over=delta>.018?over+delta:0;under=delta<.012?under+delta:0;
- if(over>1&&scale>.6||under>1&&scale<1){scale=clamp(round((scale+(over>1?-.1:.1))*10)/10,.6,1);over=under=0;resize()}}
- if(debug){elapsed+=raw;frames++;if(elapsed>.45){$('stats').textContent=round(frames/elapsed)+' fps · '+(elapsed*1000/frames).toFixed(1)+' ms · '+round(100*targets[0].w/canvas.width)+'% · '+(count-first)+' entità · '+calls+' draw';frames=elapsed=0}}
+if(debug){elapsed+=ms/1000;frames++;if(elapsed>.45){$('stats').textContent=round(frames/elapsed)+' fps · '+(elapsed*1000/frames).toFixed(1)+' ms · '+round(100*luce.w/canvas.width)+'% · '+(count-first)+' entità · '+calls+' draw';frames=elapsed=0}}
  }
- requestAnimationFrame(frame)
-}
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;pause()});
-canvas.addEventListener('webglcontextrestored',()=>{lost=false;init()});
-onresize=resize;clearParticles();init();home();requestAnimationFrame(frame)
+},{massimo:.12});
+seContestoPerso(canvas,()=>{lost=true;pause()},()=>{lost=false;init()});
+onresize=resize;clearParticles();init();home()
 }
 </script></body></html>

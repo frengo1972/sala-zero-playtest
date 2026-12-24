@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jupiter Storms</title>
-<meta name="game-version" content="1.0.0">
+<meta name="game-version" content="1.0.1">
 <meta name="description" content="Explore Jupiter and the Great Red Spot in an interactive atmospheric simulation.">
 <style>
 /* VOICE: laboratorio di planetologia: il pianeta è il protagonista, l'interfaccia è vetro fumé con i numeri veri.
@@ -328,7 +328,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
       <button class="mode" id="mDoc"><span class="ic">∂</span><b data-jove-en="How it works">Come funziona</b><span data-jove-en="Explore the equations, physical parameters and the shear instability lab.">Le equazioni, i numeri di Giove, perché la viscosità vera non serve, il laboratorio dell'instabilità di taglio.</span></button>
     </div>
     <p class="mut" id="total"></p>
-    <p class="mut" data-jove-en="Version 1.0.0 · Progress is saved on this device.">Versione 1.0.0 · Gioco per tutti, i progressi restano su questo dispositivo.</p>
+    <p class="mut" data-jove-en="Version 1.0.1 · Progress is saved on this device.">Versione 1.0.1 · Gioco per tutti, i progressi restano su questo dispositivo.</p>
   </div>
 </section>
 
@@ -589,6 +589,49 @@ const latk=j=>G.LAT0+(j+.5)*K.DPHI;
 const latc=j=>G.LAT0+(j+.5)*G.DPHI, latf=j=>G.LAT0+j*G.DPHI;
 
 /* ---------- WebGL ---------- */
+// motore:inizio lettura
+// Sala Zero, motore 1.0.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+const Motore = (() => {
+let Lettura;
+// --- lettura
+{
+// Lettura di dati dalla scheda grafica senza fermare il gioco. gl.readPixels verso la memoria della pagina aspetta
+// che la scheda finisca tutto il lavoro in coda; qui la copia avviene sulla scheda e si ritira quando è pronta.
+Lettura = class Lettura {
+  constructor(gl) { this.gl = gl; this.buf = null; this.byte = 0; this.attesa = null; }
+  get occupata() { return !!this.attesa; }
+  // Avvia la copia RGBA in virgola mobile di un framebuffer. `nota` torna insieme ai dati (per esempio l'istante simulato).
+  chiedi(fb, w, h, nota) {
+    const { gl } = this, byte = w * h * 16;
+    if (this.attesa) return false;
+    if (!this.buf) this.buf = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.buf);
+    if (byte !== this.byte) { gl.bufferData(gl.PIXEL_PACK_BUFFER, byte, gl.STREAM_READ); this.byte = byte; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.attesa = { sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), nota };
+    gl.flush();
+    return true;
+  }
+  // Se i dati sono pronti li copia in `dove` e restituisce { nota }, altrimenti null. Non aspetta mai.
+  ritira(dove) {
+    const { gl, attesa } = this;
+    if (!attesa) return null;
+    const s = gl.clientWaitSync(attesa.sync, 0, 0);
+    if (s !== gl.ALREADY_SIGNALED && s !== gl.CONDITION_SATISFIED) return null;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.buf);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, dove);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.annulla();
+    return { nota: attesa.nota };
+  }
+  annulla() { if (this.attesa) { this.gl.deleteSync(this.attesa.sync); this.attesa = null; } }
+}
+}
+return { Lettura };
+})();
+// motore:fine
 const cv=$('c'), fx=$('fx'), cx=fx.getContext('2d');
 const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
 let OK=!!gl && !!gl.getExtension('EXT_color_buffer_float');
@@ -1209,10 +1252,15 @@ function maintain(){
 
 /* ---------- lettura dello stato e misure ---------- */
 let NC=0, RB=null, rbT=-1;
-function readback(){
+const lettura=gl&&new Motore.Lettura(gl);
+function statoDaLeggere(){
   let src=S0;
   if(SK){const pr=P.up;setCommon(pr);bindT(pr,'S',S0,0);gl.uniform2i(pr.u.N,K.NX,K.NY);gl.uniform1f(pr.u.DLAM,K.DLAM);gl.uniform1f(pr.u.DPHI,K.DPHI);
     gl.uniform2i(pr.u.NO,G.NX,G.NY);gl.uniform1f(pr.u.DLO,G.DLAM);gl.uniform1f(pr.u.DPO,G.DPHI);draw(SK);src=SK;}
+  return src;}
+/* lettura immediata: ferma il gioco finche' la scheda non ha finito, serve ai cambi di griglia e ai salti nel tempo */
+function readback(){
+  lettura.annulla();const src=statoDaLeggere();
   gl.bindFramebuffer(gl.FRAMEBUFFER,src.fb);gl.readPixels(0,0,K.NX,K.NY,gl.RGBA,gl.FLOAT,RB);rbT=sim.t;}
 const dxRow=j=>J.R*Math.cos(latk(j))*K.DLAM;
 function wxi(i){return (i%K.NX+K.NX)%K.NX;}
@@ -1291,15 +1339,15 @@ function trackGrs(){
       r.width<2.1*width&&displacement<Math.max(radius,3000e3)&&ringWind(r)>12){
     const lon=grs.lon+shortest(r.lam-grs.lam,G.LSPAN);
     Object.assign(grs,r,{lon,alive:true,missingSince:null});
-    if(grsHist.at(-1)?.[0]!==sim.t)grsHist.push([sim.t,r.ci,r.width,r.height,r.vmax]);
+    if(grsHist.at(-1)?.[0]!==rbT)grsHist.push([rbT,r.ci,r.width,r.height,r.vmax]);
     if(grsHist.length>400)grsHist.shift();
     return;
   }
   if(grs.missingSince===null){grs.missingSince=sim.t;grsHist=[];}
   grs.alive=false;
 }
-function trackAll(){
-  readback();
+function trackAll(){readback();trackState();}
+function trackState(){
   if(grs)trackGrs();
   maintain();
   for(const v of vort){if(!v.alive)continue;
@@ -2095,7 +2143,10 @@ function loop(now){
     for(let k=0;k<n;k++)advancePhysics();
     advanceProbes(n*sim.dt);
     spdEma=spdEma*.95+.05*(n*sim.dt/DAY/Math.max(fdt,1e-3));sim.realSpeed=spdEma;
-    if(frame%12===0){trackAll();if(mode==='play'){if(cam.follow&&grs?.alive)centerOnGrs();chips();checkMission();if(mission)objectives();}}
+    /* misure: i dati si chiedono ogni 12 fotogrammi e si usano appena arrivano, senza fermare il disegno */
+    if(frame%12===0&&!lettura.occupata)lettura.chiedi(statoDaLeggere().fb,K.NX,K.NY,sim.t);
+    const letto=lettura.ritira(RB);
+    if(letto){rbT=letto.nota;trackState();if(mode==='play'){if(cam.follow&&grs?.alive)centerOnGrs();chips();checkMission();if(mission)objectives();}}
     autoQuality(fdt,mode==='menu'?1.5:SPEEDS[sim.speedIx]);
   }
   diaryStep();drawGrsPhoto(now);

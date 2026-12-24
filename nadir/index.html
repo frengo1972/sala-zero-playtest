@@ -38,7 +38,199 @@ aside{position:fixed;top:4%;left:5%;width:55%;line-height:1.8;text-shadow:0 2px 
 <div hidden id="emp"></div><aside hidden><div id="arc" style="font:900 clamp(15px,2.1vw,25px) monospace;letter-spacing:1px"></div><div id="phase"></div><div id="bar"><div></div></div><div id="intel"></div></aside><div id="stats" hidden></div>
 <dialog><small></small><div></div><button>CHIUDI ×</button></dialog>
 <script>
-// NADIR 1.4.0 · © Sala Zero 2026. Grafica e suono originali, tutti i diritti riservati.
+// motore:inizio gl qualita ciclo
+// Sala Zero, motore 1.0.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+const Motore = (() => {
+let creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Qualita, ciclo;
+// --- gl
+{
+// Contesto WebGL2, programmi, tessiture e bersagli. Stessa forma delle funzioni nate in Burrasca.
+const TESTA = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler3D;\n';
+
+// Le estensioni valgono finché vive il contesto: dopo una perdita vanno richieste di nuovo.
+function estensioni(gl) {
+  gl.getExtension('OES_texture_float_linear');
+  return !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+}
+
+// Restituisce null se manca WebGL2. `mezzo` dice se si può disegnare in virgola mobile (luce HDR).
+creaGL = function creaGL(tela, opzioni = {}) {
+  const gl = tela.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', ...opzioni });
+  if (!gl) return null;
+  return { gl, mezzo: estensioni(gl) };
+}
+
+// Compila e collega. Gli uniform si impostano per nome con usa({nome: valore}); quelli assenti si ignorano.
+programma = function programma(gl, vs, fs, nome = 'programma') {
+  const p = gl.createProgram();
+  for (const [tipo, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(tipo);
+    gl.shaderSource(s, src.startsWith('#version') ? src : TESTA + src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(nome + ': ' + gl.getShaderInfoLog(s));
+    gl.attachShader(p, s); gl.deleteShader(s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(nome + ': ' + gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
+  let unita = 0;
+  gl.useProgram(p);
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(p, i), base = info.name.replace('[0]', ''), loc = gl.getUniformLocation(p, info.name);
+    const b = { [gl.SAMPLER_2D]: gl.TEXTURE_2D, [gl.SAMPLER_3D]: gl.TEXTURE_3D }[info.type];
+    if (b) { u[base] = { loc, b, unita }; gl.uniform1i(loc, unita++); } else u[base] = { loc, tipo: info.type };
+  }
+  const usa = (...gruppi) => {
+    gl.useProgram(p);
+    for (const g of gruppi) for (const k in g) {
+      const x = u[k], v = g[k];
+      if (!x || v == null) continue;
+      if (x.b) { gl.activeTexture(gl.TEXTURE0 + x.unita); gl.bindTexture(x.b, v.tex || v); continue; }
+      switch (x.tipo) {
+        case gl.FLOAT: v.length === undefined ? gl.uniform1f(x.loc, v) : gl.uniform1fv(x.loc, v); break;
+        case gl.INT: case gl.BOOL: gl.uniform1i(x.loc, v); break;
+        case gl.FLOAT_VEC2: gl.uniform2fv(x.loc, v); break;
+        case gl.FLOAT_VEC3: gl.uniform3fv(x.loc, v); break;
+        case gl.FLOAT_VEC4: gl.uniform4fv(x.loc, v); break;
+        case gl.FLOAT_MAT3: gl.uniformMatrix3fv(x.loc, false, v); break;
+        case gl.FLOAT_MAT4: gl.uniformMatrix4fv(x.loc, false, v); break;
+        default: throw new Error(nome + ': tipo di uniform non gestito, ' + k);
+      }
+    }
+  };
+  return { p, usa };
+}
+
+// Triangolo che copre lo schermo, senza buffer. Scrive vUv tra 0 e 1.
+VS_PIENO = 'out vec2 vUv;void main(){vUv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(vUv*2.-1.,0.,1.);}';
+
+// Bersaglio di disegno: tessitura con framebuffer, profondità facoltativa.
+bersaglio = function bersaglio(gl, w, h, { interno = gl.RGBA8, filtro = gl.LINEAR, profondita = false } = {}) {
+  const tex = gl.createTexture(), fb = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, interno, w, h);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filtro], [gl.TEXTURE_MAG_FILTER, filtro], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  let rb = null;
+  if (profondita) {
+    rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+  }
+  const stato = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (stato !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost()) throw new Error('bersaglio incompleto: ' + stato);
+  return { tex, fb, w, h,
+    lega() { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); },
+    elimina() { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); if (rb) gl.deleteRenderbuffer(rb); } };
+}
+
+// Il sistema può togliere la scheda grafica alla pagina: `ricrea` rifà programmi e tessiture quando torna.
+seContestoPerso = function seContestoPerso(tela, perso, ricrea) {
+  tela.addEventListener('webglcontextlost', e => { e.preventDefault(); perso(); });
+  tela.addEventListener('webglcontextrestored', () => { estensioni(tela.getContext('webgl2')); ricrea(); });
+}
+}
+// --- qualita
+{
+// Risoluzione adattiva. Misura il lavoro della scheda grafica, non solo la cadenza: a 60 Hz un fotogramma dura
+// sempre almeno 16,7 ms, quindi la cadenza da sola non dice mai che c'è margine per salire.
+const FINESTRA = 24;
+const mediana = v => [...v].sort((a, b) => a - b)[v.length >> 1];
+
+Qualita = class Qualita {
+  constructor(gl, { min = 0.5, max = 1, inizio = max, obiettivo = 1000 / 60 } = {}) {
+    Object.assign(this, { gl, min, max, scala: inizio, obiettivo, fissa: 0, ms: 0, attese: [], prova: null, tetto: max, sblocco: 0 });
+    this.ext = gl?.getExtension('EXT_disjoint_timer_query_webgl2') || null;
+    this.azzera();
+  }
+  azzera() { this.cad = []; this.gpu = []; this.stabile = 0; this.salta = 4; }
+  // Tra inizio() e fine() va il disegno del fotogramma.
+  inizio() {
+    const { gl, ext } = this;
+    this.q = null;
+    if (!ext || this.attese.length > 3) return;
+    this.q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, this.q);
+  }
+  fine() { if (this.q) { this.gl.endQuery(this.ext.TIME_ELAPSED_EXT); this.attese.push(this.q); this.q = null; } }
+  leggi() {
+    const { gl, ext } = this;
+    if (!ext) return;
+    const rotto = gl.getParameter(ext.GPU_DISJOINT_EXT);
+    while (this.attese.length && (rotto || gl.getQueryParameter(this.attese[0], gl.QUERY_RESULT_AVAILABLE))) {
+      const q = this.attese.shift();
+      if (!rotto && this.salta <= 0) this.gpu.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+      gl.deleteQuery(q);
+    }
+  }
+  // Una volta per fotogramma, con l'intervallo in ms dal precedente. Restituisce la scala da usare.
+  passo(ms) {
+    this.leggi();
+    if (this.fissa) return this.fissa;
+    if (ms > 250) { this.azzera(); return this.scala; }        // scheda sospesa o pagina appena tornata
+    if (this.salta > 0) { this.salta--; return this.scala; }   // i primi fotogrammi dopo un cambio non contano
+    this.cad.push(ms);
+    if (this.cad.length < FINESTRA) return this.scala;
+    const cadenza = mediana(this.cad), gpu = this.gpu.length >= 8 ? mediana(this.gpu) : 0;
+    this.ms = gpu; this.cad = []; this.gpu = []; this.stabile += cadenza * FINESTRA; this.sblocco -= cadenza * FINESTRA;
+    this.decidi(cadenza, gpu);
+    return this.scala;
+  }
+  cambia(s) {
+    s = Math.round(Math.min(this.max, Math.max(this.min, s)) * 20) / 20;
+    if (s === this.scala) return false;
+    this.scala = s; this.azzera(); return true;
+  }
+  decidi(cadenza, gpu) {
+    const { obiettivo: o, scala: s } = this, lento = cadenza > o * 1.2;
+    if (this.prova) {
+      // Dopo una riduzione senza timer: se in tre passi la cadenza non migliora, il limite non è la grafica
+      // (per esempio 30 Hz imposti dal sistema). Un passo solo può non bastare, perché il vsync va a scalini.
+      const { da, prima, passi } = this.prova; this.prova = null;
+      if (cadenza > prima * 0.92) {
+        if (passi < 3 && this.cambia(s * 0.85)) this.prova = { da, prima, passi: passi + 1 };
+        else { this.tetto = this.max; this.cambia(da); this.sblocco = 20000; }
+        return;
+      }
+    }
+    if (lento) {
+      if (gpu) { if (gpu > o * 0.8) this.cambia(Math.min(s - 0.05, s * Math.sqrt(o * 0.7 / gpu))); }
+      else if (this.sblocco <= 0) { this.tetto = Math.max(this.min, s - 0.05); this.dalTetto = 0; if (this.cambia(s * 0.85)) this.prova = { da: s, prima: cadenza, passi: 1 }; }
+      return;
+    }
+    if (s >= this.max) return;
+    if (gpu) { const su = Math.min(this.max, s * Math.sqrt(o * 0.6 / gpu)); if (su >= s + 0.05) this.cambia(Math.min(su, s + 0.2)); }
+    else if (this.stabile > 4000) {
+      // Senza timer si sale a piccoli passi; oltre un livello già risultato lento si riprova solo dopo 30 secondi.
+      this.dalTetto = (this.dalTetto || 0) + this.stabile;
+      if (this.dalTetto > 30000) this.tetto = this.max;
+      if (s + 0.1 <= this.tetto + 1e-6) this.cambia(s + 0.1); else this.stabile = 0;
+    }
+  }
+}
+}
+// --- ciclo
+{
+// Ciclo di gioco. Chiama fotogramma(dt, ora, ms): dt in secondi con un massimo, ms l'intervallo vero.
+// A pagina nascosta si ferma e al ritorno riparte da zero, senza recuperare il tempo perso.
+ciclo = function ciclo(fotogramma, { massimo = 0.05 } = {}) {
+  let prima = 0;
+  document.addEventListener('visibilitychange', () => { prima = 0; });
+  const giro = ora => {
+    requestAnimationFrame(giro);
+    if (document.hidden) return;
+    const ms = prima ? Math.max(0, ora - prima) : 1000 / 60;
+    prima = ora;
+    fotogramma(Math.min(massimo, ms / 1000), ora, ms);
+  };
+  requestAnimationFrame(giro);
+}
+}
+return { creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Qualita, ciclo };
+})();
+// motore:fine
+// NADIR 1.5.0 · © Sala Zero 2026. Grafica e suono originali, tutti i diritti riservati.
 const $=q=>document.querySelector(q),cv=$('canvas'),ctx=cv.getContext('2d'),pi=Math.PI,T=pi*2,{sin,cos,min,max,abs,hypot}=Math
 let c=ctx,w,h,u,mobile,sky,planet,sphere,seed=1
 const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),cl=(v,a=0,b=1)=>max(a,min(v,b)),smooth=v=>cl(v)**2*(3-2*cl(v))
@@ -577,10 +769,71 @@ for(let j=0;j<2;j++){c.save();let mirror=(Math.floor(shift/w)+j)%2;c.translate((
 let x=w*(1.15-.95*s),y=h*(.16+.065*cos(s*T)),r=u*(.15+.09*sin(s*pi))
 glow(x,y,r*1.3,'#12437e');c.drawImage(planet,x-r,y-r,2*r,2*r)}
 // Intersezione dei raggi con le due calotte, i fianchi e il fondo della gola.
+// La fa la scheda grafica a piena risoluzione. Senza WebGL2 resta il calcolo in JavaScript, qui sotto.
+const RAGGI=`uniform vec4 uA,uB,uC,uD;uniform vec2 uCy;uniform float uLati;uniform sampler2D uMuro,uFondo,uCorazza;out vec4 o;
+#define F uA.x
+#define sw uA.y
+#define H uB.x
+#define top uB.y
+#define base uB.z
+#define ox uB.w
+const float R=31.;
+vec3 dir(vec2 q){vec2 e=vec2(q.x-uC.x*.5,q.y-uCy.x)/F;float X=e.x*uD.z+e.y*uD.w,Y=e.y*uD.z-e.x*uD.w;return vec3(X,uD.y+Y*uD.x,uD.x-Y*uD.y);}
+float calotta(vec3 d){float a=dot(d,d),b=H*d.y-ox*d.x,D=H*H+ox*ox-top*top,k=b*b-a*D;return D/(b+sqrt(max(k,0.)));}
+float piano(vec3 d){float a=dot(d,d),b=H*d.y-ox*d.x,E=H*H+ox*ox-base*base,k=b*b-a*E;return b>0.&&k>0.?E/(b+sqrt(k)):1e6;}
+float fianco(vec3 d){return ((d.x>0.?sw:-sw)-ox)/d.x;}
+// coordinate sulla superficie, continue: servono anche per i raggi vicini, da cui si ricava il filtro della tessitura
+vec2 uvGola(vec3 d,bool lato){float t=lato?fianco(d):piano(d),q=H-d.y*t,z=d.z*t;
+ return vec2((uC.z+R*atan(z,q)*256.)/1024.,lato?(top-sqrt(q*q+z*z+sw*sw))/(top-base):.5+(ox+d.x*t)/sw*.5);}
+vec2 uvCorazza(vec3 d){float t=calotta(d),L=(H-d.y*t)/top;return .5+vec2(d.z*t/top*702.,(ox+d.x*t)/top*702.+L*100.)/1440.;}
+vec4 raggio(vec2 q){
+ vec3 d=dir(q),dx=dir(q+vec2(uC.w,0.)),dy=dir(q+vec2(0.,uC.w));
+ float a=dot(d,d),b=H*d.y-ox*d.x,D=H*H+ox*ox-top*top;
+ if(b*b-a*D<=0.||(b<=0.&&D>0.))return vec4(0.);
+ float t=calotta(d),X=ox+d.x*t;
+ if(D>0.&&abs(X)>=sw){
+  float L=(H-d.y*t)/top,v=abs(X)-sw;vec2 uv=uvCorazza(d);
+  if(v<.085)return vec4(255.,146.,56.,255.)/255.;
+  if(v<.25)return vec4(38.,47.,62.,255.)/255.;
+  return vec4(textureGrad(uCorazza,uv,uvCorazza(dx)-uv,uvCorazza(dy)-uv).rgb*(.36+.64*max(0.,L))+vec3(7.,11.,18.)/255.,1.);}
+ float f=piano(d),l=fianco(d);bool lato=l<f;t=lato?l:f;
+ if(t>100.||t<0.)return vec4(0.);
+ float y=H-d.y*t,z=d.z*t;if(lato&&y*y+z*z+sw*sw>top*top)return vec4(0.);
+ vec2 uv=uvGola(d,lato),gx=clamp(uvGola(dx,lato)-uv,-.5,.5),gy=clamp(uvGola(dy,lato)-uv,-.5,.5);
+ vec3 c=lato?textureGrad(uMuro,uv,gx,gy).rgb:textureGrad(uFondo,uv,gx,gy).rgb;
+ float fog=min(.86,t*.051),luce=(lato?(d.x<0.?1.09:.78):.88)*(1.-fog);
+ luce=mix(luce,1.-fog*.65,max(smoothstep(.62,.72,c.g),smoothstep(.79,.88,c.r)));
+ return vec4(c*luce+fog*vec3(33.,63.,98.)/255.,1.);}
+void main(){vec2 q=vec2(gl_FragCoord.x,uCy.y-gl_FragCoord.y)*uC.w;vec4 s=vec4(0.);
+ if(uLati<1.5)s=raggio(q);
+ else for(int i=0;i<4;i++)s+=.25*raggio(q+uC.w*vec2(i==0?.125:i==1?.375:i==2?-.125:-.375,i==0?-.375:i==1?.125:i==2?.375:-.125));
+ o=s;}`
+let gola=null,golaProvata=false
+function preparaGola(){
+let el=document.createElement('canvas'),k=Motore.creaGL(el,{alpha:true}),gl=k&&k.gl;if(!gl)return
+let crea=()=>{
+let an=gl.getExtension('EXT_texture_filter_anisotropic')
+let t=(img,wrap)=>{let x=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,x);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D)
+for(let [a,b] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,wrap],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b)
+if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,8);return x}
+let im=d=>new ImageData(d,1024,256)
+gola={el,gl,p:Motore.programma(gl,'void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}',RAGGI,'gola'),
+uMuro:t(im(wall),gl.REPEAT),uFondo:t(im(deck),gl.REPEAT),uCorazza:t(sphere,gl.CLAMP_TO_EDGE),q:new Motore.Qualita(gl,{min:.4})}}
+try{crea()}catch(e){console.warn(e.message);gola=null;return}
+Motore.seContestoPerso(el,()=>{gola=null},()=>{try{crea()}catch{}})}
+function disegnaGola(){
+let {F,sw,cs,sn,co,si,H,top,base,ox,cy,arc}=cam,{gl,el,p,q}=gola,s=q.scala,W=Math.round(cv.width*s),N=Math.round(cv.height*s)
+if(el.width!==W||el.height!==N){el.width=W;el.height=N}
+gl.viewport(0,0,W,N);q.inizio()
+p.usa({uA:[F,sw,0,0],uB:[H,top,base,ox],uC:[w,h,(arc%4)*256,w/W],uD:[cs,sn,co,si],uCy:[cy,N],uLati:s>.7?2:1,uMuro:gola.uMuro,uFondo:gola.uFondo,uCorazza:gola.uCorazza})
+gl.drawArrays(gl.TRIANGLES,0,3);q.fine()
+c.drawImage(el,0,0,w,h)}
 function trench(){
 cam=orbitCamera()
 let {F,sw,cs,sn,co,si,H,top,base,ox,cy,l,arc}=cam
 if(!wall){wall=buildPanel(false);deck=buildPanel(true);metal=sphere.getContext('2d').getImageData(0,0,1440,1440).data}
+if(!golaProvata){golaProvata=true;preparaGola()}
+if(gola){disegnaGola();if(cam.l<.09)glow(w*.5,h*.47,u*.21*(1-cam.l/.09),'#284a71');return}
 let scale=min(1,Math.sqrt((l>0&&l<1?147456:230400)/(w*h))),W=Math.ceil(w*scale),N=Math.ceil(h*scale)
 if(mapCanvas.width!==W||mapCanvas.height!==N){projection=null;mapCanvas.width=W;mapCanvas.height=N;surface=mc.createImageData(W,N)}
 let d=surface.data,D=H*H+ox*ox-top*top,E=H*H+ox*ox-base*base
@@ -723,14 +976,14 @@ $('#intel').textContent=turbo>0?'RAFFICA  '+turbo.toFixed(1)+' S':boss?(focusObj
 $('#emp').textContent=pulse>0?'IMPULSO ATTIVO':cool>0?'IMPULSO AUTO · '+Math.ceil(cool)+' S':'IMPULSO AUTO · PRONTO'
 $('#stats').textContent='SCUDO '+ '▰'.repeat(hp)+'▱'.repeat(5-hp)
 }
-function frame(now){
-let dt=min(.05,(now-last)/1000);last=now;if(mode!=='pause')clock+=dt
+function frame(dt,now,ms){
+if(gola)gola.q.passo(ms);if(mode!=='pause')clock+=dt
 update(dt);scenery()
 if(mode==='play'||mode==='pause')flight()
 for(let p of sparks){if(mode!=='pause'){p.age+=dt;p.x+=p.dx*dt;p.y+=p.dy*dt}c.globalAlpha=cl(1-p.age/1.6);line(p.x,p.y,p.x-p.dx*.046,p.y-p.dy*.046,p.col,2)}
-c.globalAlpha=1;sparks=sparks.filter(p=>p.age<1.6);requestAnimationFrame(frame)}
+c.globalAlpha=1;sparks=sparks.filter(p=>p.age<1.6)}
 const dlg=$('dialog')
-function info(credit){$('dialog small').textContent=credit?'NADIR  /  1.4.0':'COMANDI';$('dialog div').innerHTML=credit?'<p>© 2026 Sala Zero · Tutti i diritti riservati.</p><p>Grafica procedurale, musica ed effetti originali generati dal gioco. Nessuna risorsa esterna.</p><p>Per tutti · 10+ · Il record resta sul dispositivo.</p>':'<p>Trascina un dito o il mouse in qualsiasi punto. Da tastiera usa le frecce o WASD. Puoi giocare in entrambi gli orientamenti.</p><p>I cannoni sparano da soli. Avvicinati ai caccia per aumentare la cadenza. Schiva i cerchi rosa e segui le frecce. L’impulso automatico annulla i colpi in arrivo e si ricarica in 10 secondi. Le croci azzurre riparano lo scudo. Il fulmine dorato attiva quattro secondi di raffica. Sfiora le barriere dal lato libero per aumentare il moltiplicatore fino a ×8.</p><p>Nel finale trascina il mirino bianco sul nucleo arancione. Tienilo agganciato fino allo 0% prima che scada il tempo. Premi P o Ⅱ per la pausa.</p>';dlg.showModal()}
+function info(credit){$('dialog small').textContent=credit?'NADIR  /  1.5.0':'COMANDI';$('dialog div').innerHTML=credit?'<p>© 2026 Sala Zero · Tutti i diritti riservati.</p><p>Grafica procedurale, musica ed effetti originali generati dal gioco. Nessuna risorsa esterna.</p><p>Per tutti · 10+ · Il record resta sul dispositivo.</p>':'<p>Trascina un dito o il mouse in qualsiasi punto. Da tastiera usa le frecce o WASD. Puoi giocare in entrambi gli orientamenti.</p><p>I cannoni sparano da soli. Avvicinati ai caccia per aumentare la cadenza. Schiva i cerchi rosa e segui le frecce. L’impulso automatico annulla i colpi in arrivo e si ricarica in 10 secondi. Le croci azzurre riparano lo scudo. Il fulmine dorato attiva quattro secondi di raffica. Sfiora le barriere dal lato libero per aumentare il moltiplicatore fino a ×8.</p><p>Nel finale trascina il mirino bianco sul nucleo arancione. Tienilo agganciato fino allo 0% prima che scada il tempo. Premi P o Ⅱ per la pausa.</p>';dlg.showModal()}
 $('#help').onclick=()=>info(false);$('#credits').onclick=()=>info(true);$('dialog button').onclick=()=>dlg.close()
 $('#go').onclick=()=>mode==='pause'?pause():start();$('#pause').onclick=pause
 $('#sound').onclick=()=>{enabled=!enabled;init();if(master)master.gain.value=enabled?.34:0;$('#waves').setAttribute('d',enabled?'M16 8q5 4 0 8M19 5q8 7 0 14':'M16 9l6 6m0-6l-6 6');tone(490,.25,.2)}
@@ -746,5 +999,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='pl
 cv.onpointerdown=e=>{if(mode!=='play')return;cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId}}
 cv.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;tx=cl(tx+(e.clientX-drag.x)*1.32/sx(),-1,1);ty=cl(ty+(e.clientY-drag.y)*1.32/sy(),-1,1);drag.x=e.clientX;drag.y=e.clientY}
 cv.onpointerup=cv.onpointercancel=()=>drag=null
-space();buildSphere();c=ctx;onresize=resize;resize();let last=performance.now();requestAnimationFrame(frame)
+space();buildSphere();c=ctx;onresize=resize;resize();Motore.ciclo(frame)
 </script></html>

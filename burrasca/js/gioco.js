@@ -7,6 +7,7 @@ import * as Modelli from './modelli.js';
 import { Audio_ } from './audio.js';
 import { MISSIONI } from './missioni.js';
 import { FOTO } from './foto.js';
+import { Qualita } from './motore/qualita.js';
 
 const $ = id => document.getElementById(id), rad = Math.PI / 180, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), num = (x, n = 1) => x.toLocaleString('it-IT', { minimumFractionDigits: n, maximumFractionDigits: n });
 const CHIAVE = 'burrasca-v1' + (location.pathname.includes('playtest') ? '-playtest' : '');
@@ -14,7 +15,7 @@ const salva = Object.assign({ stelle: {}, vol: 0.7, q: 'auto', calmo: matchMedia
 function leggi() { try { return JSON.parse(localStorage.getItem(CHIAVE)) || {}; } catch { return {}; } }
 function scrivi() { try { localStorage.setItem(CHIAVE, JSON.stringify(salva)); } catch { /* memoria non disponibile: si gioca lo stesso */ } }
 
-let scena, mare, mod_, barca = new Barca(), boa = new Galleggiante('boa', 6, 9, 0), audio = new Audio_();
+let scena, qualita, mare, mod_, barca = new Barca(), boa = new Galleggiante('boa', 6, 9, 0), audio = new Audio_();
 let modo = 'menu', t = 40, tempoLento = 1, inPausa = false, vista = 'insegui', cond = {}, vento = [0, 0];
 let bersagli = [], miss = null, integrita = 100, tempo = 0, recupero = 0, salvati = 0, prossimoTuono = 0, bagnato = 0, scie = [], cam = [0, 6, 0], camV = null, orb = { a: 0, b: 0, r: 1 }, drone = { x: 0, z: 0, yaw: 0.3, pit: -0.09, h: 7 };
 const tasti = new Set(), leve = { g: null, t: null };
@@ -52,7 +53,7 @@ async function avvia() {
   const passo = (f, s) => { $('avanza').style.width = f * 100 + '%'; if (s) $('stato').textContent = s; };
   try {
     await pausa(); const q = new URLSearchParams(location.search).get('q') || (salva.q === 'auto' ? qualitaAuto() : salva.q);
-    scena = new Scena($('mare'), QUALITA[q] ? q : 'media'); passo(0.2, 'Semino 260.000 onde…'); await pausa();
+    scena = new Scena($('mare'), QUALITA[q] ? q : 'media'); qualita = new Qualita(scena.gl, { min: 0.5 }); passo(0.2, 'Semino 260.000 onde…'); await pausa();
     mare = new Mare(scena.q.N); const scafo = Modelli.motovedetta(); scena.occludi(scafo); mod_ = { barca: scena.modello(scafo), radar: scena.modello(Modelli.radar()), zattera: scena.modello(Modelli.zattera()), naufrago: scena.modello(Modelli.naufrago()), boa: scena.modello(Modelli.boa()) };
     applica({ U: 21, F: 120, alt: 6.5, az: 14, cop: 0.72, temp: 0.8, vis: 19000, clo: 0.8 }); scena.avviaCielo(); scena.tC = scena.tempoN = 0; passo(0.3, 'Accendo il sole e alzo le nubi…'); await pausa();
     while (!scena.pronto) { scena.pezzoCielo(2); scena.gl.flush(); passo(0.3 + 0.7 * scena.pezzo / 64); await new Promise(r => requestAnimationFrame(r)); }
@@ -186,7 +187,7 @@ let cont = 0; function hud() {
 }
 
 // ---------- Ciclo ----------
-let ultimo = 0, media = 16, cambio = 0, manuale = false; const Z = [0, 0, 0];
+let ultimo = 0, media = 16, manuale = false; const Z = [0, 0, 0];
 function aggiorna(dt) {
   t += dt; if (cont++ % (scena.nomeQ === 'bassa' ? 2 : 1) === 0 || dt > 0.03) mare.passo(t);
   if (modo === 'gioco') comandi(dt); else if (modo === 'libero') { if (tasti.size) { comandi(dt); manuale = true; } else if (!manuale) autopilota(Math.PI - 0.45 + Math.sin(t * 0.03) * 0.3, 0.42); } else if (modo !== 'foto') autopilota(-0.5 + 0.2 * Math.sin(t * 0.04), clamp(0.55 - Math.max(0, barca.beccheggio) * 0.5, 0.2, 0.6));
@@ -201,10 +202,10 @@ const dpr = () => Math.min(devicePixelRatio || 1, scena.nomeQ === 'alta' ? 1.6 :
 function ciclo(ora) {
   if (scena.gl.isContextLost()) { $('avvio').hidden = false; $('stato').textContent = 'La scheda grafica ha interrotto il disegno. Ricarica la pagina.'; return; }
   requestAnimationFrame(ciclo); const reale = Math.min(0.2, (ora - ultimo) / 1000 || 0.016); ultimo = ora; if (document.hidden) return; const dt = inPausa ? 0 : Math.min(0.05, reale) * tempoLento;
-  if (dt) aggiorna(dt); scena.aggiornaCielo(reale, t); rende(dt); if (modo === 'gioco' && cont % 3 === 0) hud();
+  if (dt) aggiorna(dt); qualita.inizio(); scena.aggiornaCielo(reale, t); rende(dt); qualita.fine(); if (modo === 'gioco' && cont % 3 === 0) hud();
   audio.aggiorna(cond.U, mare.Hs, t, inPausa ? null : { vel: barca.velocita, gas: barca.gasV, motore: barca.motore && modo !== 'foto' && (modo === 'gioco' || vista === 'insegui' || vista === 'ponte'), presa: barca.presa, pioggia: cond.pioggia });
   // Risoluzione adattiva
-  media += (reale * 1000 - media) * 0.05; if (ora - cambio > 2500) { if (media > 24 && scena.scala > 0.5) { scena.scala = Math.max(0.5, scena.scala * 0.86); cambio = ora; } else if (media < 14 && scena.scala < 1) { scena.scala = Math.min(1, scena.scala * 1.1); cambio = ora; } }
+  media += (reale * 1000 - media) * 0.05; scena.scala = qualita.passo(reale * 1000);
 }
 
 // ---------- Come funziona ----------
@@ -264,5 +265,5 @@ function disponiUI() {
   if (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('tocco')) document.body.classList.add('tocco'); addEventListener('touchstart', () => document.body.classList.add('tocco'), { once: true, passive: true });
 }
 // Accesso per le verifiche automatiche
-window.burrasca = { get s() { return { modo, t, tempo, integrita, salvati, vista, inPausa, scala: scena?.scala, media, barca, bersagli, mare, scena, cond }; }, aggiorna, rende, hud, inizia, vai, fotografia, applica, drone: d => Object.assign(drone, d), vista: v => { vista = v; camV = null; }, foto: FOTO, prova: f => { FOTO[0] = f; fotografia(0); } };
+window.burrasca = { get s() { return { modo, t, tempo, integrita, salvati, vista, inPausa, scala: scena?.scala, gpu: qualita?.ms, media, barca, bersagli, mare, scena, cond }; }, aggiorna, rende, hud, inizia, vai, fotografia, applica, drone: d => Object.assign(drone, d), vista: v => { vista = v; camV = null; }, foto: FOTO, prova: f => { FOTO[0] = f; fotografia(0); } };
 avvia();
