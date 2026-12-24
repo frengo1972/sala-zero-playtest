@@ -2,6 +2,7 @@ import { Mare, beaufort, NOMI, monahan, parametri, jonswap, G } from './mare.js'
 import { Scena, QUALITA, mod } from './scena.js';
 import { V } from './gl.js';
 import { Barca, Galleggiante } from './barca.js';
+import { urta } from './urti.js';
 import * as Modelli from './modelli.js';
 import { Audio_ } from './audio.js';
 import { MISSIONI } from './missioni.js';
@@ -13,7 +14,7 @@ const salva = Object.assign({ stelle: {}, vol: 0.7, q: 'auto', calmo: matchMedia
 function leggi() { try { return JSON.parse(localStorage.getItem(CHIAVE)) || {}; } catch { return {}; } }
 function scrivi() { try { localStorage.setItem(CHIAVE, JSON.stringify(salva)); } catch { /* memoria non disponibile: si gioca lo stesso */ } }
 
-let scena, mare, mod_, barca = new Barca(), audio = new Audio_();
+let scena, mare, mod_, barca = new Barca(), boa = new Galleggiante('boa', 6, 9, 0), audio = new Audio_();
 let modo = 'menu', t = 40, tempoLento = 1, inPausa = false, vista = 'insegui', cond = {}, vento = [0, 0];
 let bersagli = [], miss = null, integrita = 100, tempo = 0, recupero = 0, salvati = 0, prossimoTuono = 0, bagnato = 0, scie = [], cam = [0, 6, 0], camV = null, orb = { a: 0, b: 0, r: 1 }, drone = { x: 0, z: 0, yaw: 0.3, pit: -0.09, h: 7 };
 const tasti = new Set(), leve = { g: null, t: null };
@@ -144,11 +145,21 @@ function spruzza(dt) {
   scie = []; const q = [0, 0, 0, 0, 0], st = (p, r, f) => { const o = barca.punto(p); if (o[1] - 1.8 > mare.quota(o[0], o[2], q)) return; scie.push([q[3], q[4], r, f]); }, f = clamp(v / 9, 0, 1);
   if (v > 1 || g > 0.3) { st([-7.4, -0.3, 0], 1.7 + g, 0.25 + 0.72 * Math.max(f, g * 0.8)); st([-9, -0.3, 0], 1.6 + g, 0.7 * Math.max(f, g)); } if (v > 3) for (const s of [1, -1]) { st([2.5, 0, s * 2.5], 0.8, 0.8 * f); st([-3, 0, s * 2.7], 0.8, 0.7 * f); } if (u > 1.5) for (const s of [1, -1]) st([4.8, 0, s * 2.2], 1.2 + u * 0.2, clamp(u / 4, 0, 1));
 }
+// Contatto con zattere, naufraghi e boa: un colpo forte costa tempo, un accosto lento no
+function urti() {
+  for (const g of modo === 'libero' ? [boa] : bersagli) {
+    if (g.preso) continue; const c = urta(barca, g); if (!c || c.v < 0.7 || t - (g.colpo ?? -9) < 1.2) continue;
+    g.colpo = t; audio.urto(clamp(c.v / 9, 0.12, 0.9)); const y = mare.quota(c.p[0], c.p[2]);
+    for (let i = 0; i < Math.min(60, c.v * 12); i++) { const a = Math.random() * 6.2832, l = Math.random() * c.v * 0.6; goccia([c.p[0], y + 0.1, c.p[2]], [barca.v[0] * 0.5 + Math.cos(a) * l, 1 + Math.random() * c.v * 0.7, barca.v[2] * 0.5 + Math.sin(a) * l], 0.14 + Math.random() * 0.3, 0.6 + Math.random() * 0.7, 0, 0.32); }
+    const persona = g.tipo === 'naufrago', soglia = persona ? 1.5 : 2.5; if (modo !== 'gioco' || c.v < soglia) continue;
+    const s = Math.round(Math.min(60, (persona ? 10 : 5) + (c.v - soglia) * (persona ? 10 : 6))); tempo -= s; recupero = 0; avviso(`${persona ? 'Hai urtato il naufrago' : 'Hai urtato la zattera'} a ${num(c.v * 1.9438, 0)} nodi: ${s} secondi persi.`, 4);
+  }
+}
 function regole(dt) {
   tempo -= dt; const c = barca.carico; if (c > 2.3) integrita -= (c - 2.3) * dt * 9; if (barca.frangente > 4) integrita -= dt * 5;
   if (barca.capovolta > 0.8 && !barca.giu) { barca.giu = true; integrita -= 30; barca.motore = false; barca.riavvio = 6; avviso('Capovolti! La timoneria stagna ci raddrizza, tieni duro.', 5); } if (barca.capovolta > 7) barca.w[0] += dt * 2.2; if (barca.capovolta === 0 && barca.giu) { barca.riavvio -= dt; if (barca.riavvio < 0) { barca.giu = false; barca.motore = true; avviso('Motori ripartiti.'); } }
   let vicino = null; for (const b of bersagli) { if (b.preso) continue; const dx = b.p[0] - barca.p[0], dz = b.p[2] - barca.p[2], d = b.dist = Math.hypot(dx, dz); if (!b.visto && d < Math.min(cond.vis * 0.5, b.tipo === 'zattera' ? 330 : 240)) { b.visto = true; avviso(b.tipo === 'zattera' ? 'Zattera in vista.' : 'Naufrago in vista.'); audio.nota([660, 880]); } b.razzo -= dt; if (b.razzo < 0) { b.razzo = 38 + Math.random() * 12; if (b.tipo === 'zattera' || d < 700) razzo(b.p); } if (!vicino || d < vicino.dist) vicino = b; }
-  if (vicino && vicino.dist < 16) { const r = Math.hypot(barca.v[0] - vicino.v[0], barca.v[2] - vicino.v[2]); vicino.vr = (vicino.vr ?? r) + (r - (vicino.vr ?? r)) * Math.min(1, dt * 2); if (vicino.vr < 3.2) recupero += dt / (vicino.tipo === 'zattera' ? 6 : 4.5); else { recupero = Math.max(0, recupero - dt * 0.3); if (recupero === 0 && performance.now() > fineAvviso) avviso('Troppo veloce: togli gas e affiancati.', 2); } if (vicino.dist < 3.2 && r > 6) { tempo -= dt * 25; avviso('Attento, li travolgi!', 2); } if (recupero >= 1) { vicino.preso = true; recupero = 0; salvati++; audio.nota([523, 659, 784]); avviso(salvati === bersagli.length ? 'Tutti a bordo.' : `A bordo. Ne mancano ${bersagli.length - salvati}.`); } } else recupero = Math.max(0, recupero - dt * 0.5);
+  if (vicino && vicino.dist < 16) { const r = Math.hypot(barca.v[0] - vicino.v[0], barca.v[2] - vicino.v[2]); vicino.vr = (vicino.vr ?? r) + (r - (vicino.vr ?? r)) * Math.min(1, dt * 2); if (vicino.vr < 3.2) recupero += dt / (vicino.tipo === 'zattera' ? 6 : 4.5); else { recupero = Math.max(0, recupero - dt * 0.3); if (recupero === 0 && performance.now() > fineAvviso) avviso('Troppo veloce: togli gas e affiancati.', 2); } if (recupero >= 1) { vicino.preso = true; recupero = 0; salvati++; audio.nota([523, 659, 784]); avviso(salvati === bersagli.length ? 'Tutti a bordo.' : `A bordo. Ne mancano ${bersagli.length - salvati}.`); } } else recupero = Math.max(0, recupero - dt * 0.5);
   $('recupero').hidden = recupero <= 0; $('b-rec').style.width = recupero * 100 + '%'; integrita = clamp(integrita, 0, 100);
   if (salvati === bersagli.length) fine(true); else if (integrita <= 0) fine(false, 'Lo scafo ha ceduto sotto i colpi. Riduci il gas prima della cresta: è l’impatto con il cavo a fare i danni.'); else if (tempo <= 0) fine(false, 'Il freddo è arrivato prima di te. In acqua a 10 °C una persona resta cosciente per meno di un’ora.');
 }
@@ -156,7 +167,13 @@ function temporale(dt) { const f = modo === 'gioco' ? miss.fulmini : modo === 'l
 function folgore(davanti) { const av = scena.guarda || [1, 0, 0], az = Math.atan2(av[2], av[0]) + (Math.random() - 0.5) * (davanti ? 0.6 : 2.4), d = Math.min(cond.vis ? cond.vis * 1.6 : 9000, 1400 + Math.random() * 4200), r = (scena.calmo = salva.calmo, scena.fulmine(t, cam, az, d, !davanti && Math.random() < 0.35)); audio.tuono(d, r / tempoLento); }
 
 // ---------- Strumenti di bordo ----------
+function motori() {
+  const g = barca.motore ? barca.gasV : 0, p = Math.round(Math.abs(g) * 100), fuori = barca.motore && p > 20 && barca.presa < 0.3, m = $('b-mot');
+  $('h-mot').textContent = p + '%'; $('t-mot').textContent = !barca.motore ? 'Motori spenti' : fuori ? 'Getti fuori dall’acqua' : p < 2 ? 'Motori in folle' : g > 0 ? 'Motori avanti' : 'Motori indietro';
+  m.style.width = p / 2 + '%'; m.style.left = (g < 0 ? 50 - p / 2 : 50) + '%'; $('r-mot').style.left = 50 + barca.gas * 50 + '%'; $('motori').classList.toggle('poco', !barca.motore || fuori);
+}
 let cont = 0; function hud() {
+  motori();
   const kn = barca.velocita * 1.9438; $('h-vel').textContent = Math.round(kn); $('h-forza').textContent = beaufort(cond.U); $('h-vento').textContent = 'forza, ' + NOMI[beaufort(cond.U)].toLowerCase(); $('h-hs').textContent = num(mare.Hs); $('h-tempo').textContent = mmss(tempo); $('b-tempo').style.width = clamp(tempo / miss.tempo, 0, 1) * 100 + '%'; $('h-scafo').textContent = Math.round(integrita) + '%'; $('b-scafo').style.width = integrita + '%'; $('h-tempo').parentNode.classList.toggle('poco', tempo < 60); $('h-scafo').parentNode.classList.toggle('poco', integrita < 35);
   const r = $('rosa'), x = r.getContext('2d'), w = r.width, h = r.height, ro = barca.rotta; x.clearRect(0, 0, w, h); x.font = '600 30px sans-serif'; x.textAlign = 'center'; x.shadowColor = '#000'; x.shadowBlur = 6; const pos = a => { const e = Math.atan2(Math.sin(a - ro), Math.cos(a - ro)); return Math.abs(e) < 1.25 ? w / 2 + e / 1.25 * w / 2 : null; };
   // Il vento soffia da ovest verso est: nord = -z
@@ -173,11 +190,11 @@ let ultimo = 0, media = 16, cambio = 0, manuale = false; const Z = [0, 0, 0];
 function aggiorna(dt) {
   t += dt; if (cont++ % (scena.nomeQ === 'bassa' ? 2 : 1) === 0 || dt > 0.03) mare.passo(t);
   if (modo === 'gioco') comandi(dt); else if (modo === 'libero') { if (tasti.size) { comandi(dt); manuale = true; } else if (!manuale) autopilota(Math.PI - 0.45 + Math.sin(t * 0.03) * 0.3, 0.42); } else if (modo !== 'foto') autopilota(-0.5 + 0.2 * Math.sin(t * 0.04), clamp(0.55 - Math.max(0, barca.beccheggio) * 0.5, 0.2, 0.6));
-  if (modo !== 'foto') { barca.passo(mare, dt, vento); spruzza(dt); } else scie = []; for (const b of bersagli) if (!b.preso) b.passo(mare, dt, vento); muoviGocce(dt); bagnato = Math.max(0, bagnato - dt * 0.12); if (cond.pioggia && vista === 'ponte') bagnato = Math.max(bagnato, 0.55 * cond.pioggia); if (modo === 'gioco') regole(dt); temporale(dt); if (modo === 'libero') strumenti();
+  if (modo !== 'foto') { barca.passo(mare, dt, vento); spruzza(dt); } else scie = []; for (const b of bersagli) if (!b.preso) b.passo(mare, dt, vento); if (modo === 'libero') boa.passo(mare, dt, vento); if (modo !== 'foto') urti(); muoviGocce(dt); bagnato = Math.max(0, bagnato - dt * 0.12); if (cond.pioggia && vista === 'ponte') bagnato = Math.max(bagnato, 0.55 * cond.pioggia); if (modo === 'gioco') regole(dt); temporale(dt); if (modo === 'libero') strumenti();
 }
 function rende(dt) {
   scena.ridimensiona(innerWidth * dpr(), innerHeight * dpr()); const { b, fov } = inquadra(Math.max(dt, 0.001)); scena.guarda = b[2]; const conBarca = modo !== 'foto', B = barca.matrice(), ogg = []; if (conBarca) { ogg.push({ mod: mod_.barca, Mo: B, barca: 1 }); const a = t * 2.6, c = Math.cos(a), s = Math.sin(a), l = [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, -1.3, 5.25, 0, 1], m = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) m[i * 4 + j] = B[j] * l[i * 4] + B[4 + j] * l[i * 4 + 1] + B[8 + j] * l[i * 4 + 2] + B[12 + j] * l[i * 4 + 3]; ogg.push({ mod: mod_.radar, Mo: m }); }
-  for (const g of bersagli) if (!g.preso) ogg.push({ mod: mod_[g.tipo], Mo: g.matrice() }); if (modo === 'libero') { if (!rende.boa) rende.boa = new Galleggiante('boa', 6, 9, 0); rende.boa.passo(mare, dt || 0.016, vento); ogg.push({ mod: mod_.boa, Mo: rende.boa.matrice() }); }
+  for (const g of bersagli) if (!g.preso) ogg.push({ mod: mod_[g.tipo], Mo: g.matrice() }); if (modo === 'libero') ogg.push({ mod: mod_.boa, Mo: boa.matrice() });
   if (dt > 0) scena.aggiornaOnde(t, dt, cam, scie); scena.disegna({ cam, base: b, fov, dt: dt || 0.016, t, oggetti: ogg, gocce: gu, nGocce: ng, bagnato: vista === 'foto' ? 0 : bagnato, lampeggio: Math.pow(Math.max(0, Math.sin(t * 7)), 6) * 1.4 });
 }
 const dpr = () => Math.min(devicePixelRatio || 1, scena.nomeQ === 'alta' ? 1.6 : 1.35);
@@ -219,6 +236,7 @@ const COME = `
 <p>Il canale è una linea spezzata frattale: ogni tratto si divide a metà e il punto medio si sposta in proporzione alla sua lunghezza, così le pieghe si ripetono a ogni scala. Prima scende una scarica guida fioca con i suoi rami, poi il colpo di ritorno accende il canale, spesso più volte nello stesso percorso. La luce illumina la nube da dentro, si riflette sulle onde e si diffonde nella foschia. Il tuono parte insieme al lampo ma viaggia a 343 metri al secondo: conta i secondi e dividi per tre, ottieni i chilometri.</p>
 <h3>6. La barca</h3>
 <p>Lo scafo da 25 tonnellate è diviso in celle. Ogni cella immersa riceve la spinta di Archimede e una resistenza rispetto all’acqua che si muove sotto di lei. Il centro di gravità basso e la timoneria stagna la raddrizzano se si capovolge, come le vere barche di soccorso.</p>
+<p>Zattera, naufraghi e boa non si attraversano. Al contatto lo scafo scambia con loro un impulso che conserva la quantità di moto: 25 tonnellate contro meno di una, quindi è la zattera a partire, poi l’acqua la frena. Accostati piano: sopra i 5 nodi con la zattera, o 3 con una persona, l’urto costa secondi preziosi.</p>
 <div class="formula">F = ρ g V &nbsp;&nbsp;&nbsp; m a = ΣF &nbsp;&nbsp;&nbsp; I α = Σ r × F</div>
 <h3>Dove il modello semplifica</h3>
 <ul><li>Le onde sono lineari: non ci sono tubi, risacca né fondale. I rami del fulmine sono casuali e non seguono un campo elettrico calcolato. Il colpo del frangente sulla fiancata e l’elica in aria sono modelli semplificati.</li><li>Le nubi hanno una forma procedurale, ma la luce le attraversa con l’attenuazione di Beer-Lambert.</li><li>Lo spettro JONSWAP è affidabile fino a circa forza 10. Oltre, le altezze sono un’estrapolazione.</li></ul>

@@ -2,6 +2,7 @@
 // riceve la spinta di Archimede e la resistenza relativa all'acqua in movimento.
 import { G } from './mare.js';
 import { SCAFO } from './modelli.js';
+import { CORPI } from './urti.js';
 const RHO = 1025, ARIA = 1.225, croce = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 export class Barca {
@@ -81,7 +82,16 @@ export class Barca {
 }
 // Zattera o naufrago: segue l'acqua e scarroccia con il vento (leeway)
 export class Galleggiante {
-  constructor(tipo, x, z, deriva) { this.tipo = tipo; this.x0 = x; this.z0 = z; this.deriva = deriva; this.n = [0, 1, 0]; this.p = [x, 0, z]; this.g = Math.random() * 6; this.t = 0; }
-  passo(mare, dt, vento) { this.x0 += vento[0] * this.deriva * dt; this.z0 += vento[1] * this.deriva * dt; const o = [0, 0, 0]; mare.sposta(this.x0, this.z0, o); const v = [this.x0 + o[0], o[1], this.z0 + o[2]]; this.v = dt > 0 ? v.map((x, i) => (x - this.p[i]) / dt) : [0, 0, 0]; this.p = v; this.t -= dt; if (this.t < 0) { this.t = 0.05; const k = mare.normale(v[0], v[2], 1.6); this.n = this.n.map((x, i) => x * 0.7 + k[i] * 0.3); } this.g += dt * 0.12; }
+  // u: velocità propria dopo un urto, che l'acqua smorza; giro: rotazione su sé stesso (rad/s)
+  constructor(tipo, x, z, deriva) { this.tipo = tipo; this.x0 = this.casa = x; this.z0 = this.casaz = z; this.deriva = deriva; this.n = [0, 1, 0]; this.p = [x, 0, z]; this.v = [0, 0, 0]; this.acqua = [0, 0, 0]; this.o = null; this.u = [0, 0]; this.giro = 0.12; this.g = Math.random() * 6; this.t = 0; }
+  sposta(dx, dz) { this.x0 += dx; this.z0 += dz; this.p[0] += dx; this.p[2] += dz; }
+  passo(mare, dt, vento) {
+    const { massa, resistenza } = CORPI[this.tipo], l = Math.hypot(...this.u), k = 1 / (1 + dt * (resistenza * l / massa + 0.25)); this.u = this.u.map(v => v * k); this.giro += (0.12 - this.giro) * Math.min(1, dt * 0.8);
+    if (this.tipo === 'boa') { this.u[0] += (this.casa - this.x0) * dt * 0.5; this.u[1] += (this.casaz - this.z0) * dt * 0.5; }
+    const dx = vento[0] * this.deriva + this.u[0], dz = vento[1] * this.deriva + this.u[1]; this.x0 += dx * dt; this.z0 += dz * dt;
+    const o = [0, 0, 0]; mare.sposta(this.x0, this.z0, o); if (this.o && dt > 0) { const f = Math.min(1, dt * 7); this.acqua = this.acqua.map((v, i) => v + ((o[i] - this.o[i]) / dt - v) * f); } this.o = o;
+    this.v = [this.acqua[0] + dx, this.acqua[1], this.acqua[2] + dz]; this.p = [this.x0 + o[0], o[1], this.z0 + o[2]];
+    this.t -= dt; if (this.t < 0) { this.t = 0.05; const q = mare.normale(this.p[0], this.p[2], 1.6); this.n = this.n.map((x, i) => x * 0.7 + q[i] * 0.3); } this.g += dt * this.giro;
+  }
   matrice() { const u = this.n, l = Math.hypot(...u), y = u.map(x => x / l), a = [Math.cos(this.g), 0, Math.sin(this.g)], d = a[0] * y[0] + a[2] * y[2]; let x = a.map((v, i) => v - y[i] * d); const m = Math.hypot(...x); x = x.map(v => v / m); const z = croce(x, y); return new Float32Array([...x, 0, ...y, 0, ...z, 0, this.p[0], this.p[1] + (this.tipo === 'zattera' ? 0.02 : -0.05), this.p[2], 1]); }
 }
