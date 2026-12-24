@@ -8,7 +8,7 @@ const NUBE = `
 uniform vec4 nubeC;uniform float estesa;
 // Distanza dal bordo della base nuvolosa in metri: negativa sotto la nube. Il tornado sta verso la coda, la pioggia davanti.
 float bordo(vec2 p){vec2 d=p-nubeC.xy,q=vec2(dot(d,nubeC.zw),dot(d,vec2(-nubeC.w,nubeC.z)));q.x-=2500.*estesa;return(length(q/vec2(6600.,5000.))-estesa)*5700.;}
-float coperta(vec2 p){return smoothstep(700.,-1300.,bordo(p));}
+float coperta(vec2 p){return smoothstep(1100.,-1900.,bordo(p));}
 `;
 // ---------- Illuminazione comune ----------
 const LUCE = PAN + GLSL_VENTO + NUBE + `
@@ -19,43 +19,50 @@ const vec3 TINTAL=vec3(.72,.82,1.);
 vec3 giroL(){return(pan(vec3(sole.x,.16,sole.z),livP-3.).rgb+pan(vec3(-sole.x,.16,-sole.z),livP-3.).rgb+pan(vec3(-sole.z,.16,sole.x),livP-3.).rgb+pan(vec3(sole.z,.16,-sole.x),livP-3.).rgb)*.25;}
 vec3 fondoNube(vec2 x){float e=exp(min(bordo(x),0.)/2600.);return giroL()*vec3(.94,1.,1.02)*(.085+.26*e)+TINTAL*lampo*.35;}
 vec3 cieloL(vec3 d,float l){vec3 c=pan(d,l).rgb;float y=max(d.y,.004);vec2 h=W.xz+d.xz*max(tV.z-W.y,30.)/y;float k=coperta(h)*smoothstep(.004,.03,d.y);return mix(c,fondoNube(h),k);}
-vec3 amb(vec3 n){float c=coperta(W.xz);vec3 up=mix(pan(vec3(0,1,0),livP-2.).rgb,fondoNube(W.xz)*2.3,c),o=pan(normalize(vec3(n.x,.22,n.z)+vec3(1e-3,0,0)),livP-3.5).rgb*mix(1.,.62,c);float k=n.y*.5+.5;return mix(o*.6,up*.68+o*.5,k);}
+vec3 amb(vec3 n){float c=coperta(W.xz);vec3 up=mix(pan(vec3(0,1,0),livP-2.).rgb,fondoNube(W.xz)*1.9,c),o=pan(normalize(vec3(n.x,.22,n.z)+vec3(1e-3,0,0)),livP-3.5).rgb*mix(1.,.62,c);float k=n.y*.5+.5;return mix(o*.6,up*.68+o*.5,k);}
 const float TERRENO=1.28; // luce rimbalzata dal suolo e dal lato chiaro del cielo
-vec3 foschia(vec3 d){vec3 o=pan(normalize(vec3(d.x,.045,d.z)),livP-6.).rgb;return mix(o,giroL()*.55,.35*coperta(W.xz+d.xz*2500.))+TINTAL*lampo*.12;}
+vec3 foschia(vec3 d){vec3 o=pan(normalize(vec3(d.x,.045,d.z)),livP-6.).rgb;return mix(o,giroL()*.17,.94*coperta(cam.xz+d.xz*1200.))+TINTAL*lampo*.12;}
+vec3 orizzonte(vec3 d){return pan(normalize(vec3(d.x,.045,d.z)),livP-6.).rgb+TINTAL*lampo*.12;}
 float ombraN(vec3 p){vec2 u=(p.xz-ombraC)/ombraLato+.5;float k=smoothstep(.5,.46,max(abs(u.x-.5),abs(u.y-.5)));vec2 h=p.xz+sole.xz*max(tV.z-p.y,0.)/max(sole.y,.02);return mix(1.-coperta(h),texture(ombre,u).r,k);}
 `;
 export const F_SFONDO = LUCE + `uniform mat4 invVP;in vec2 uv;out vec4 o;
 void main(){W=cam;vec4 a=invVP*vec4(uv*2.-1.,1,1);vec3 d=normalize(a.xyz/a.w);vec4 p=pan(vec3(d.x,max(d.y,0.),d.z),.4);vec3 c=p.rgb;float dis=smoothstep(.0046,.0043,acos(clamp(dot(d,sole),-1.,1.)));c+=luceSole*dis*min(p.a,1.)*900.;
- float f=1.-exp(-3.9/visib*260./max(max(d.y,0.)+.012,.012));o=vec4(mix(c,foschia(d),f),1);}`;
+ float f=1.-exp(-3.9/visib*620./max(max(d.y,0.)+.012,.012));o=vec4(mix(c,orizzonte(d),f),1);}`;
 
 // ---------- Volume: nube, imbuto, polvere, pioggia ----------
 const DENS = `
 uniform sampler3D R3;uniform float tMeso;uniform vec3 suoloC;
-const float SN=.030,SF=.060,SP=.046;
+const float SN=.030,SF=.085,SP=.046;
 mat2 rota(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 // Il disegno è trasportato dalla velocità angolare locale. Due fasi sfumate evitano che si avvolga all'infinito.
 vec3 porta(vec2 d,float y,float R,float f,float sc,float su){float w=0.,om=3.1*tV.x/max(tS.w,1.)/(f*f*sqrt(1.+R*R*R*R));vec3 n=vec3(0);
  for(int k=0;k<2;k++){float q=tS.z/2.2+.5*float(k),a=fract(q),g=1.-abs(2.*a-1.);vec2 e=rota(-om*(a-.5))*d;vec3 p=vec3(e.x,(y-su*(a-.5))*.42,e.y)/sc+floor(q)*vec3(.371,.613,.177)+float(k)*.29;vec4 t=textureLod(R3,p,0.);vec4 u=textureLod(R3,p*2.9+.31,0.);n+=g*vec3(t.r*.6+t.b*.4,u.g,textureLod(R3,p*7.3+.7,0.).g);w+=g;}return n/w;}
 vec3 portaN(vec2 d){float r=length(d),om=5.2/(1.+r/900.);vec3 n=vec3(0);for(int k=0;k<2;k++){float q=tMeso+.5*float(k),a=fract(q),g=1.-abs(2.*a-1.);vec2 e=rota(-om*(a-.5))*d+floor(q)*vec2(3571.,1733.)+float(k)*977.;n+=g*vec3(textureLod(R3,vec3(e/9300.,.13),0.).a,textureLod(R3,vec3(e/3100.,.41),0.).r,textureLod(R3,vec3(e/1050.,.77),0.).g);}return n;}
-struct Den{float nube,polv,piog,e;vec2 d;float r;};
+struct Den{float nube,polv,piog,e,imb;vec2 d;float r;};
 float parete(float dm){float Rw=2.3*tV.y+420.;return tV.z*.34*exp(-pow(dm/Rw,2.4))+tV.z*.10*exp(-pow(dm/2600.,2.));}
-Den dens(vec3 p,bool fine){Den q;q.nube=q.polv=q.piog=0.;float y=p.y;vec2 c=asse(y);vec2 d=p.xz-c;float f=allarga(y),rm=tV.y*f,r=length(d),R=r/rm;q.d=d;q.r=r;q.e=-1e4;
+Den dens(vec3 p,bool fine){Den q;q.nube=q.polv=q.piog=q.imb=0.;float y=p.y;vec2 c=asse(y);vec2 d=p.xz-c;float f=allarga(y),rm=tV.y*f,r=length(d),R=r/rm;q.d=d;q.r=r;q.e=-1e4;
  float R6=smoothstep(7.,4.,R);vec3 n=vec3(.5);bool vicino=R<5.&&y<tV.z*1.15;if(vicino&&fine)n=porta(d,y,R,f,tV.y*3.6+60.,tV.x*.9);
  // imbuto: metri oltre la soglia di condensazione
- float ec=-1e4,p0=tV.x*tV.x/(f*f)*.23;if(R6>0.&&y<tV.z*1.2){float dp=depr(d,f);dp*=1.-.85*min(1.,tA.y/1.5)*smoothstep(.62,.22,R);ec=dp*R6-(tV.z-y)+((n.x-.5)*.50+(n.y-.5)*.38+(n.z-.5)*.30)*p0*.62;ec/=.055*p0+11.;}
+ float ec=-1e4,p0=tV.x*tV.x/(f*f)*.23;if(R6>0.&&y<tV.z*1.2){float dp=depr(d,f);dp*=1.-.85*min(1.,tA.y/1.5)*smoothstep(.62,.22,R);ec=dp*R6-(tV.z-y)-tV.z*.42*smoothstep(1.3,4.6,R)+((n.x-.5)*.62+(n.y-.5)*.26+(n.z-.5)*.10)*p0*.50;ec/=.030*p0+7.;}
  // base della nube
  float ed=-1e4;vec2 dm=p.xz-nubeC.xy;float lm=length(dm);
- if(y>tV.z*.5){float b=bordo(p.xz);if(b<1800.){vec3 m=fine||y>tV.z+400.?portaN(dm):vec3(textureLod(R3,vec3(dm/9300.,.13),0.).a,.5,.5);b+=(m.x-.5)*2600.+(m.y-.5)*900.;float k=smoothstep(0.,-900.,b);
-  float sp=fine?sin(log(lm/200.+.3)*5.5+atan(dm.y,dm.x)*2.+tMeso*9.+m.x*5.)*42.*smoothstep(4200.,900.,lm)*smoothstep(200.,700.,lm):0.;
-  float h=y-tV.z+parete(lm)*(.55+.9*m.y)+(m.x-.5)*330.+(m.y-.5)*230.+(m.z-.5)*120.+(fine?(textureLod(R3,vec3((dm+vec2(0))/390.,y/900.),0.).g-.5)*48.:0.)+sp-(1.-k)*600.;
-  float cima=tV.z+mix(900.,9300.,smoothstep(-500.,-3600.,b+(m.y-.5)*1700.))+(m.y-.5)*1500.+(m.z-.5)*500.;ed=min(h,(cima-y)*.35)/110.*(k>0.?1.:0.);}}
- // incudine
- if(y>8800.&&y<12200.){vec2 a=dm-nubeC.zw*9000.*estesa;float s=length(vec2(dot(a,nubeC.zw)/1.7,dot(a,vec2(-nubeC.w,nubeC.z))))-12500.*estesa+(textureLod(R3,vec3(dm/21000.,.3),0.).r-.5)*9000.;ed=max(ed,min(-s/2600.,min(y-9300.-max(s+7000.,0.)*.12,11800.-y)/500.)*.8);}
- q.e=max(ec,ed);q.nube=clamp(q.e,0.,1.);
+ float su=smoothstep(150.,1000.,y-tV.z);
+ if(y>tV.z*.28&&su<1.){float ru=clamp(tV.z/1000.,.42,1.);float b=bordo(p.xz);if(b<1800.){vec3 m=portaN(dm);b+=(m.x-.5)*2600.+(m.y-.5)*900.;float k=smoothstep(0.,-900.,b);
+  float sp=fine?sin(log(lm/200.+.3)*5.5+atan(dm.y,dm.x)*2.+tMeso*9.+m.x*5.)*18.*smoothstep(4200.,900.,lm)*smoothstep(200.,700.,lm):0.;
+  float la=parete(lm*max(.3,1.+(m.x-.5)*1.5+(m.y-.5)*1.1))*(.55+.9*m.y)+ru*((m.x-.5)*360.+(m.y-.5)*330.+(m.z-.5)*190.)+(fine?(textureLod(R3,vec3((dm+vec2(0))/390.,y/900.),0.).g-.5)*95.*ru:0.)+sp,lm0=tV.z*.42;/* il fondo più basso si smorza, così non tocca mai il taglio */la=la>lm0?lm0+(la-lm0)*tV.z*.25/(la-lm0+tV.z*.25):la;float h=y-tV.z+la-(1.-k)*600.;
+  ed=k>0.?h/110.:-1e4;}}
+ // torre: cavolfiori in tre dimensioni che salgono con la corrente, poi si allargano sotto la tropopausa
+ if(su>0.&&y<13200.){float b=bordo(p.xz);if(b<4200.||y>8000.){vec3 w=vec3(dm.x,y-tMeso*1700.,dm.y);float A=textureLod(R3,w/11000.,0.).a,B=textureLod(R3,w/7400.+.31,0.).g,C=textureLod(R3,w/2500.+.62,0.).g,D=fine?textureLod(R3,w/820.+.17,0.).g:.5;
+  float al=smoothstep(7400.,10600.,y);vec2 a=dm-nubeC.zw*7500.*estesa*al;b=mix(b+500.+1700.*smoothstep(800.,6000.,y-tV.z),length(vec2(dot(a,nubeC.zw)/1.6,dot(a,vec2(-nubeC.w,nubeC.z))))-12500.*estesa,al*al);
+  b+=(.5-A)*4800.+(.5-B)*mix(2300.,1500.,al)+(.5-C)*mix(900.,480.,al)+(.5-D)*400.;b=max(b,(y-11300.-(A-.5)*1600.+(.5-B)*700.)*1.6);
+  if(y>7800.){float so=9000.+max(b+9000.,0.)*.10+(.5-B)*700.+(.5-C)*320.;b=max(b,min((so-y)*1.6,(bordo(p.xz)+(.5-A)*3000.+(.5-B)*2000.+1500.)));}
+  float et=-b/140.;ed=ed<-9e3?mix(-6.,et,su):mix(ed,et,su);}}
+ q.e=0.;
+ q.imb=smoothstep(-.6,1.2,ec-max(ed,-1.));q.e=max(ec,ed);q.nube=clamp(q.e,0.,1.);
  // polvere sollevata: flusso di Bagnold oltre la soglia, poi portata in alto dalla corrente ascendente
  if(vicino&&polvere>0.){float vg=tV.x*(1.+.45*step(.5,tS.x)),u=20./max(vg,1.),fl=clamp((1.-u*u)*vg*vg*vg/2.6e5,0.,1.6)*polvere;float hd=tV.y*(.35+.9*min(1.5,vg/60.))+18.,rc=tV.y*(.95+.55*y/tV.y*exp(-y/(2.4*tV.y))),lar=tV.y*(.55+.35*min(1.,y/hd));float nn=fine?(n.x*.55+n.y*.45):.5;
-  float gu=exp(-pow((r-rc+(n.x-.5)*tV.y*.9)/lar,2.))+.55*smoothstep(rc,rc*.5,r)+.30*exp(-max(r-rc,0.)/(tV.y*.8))*exp(-y/(.18*hd+4.));
-  q.polv=fl*gu*exp(-y/hd)*clamp((nn-.30)*2.7,.03,1.6)*smoothstep(5.,3.4,R);}
+  float gu=exp(-pow((r-rc+(n.x-.5)*tV.y*.9)/lar,2.))+.55*smoothstep(rc,rc*.5,r)+.42*exp(-max(r-rc,0.)/(tV.y*1.1))*exp(-y/(.26*hd+5.));
+  q.polv=1.5*fl*gu*exp(-y/hd)*clamp((nn-.30)*2.7,.03,1.6)*smoothstep(5.,3.4,R);}
  // rovesci davanti e a sinistra della traiettoria, con l'uncino che gira dietro al vortice
  if(pioggiaT>0.&&y<tV.z+300.){vec2 g=vec2(dot(dm,nubeC.zw),dot(dm,vec2(nubeC.w,-nubeC.z)));float a=1.-smoothstep(.45,1.,length((g-vec2(2900.,2500.))/vec2(3300.,2500.))),b=0.;float an=atan(g.y,g.x);
   float ru=950.+2.6*tV.y+500.*(1.6-abs(an-2.3));b=exp(-pow((lm-ru)/420.,2.))*smoothstep(.2,1.1,an)*smoothstep(1.,.2,abs(an-2.)-1.)*max(0.,pioggiaT*1.5-.35);
@@ -76,25 +83,27 @@ void main(){vec4 a=invVP*vec4(uv*2.-1.,1,1);vec3 d=a.xyz/a.w;float lz=length(d);
  float lin=z>=1.?1e6:piani.x*piani.y/(piani.y-z*(piani.y-piani.x));float fine=z>=1.?60000.:lin*lz;
  float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+giro);
  vec3 L=vec3(0);float tr=1.,x=0.,s=0.,dist=0.,pes=0.;float c=dot(d,sole);W=cam;vec3 gi=giroL(),su=amb(vec3(0,1,0));
- float smin=max(tV.y*.8,24.)/passi*4.,q0=0.;
+ float smin=max(tV.y*.8,24.)/passi*4.,lib=0.;
  float xmax=min(fine,d.y>.0?min(60000.,(12300.-cam.y)/max(d.y,1e-3)):60000.);
- for(int i=0;i<240;i++){
+ for(int i=0;i<320;i++){
   x+=s;if(x>xmax||tr<.012)break;vec3 p=cam+d*x;float y=max(p.y,0.);p.y=y;
-  vec2 ax=asse(y);float f=allarga(min(y,tV.z*1.2)),dA=y<tV.z*1.15?length(p.xz-ax)-tV.y*f*4.4-40.:1e5,bo=bordo(p.xz),dB=y<tV.z*.6?(tV.z*.6-y)/max(abs(d.y),.02)*(d.y>0.?1.:9.):max((bo-1800.)*.7,y>8000.?250.:0.);
+  vec2 ax=asse(y);float f=allarga(min(y,tV.z*1.2)),dA=y<tV.z*1.15?length(p.xz-ax)-tV.y*f*4.4-40.:1e5,bo=bordo(p.xz),dB=y<tV.z*.32?(tV.z*.32-y)/max(abs(d.y),.02)*(d.y>0.?1.:9.):max((bo-1800.)*.7,y>8000.?250.:0.);
   if(y>=8000.)dB=min(dB,max(250.,abs(y-10500.)*.4));
   float dP=pioggiaT>0.&&y<tV.z+300.?max(130.,length(p.xz-nubeC.xy)-7500.):1e5;
-  float base=max(smin,x*.0042*50./passi);s=clamp(min(dA*.75,dB*.8),base*(y>tV.z*.6&&dA>0.?1.9:1.),1500.);s=min(s,dP);
-  float xx=x+s*j;if(xx>xmax)break;p=cam+d*xx;p.y=max(p.y,0.);Den q=dens(p,true);float kq=smoothstep(tV.z*.72,tV.z*1.12,p.y),ds=q.nube*mix(SF,SN,kq),dp=q.polv*SP,dr=q.piog*.00078,e=ds+dp+dr;if(e<1e-6)continue;
-  W=p;float ts=0.,l=max(9.,tV.y*.16),xl=0.,so=1.;if(ds+dp>1e-4){for(int k=0;k<5;k++){vec3 y2=p+sole*(xl+l*.5);ts+=ottica(y2)*l;xl+=l;l*=2.1;}}
-  {vec2 h=p.xz+sole.xz*max(tV.z-p.y,0.)/max(sole.y,.02);so=mix(1.-.985*coperta(h),min(1.,smoothstep(-600.,2200.,p.y-tV.z)+smoothstep(-1500.,600.,bo)),kq);}
+  float base=max(smin,x*.0042*50./passi);s=clamp(min(dA*.75,dB*.8),max(base*(y>tV.z*.6&&dA>0.?1.9:1.),min(lib,dA*.75)),1500.);s=min(s,dP);
+  float xx=x+s*j;if(xx>xmax)break;p=cam+d*xx;p.y=max(p.y,0.);Den q=dens(p,true);/* aria libera fino alla nube: passo più lungo */lib=q.e<-.3&&q.e>-9e3?min(-q.e*48.,900.):0.;float kq=smoothstep(tV.z*.72,tV.z*1.12,p.y),ds=q.nube*mix(SF,SN,kq),dp=q.polv*SP,dr=q.piog*.00078,e=ds+dp+dr;if(e<1e-6)continue;
+  W=p;float ts=0.,l=max(9.,tV.y*.16),xl=0.,so=1.;{vec2 h=p.xz+sole.xz*max(tV.z-p.y,0.)/max(sole.y,.02);so=mix(1.-coperta(h),min(1.,smoothstep(150.,2200.,p.y-tV.z)+smoothstep(-1500.,600.,bo)),kq);}
+  if(ds+dp>1e-4&&so>.01){for(int k=0;k<5;k++){vec3 y2=p+sole*(xl+l*.5);ts+=ottica(y2)*l;xl+=l;l*=2.1;}}
   float fm=0.,A=1.,B=1.,g=1.;for(int k=0;k<4;k++){fm+=A*exp(-ts*B)*mix(hg(c,-.2*g),hg(c,.80*g),.62);A*=.56;B*=.36;g*=.6;}
-  vec3 S=luceSole*so*fm;
+  vec3 S=luceSole*so*fm*mix(1.,2.3,smoothstep(300.,2500.,p.y-tV.z)); // in alto conta la luce rimbalzata molte volte dentro la nube
   // luce diffusa: dall'orizzonte aperto verso cui guarda la superficie, più debole in profondità
-  float dentro=exp(-1.5*clamp(q.e,0.,3.));vec2 nr=q.r>1.?q.d/q.r:vec2(0);float imb=(1.-smoothstep(tV.z*.75,tV.z*1.1,p.y))*smoothstep(5.2,3.8,q.r/(tV.y*f));
-  vec3 or=pan(normalize(vec3(nr.x,.14,nr.y)+vec3(1e-3,0,0)),livP-3.8).rgb*(.22+.18*imb);float ed=exp(min(bo,0.)/2600.);
-  vec3 am=mix(mix(gi*(.075+.25*ed),mix(gi*.5,pan(vec3(0,1,0),livP-2.).rgb,.5)*1.1,smoothstep(tV.z+700.,tV.z+3500.,p.y))*(.42+.58*dentro),mix(gi*.16,or,.62)*(.35+.65*dentro),imb);
+  float dentro=exp(-1.5*clamp(q.e,0.,3.));vec2 nr=q.r>1.?q.d/q.r:vec2(0);float imb=q.imb*(1.-smoothstep(tV.z*.8,tV.z*1.2,p.y));
+  // sotto la nube la luce arriva di lato, dal bordo aperto: le gobbe si fanno ombra a vicenda
+  float lat=1.;if(ds>1e-4&&so<.6&&p.y<tV.z+1500.){vec2 k=p.xz-nubeC.xy-nubeC.zw*2500.*estesa;vec3 u=normalize(vec3(k/(length(k)+1.)+sole.xz*.7,-.34).xzy);float th=dens(p+u*75.,true).nube*110.+dens(p+u*250.,false).nube*240.;lat=.22+1.25*exp(-th*.011);}
+  vec3 or=pan(normalize(vec3(nr.x,.14,nr.y)+vec3(1e-3,0,0)),livP-3.8).rgb*(.20+.26*imb)*mix(1.,.55+.45*smoothstep(0.,tV.z*.55,p.y),imb);float ed=exp(min(bo,0.)/2600.);
+  vec3 am=mix(mix(gi*(.040+.25*ed)*lat,mix(gi*.5,pan(vec3(0,1,0),livP-2.).rgb,.5)*1.1,smoothstep(tV.z+700.,tV.z+3500.,p.y))*(.42+.58*dentro),mix(gi*.16,or,.62)*(.35+.65*dentro),imb);
   am+=TINTAL*lampo*(3.2*exp(-length(p-nubeLampo)/650.)+.5*exp(-length(p-nubeLampo)/2600.));
-  vec3 te=mix(vec3(1),vec3(.86,1.,.94),smoothstep(0.,-3000.,bo)*step(tV.z*.6,p.y));
+  vec3 te=mix(vec3(1),vec3(.86,1.,.94),smoothstep(0.,-3000.,bo)*smoothstep(tV.z*.35,tV.z*1.1,p.y));
   vec3 C=(ds*(S+am*te)+dp*suoloC*(S*3.4+am*2.7+su*.35)+dr*(S*.6+gi*.36))/e;
   float st=exp(-e*s),w=tr*(1.-st);float fo=1.-exp(-3.912*xx/visib*(1.-.55*smoothstep(0.,3000.,p.y)));W=cam;C=mix(C,foschia(d),fo);L+=w*C;pes+=w;dist+=w*xx;tr*=st;}
  o=vec4(min(L,vec3(300.)),tr);di=vec4(pes>.003?dist/pes:min(fine,60000.),min(fine,60000.),0,1);}`;
@@ -121,7 +130,7 @@ vec4 strada(vec2 p){vec2 g=p/804.672,i=floor(g+.5),d=abs(g-i)*804.672;vec2 a=ste
 vec4 cella(vec2 p){return textureLod(tipi,(floor(p/402.336)+.5)/32.,0.);}
 vec4 danno(vec2 p){vec2 u=p/lato+.5;return max(abs(u.x-.5),abs(u.y-.5))<.5?textureLod(danni,u,0.):vec4(0,0,.5,.5);}
 vec4 aia(vec2 p){vec2 u=p/lato+.5;return max(abs(u.x-.5),abs(u.y-.5))<.5?textureLod(aie,u,0.):vec4(0);}
-vec3 colT(int k,float r){return k==0?mix(vec3(.120,.140,.056),vec3(.172,.166,.078),r):k==1?mix(vec3(.265,.200,.095),vec3(.215,.185,.080),r):k==2?mix(vec3(.080,.122,.042),vec3(.112,.146,.054),r):k==3?vec3(1.):k==4?vec3(.235,.175,.092):mix(vec3(.150,.150,.070),vec3(.205,.176,.092),r);}
+vec3 colT(int k,float r){return k==0?mix(vec3(.120,.140,.056),vec3(.172,.166,.078),r):k==1?mix(vec3(.225,.190,.085),vec3(.180,.170,.066),r):k==2?mix(vec3(.080,.122,.042),vec3(.112,.146,.054),r):k==3?vec3(1.):k==4?vec3(.235,.175,.092):mix(vec3(.150,.150,.070),vec3(.205,.176,.092),r);}
 `;
 export const F_DANNI = GLSL_VENTO + `uniform sampler2D prima;uniform float lato,dt,azzera;in vec2 uv;out vec4 o;
 void main(){if(azzera>.5){o=vec4(0,0,.5,.5);return;}vec4 a=texture(prima,uv);vec2 p=(uv-.5)*lato;o=a;if(distance(p,tC)>tV.y*6.+300.)return;vec3 v=vento(vec3(p.x,3.,p.y));float s=length(v.xz);
