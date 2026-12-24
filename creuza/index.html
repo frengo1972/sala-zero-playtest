@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10202c">
+<meta name="game-version" content="0.1.0">
+<meta name="description" content="Discesa in bici tra le creuze di Genova, su strade ed edifici presi dalle mappe. Ogni pezzo della bici cambia la guida.">
+<title>Creuza · Sala Zero</title>
+<link rel="stylesheet" href="css/stile.css">
+</head>
+<body>
+<canvas id="scena" tabindex="0" aria-label="Discesa in bici in tre dimensioni"></canvas>
+
+<section id="carica"><h1>Creuza</h1><p id="c-testo">Preparo la città</p><progress id="c-barra" max="1" value="0"></progress></section>
+
+<main id="menu" hidden>
+  <div id="m-testa"><h1>Creuza</h1><p>Dalle mura del Peralto al centro di Genova, in bici. Due chilometri, 270 metri più in basso.</p></div>
+  <div id="m-assetti" role="group" aria-label="Bici"></div>
+  <div id="m-azioni"><button id="b-via" class="forte">Parti</button><button id="b-officina">Officina</button><button id="b-guarda">Guarda la discesa</button></div>
+  <p id="m-record"></p>
+  <footer><button id="b-opzioni">Opzioni</button><button id="b-come">Come funziona</button><a href="../">Sala Zero</a></footer>
+</main>
+
+<section id="officina" hidden aria-label="Officina">
+  <header><button id="o-esci">Fatto</button><h2>Officina</h2></header>
+  <div id="o-banco" aria-live="polite"></div>
+  <div id="o-lista"></div>
+</section>
+
+<section id="gara" hidden>
+  <div id="g-alto"><button id="g-pausa" aria-label="Pausa">II</button><div id="g-tempo"><b id="t-ora">0:00,0</b><span id="t-delta"></span></div><button id="g-vista">Visuale</button></div>
+  <p id="g-luogo" role="status"></p>
+  <div id="g-vel"><b id="t-vel">0</b><span>km/h</span></div>
+  <canvas id="g-sosp" width="120" height="120" aria-hidden="true"></canvas>
+  <div id="g-corsa" aria-hidden="true"><i id="g-punto"></i></div>
+  <p id="g-aiuti"></p>
+  <div id="tocco" hidden><div id="t-sterzo"><i></i></div><button id="t-salta">Salta</button><button id="t-pedala">Pedala</button><button id="t-freno">Freno</button></div>
+</section>
+
+<dialog id="d-pausa"><h2>Pausa</h2><button id="p-riprendi" class="forte">Riprendi</button><button id="p-ripeti">Ricomincia</button><button id="p-menu">Torna al menu</button></dialog>
+
+<dialog id="d-fine"><h2 id="f-titolo"></h2><p id="f-tempo"></p><p id="f-conf"></p><canvas id="f-graf" width="900" height="260"></canvas><p class="nota" id="f-legenda">Sopra la velocità, sotto la corsa usata: ocra davanti, azzurro dietro.</p><dl id="f-dati"></dl><p id="f-consiglio"></p><div class="fila"><button id="f-ripeti" class="forte">Ancora</button><button id="f-officina">Officina</button><button id="f-menu">Menu</button></div></dialog>
+
+<dialog id="d-opzioni"><h2>Opzioni</h2>
+  <label>Aiuto a seguire la strada <output id="v-aiuto"></output><input type="range" id="i-aiuto" min="0" max="100" step="5"></label>
+  <label class="riga"><input type="checkbox" id="i-tieni"> Controllo di frenata e aderenza</label>
+  <label class="riga"><input type="checkbox" id="i-auto"> Pedalata automatica</label>
+  <label class="riga"><input type="checkbox" id="i-scia"> Scia di velocità e scosse della visuale</label>
+  <label class="riga"><input type="checkbox" id="i-suono"> Suono</label>
+  <label class="riga">Grafica <select id="i-qual"><option value="0">Leggera</option><option value="1">Media</option><option value="2">Alta</option></select></label>
+  <button id="op-ok" class="forte">Fatto</button></dialog>
+
+<dialog id="d-come"><h2>Come funziona</h2>
+  <p><b>Comandi.</b> Frecce o A e D per sterzare, su o W per pedalare, giù o S per frenare, Maiusc per il solo freno dietro. Tieni premuto spazio per raccoglierti, lascia per saltare. In aria su e giù inclinano la bici. C cambia visuale, R ricomincia, P mette in pausa, N nasconde i comandi.</p>
+  <p><b>Il percorso.</b> Strade, piante degli edifici e quote vengono da dati aperti. La linea è ricostruita da una discesa urbana reale, non registrata con il GPS. Rampe, sponde e salti hanno misure decise per il gioco.</p>
+  <p><b>La fisica.</b> Ruote, telaio e ciclista si muovono separati. Ogni gomma tiene quanto pesa su di lei in quell’istante: se la sospensione rimbalza sui gradoni, freni e giri meno. Molle, idraulica, pressione, larghezza, ruote e peso entrano nel calcolo.</p>
+  <p><b>Il riferimento.</b> È un tempo stimato lungo il percorso, letto da un video di una discesa vera. Serve come confronto, con qualche secondo di incertezza nei tratti intermedi.</p>
+  <p class="nota">Crediti: strade ed edifici © OpenStreetMap contributors, licenza ODbL, tramite Overture Maps, con una parte di edifici di Microsoft ML Buildings (ODbL). Quote: Terrain Tiles, prodotte con dati Copernicus finanziati dall’Unione europea (EU-DEM). I dati del percorso, in dati/genova.json, sono riutilizzabili con licenza ODbL. Grafica 3D: three.js, licenza MIT. Modelli, materiali e suoni sono generati dal codice. Tutto resta sul tuo dispositivo.</p>
+  <button id="co-ok" class="forte">Ho capito</button></dialog>
+<script type="module" src="js/gioco.js"></script>
+</body>
+</html>
