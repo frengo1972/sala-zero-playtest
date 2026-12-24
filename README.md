@@ -4,6 +4,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Nadir · 2.3.2
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=2.3.2) del 24 dicembre 2026, origine `fe6b600`, gioco `d13768e`. Istruzioni su una riga sottile in fondo allo schermo, disattivabili dal menu. Da provare su telefono fisico in orizzontale. Salvataggi compatibili con la 2.3.1.
+
 ### Cedimento · 0.2.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/cedimento/?v=0.2.0) del 24 dicembre 2026, origine `ad31546`. Simulatore di demolizioni con ventidue opere famose, nove strumenti e crolli calcolati. Provare la fluidità su telefono fisico, la difficoltà e i bilanci degli incarichi, l’audio e il secondo tocco per minare gli elementi interni. Serve WebGL2. Primo rilascio: nessun salvataggio precedente.
