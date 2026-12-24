@@ -4,11 +4,11 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Creuza · 0.1.1
+### Creuza · 0.2.0
 
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.1.1) del 24 dicembre 2026, origine `24bd0cc`, gioco `8ff4867`. Discesa in bici a Genova, 2,1 km su strade reali ricostruite da dati aperti, con bici da montare e fisica che cambia con i pezzi. Provare comandi e fluidità su telefono fisico, difficoltà per chi comincia, differenza tra le tre bici, audio. Serve WebGL2. Primo rilascio: nessun salvataggio precedente.
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.2.0) del 25 dicembre 2026, origine `75a30c1`, gioco `b656f6f`. Sostituisce la 0.1.1. Discesa in bici a Genova, 2,1 km su strade reali ricostruite da dati aperti, con bici da montare. Nuovi materiali fotografici, cielo, piante, facciate, guanti, ciclista e pubblico; sterzo più pronto, salto che si carica, spinta nelle conche. Provare comandi e fluidità su telefono fisico, guida, difficoltà e audio. Serve WebGL2. Salvataggi compatibili.
 
-Prova automatica: le tre bici completano la discesa senza cadute in 185–190 secondi; menu, officina, gara, pausa, arrivo e pulsante che nasconde i comandi funzionano in formato 390×844, 844×390 e 1280×720. La pagina pubblicata si avvia senza errori; su scheda grafica Intel integrata un fotogramma a 1024×768 richiede tra 7 e 11 millisecondi. Rampe e salti hanno misure inventate, il tempo di riferimento è una stima.
+Prova automatica: le tre bici completano la discesa senza cadute in 185–190 secondi; menu, officina, gara, pausa, arrivo e pulsante che nasconde i comandi funzionano in formato 390×844, 844×390 e computer. La pagina pubblicata si avvia sulla scheda grafica Intel integrata: un fotogramma a 1920×1080 richiede 19–27 millisecondi, 14–19 alla risoluzione ridotta al 70% che il gioco sceglie da solo quando serve. La cadenza reale va controllata giocando. Rampe e salti hanno misure inventate, il tempo di riferimento è una stima.
 
 ### Buco nero condiviso · 24 dicembre 2026
 
