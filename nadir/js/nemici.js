@@ -1,13 +1,13 @@
 // Nemici: caccia, difese fisse, incrociatori. Ogni colpo lascia fuoco nel punto preciso; chi muore precipita e si schianta.
 import { V, terna, rolla, giraTerna, inLocale, inMondo, caso, segno, cl, lerp, liscio, verso, sin, cos, abs, max, min, exp, PI, TAU } from './mat.js';
 import { dentro } from './tunnel.js';
-import { STAZ } from './modelli.js';
+import { STAZ, TRINCEA } from './modelli.js';
 export const SCHEDE = { // vita, raggio utile al colpo, punti
   caccia: { hp: 30, r: 4.2, punti: 100 }, pesante: { hp: 90, r: 5.6, punti: 250 }, torretta: { hp: 56, r: 3.6, punti: 150 }, lancia: { hp: 72, r: 4, punti: 200 }, nodo: { hp: 64, r: 3.4, punti: 500 },
   generatore: { hp: 420, r: 13, punti: 1500 }, incrT: { hp: 60, r: 4, punti: 200 }, accoppiatore: { hp: 200, r: 6.5, punti: 800 }, nucleo: { hp: 900, r: 11, punti: 4000 }
 };
 const FISSE = new Set(['torretta', 'lancia', 'nodo', 'generatore', 'incrT', 'accoppiatore', 'nucleo']);
-export const altezza = p => { const e = Math.hypot(p[0] / STAZ.a, p[1] / STAZ.b, p[2] / STAZ.a); return (e - 1) * V.lun(p) / e; };
+export const altezza = p => { const e = Math.hypot(p[0] / STAZ.a, p[1] / STAZ.b, p[2] / STAZ.a); const h = (e - 1) * V.lun(p) / e; return Math.abs(p[1]) < TRINCEA.w - 1 ? h + TRINCEA.h : h; }; // sopra la gola il suolo è il suo fondo
 export const normale = p => V.norm([p[0] / STAZ.a ** 2, p[1] / STAZ.b ** 2, p[2] / STAZ.a ** 2]);
 
 export class Nemico {
@@ -30,7 +30,7 @@ export class Nemico {
     const { g } = this; this.stato = 'cade'; g.abbattuto(this);
     if (this.fisso) { this.stato = 'rotto'; const c = this.centro, k = this.tipo === 'generatore' ? 9 : this.tipo === 'nucleo' ? 14 : this.tipo === 'accoppiatore' ? 5 : 2.4; g.sc.scoppio(c, k); g.au.suona(k > 4 ? 'grande' : 'scoppio', g.suonoDa(c)); for (let i = 0; i < 7; i++) g.rottame(c, V.piu(V.caso(caso(8, 30)), this.b.u, 12), caso(0.5, 1.6) * (k > 4 ? 2.4 : 1), true); this.hp = 0; return; }
     // Fuori controllo: ruota attorno al lato colpito, brucia, perde quota
-    this.stato = 'cade'; this.tc = 0; const l = inLocale(this.b, this.pos, p); this.giro = (l[0] > 0 ? 1 : -1) * caso(3, 6.5); this.asse = V.norm(V.piu(this.b.f, V.caso(0.35))); this.vel = V.piu(this.vel, d, 9);
+    this.stato = 'cade'; this.tc = 0; const l = inLocale(this.b, this.pos, p); this.giro = (l[0] > 0 ? 1 : -1) * caso(3, 6.5); this.perso = l[0] > 0 ? 'S' : 'D'; g.rottame(this.pos, V.piu(V.piu(this.vel, this.b.r, l[0] > 0 ? -16 : 16), V.caso(6)), this.scala, true, this.tipo + this.perso, this.b); this.asse = V.norm(V.piu(this.b.f, V.caso(0.35))); this.vel = V.piu(this.vel, d, 9);
     g.sc.scoppio(p, 0.8, this.vel); g.au.suona('scoppio', g.suonoDa(p)); for (let i = 0; i < 4; i++) g.rottame(p, V.piu(this.vel, V.caso(16)), caso(0.5, 1.1), true);
   }
   schianto(n = [0, 1, 0]) { const { g } = this; this.stato = 'fine'; g.sc.scoppio(this.pos, this.tipo === 'pesante' ? 3.6 : 2.5, V.per(this.vel, 0.15)); g.au.suona('scoppio', g.suonoDa(this.pos)); for (let i = 0; i < 9; i++) g.rottame(this.pos, V.piu(V.piu(V.per(this.vel, 0.25), V.caso(18)), n, 14), caso(0.4, 1.4), i < 5); g.fuochi.push({ p: this.pos, n, t: 0, d: 7 }); if (V.dist(this.pos, g.nave.pos) < 45) g.sc.trema = max(g.sc.trema, 0.6); }
@@ -59,7 +59,7 @@ export class Nemico {
   disegna(sc) {
     const o = { lampo: this.lampo, brucia: this.brucia, tinta: this.stato === 'rotto' ? [0.35, 0.33, 0.32] : undefined, emi: this.stato === 'rotto' ? 0 : 1, brace: this.stato === 'rotto' ? 0.5 : 1 }, { pos, b } = this, s = this.scala;
     switch (this.tipo) {
-      case 'caccia': case 'pesante': sc.metti(this.tipo, b, pos, s, o); break;
+      case 'caccia': case 'pesante': for (const q of '0SD') if (q !== this.perso) sc.metti(this.tipo + q, b, pos, s, o); break;
       case 'torretta': case 'incrT': { sc.metti('base', b, pos, s, o); if (this.stato === 'vivo') sc.metti('testa', terna(this.mirab, b.u), this.centro, s, { lampo: this.lampo, brucia: this.brucia && [this.brucia[0], this.brucia[1] - 1.6, this.brucia[2], this.brucia[3]], emi: this.spento ? 0 : 1 }); break; }
       case 'lancia': sc.metti('lancia', b, pos, s, { ...o, emi: this.spento ? 0 : o.emi }); break;
       case 'nodo': sc.metti('nodo', b, pos, s, { ...o, emi: o.emi * (1 + 0.5 * sin(this.t * 5)) }); if (this.vivo) sc.lampada(this.centro, 9, [2, 0.8, 0.12]); break;
@@ -67,13 +67,13 @@ export class Nemico {
       case 'accoppiatore': sc.metti('accoppiatore', b, pos, s, { ...o, emi: o.emi * (1 + 0.4 * sin(this.t * 6)) }); break;
       case 'nucleo': { const k = 1 + 0.05 * sin(this.t * 9); if (this.vivo) sc.metti('nucleo', b, pos, 10 * k, { lampo: this.lampo * 0.3, brucia: null, emi: 0.8 + 0.5 * (1 - this.hp / this.hpMax) + 0.2 * sin(this.t * 13) }); sc.lampada(pos, 40, [3, 1.3, 0.4]); break; }
     }
-    if (!this.fisso && this.vivo) { const c = inMondo(b, pos, [0, 0, -2.8 * s]); sc.scia(c, V.piu(c, b.f, -(this.tipo === 'pesante' ? 5 : 3.6)), 0.5, [3.4, 0.35, 0.12]); }
+    if (!this.fisso && this.vivo) { const c = inMondo(b, pos, [0, 0, (this.tipo === 'pesante' ? -3.6 : -1.9) * s]); sc.scia(c, V.piu(c, b.f, -(this.tipo === 'pesante' ? 4.4 : 3)), 0.5, [3.4, 0.35, 0.12]); }
   }
 }
 
 // ---- Comportamenti su binario: posizione relativa alla nave (ds avanti, x, y in frazioni della sezione)
 const suBinario = (e, ds, x, y, versoNave, dt, incl = 0) => { const { g } = e, q = g.per.a(g.nave.s + ds), k = g.campo(q.sz), p = V.piu(V.piu(q.p, q.r, x * k[0]), q.u, y * k[1]), f = versoNave ? V.per(q.f, -1) : q.f; e.pos = p; e.ds = ds; const d = e.fPrima ? V.mix(e.fPrima, f, cl(dt * 5)) : f; e.fPrima = V.lun(d) < 0.05 ? V.piu(f, q.r, 0.2) : d; e.b = rolla(terna(e.fPrima, q.u), versoNave ? -incl : incl); };
-const raffica = (e, dt, da = 60, a = 300, n = 3) => { const { g } = e; if (e.ds < da || e.ds > a) return; if ((e.ric -= dt) <= 0) { e.raff = (e.raff || 0) + 1; e.ric = e.raff % n ? 0.14 : caso(1.1, 1.9) * g.dif.cad; if (e.raff % n === 1) e.err = V.caso(1); const p = inMondo(e.b, e.pos, [e.raff % 2 ? 2.1 : -2.1, 0.3, 2.5]); g.sparaN(p, V.norm(V.meno(g.anticipo(p, 165, e.err || [0, 0, 0]), p)), 165, 9); } };
+const raffica = (e, dt, da = 60, a = 300, n = 3) => { const { g } = e; if (e.ds < da || e.ds > a) return; if ((e.ric -= dt) <= 0) { e.raff = (e.raff || 0) + 1; e.ric = e.raff % n ? 0.14 : caso(1.1, 1.9) * g.dif.cad; if (e.raff % n === 1) e.err = V.caso(1); const p = inMondo(e.b, e.pos, [e.raff % 2 ? 0.62 : -0.62, -0.95, 2.2]); g.sparaN(p, V.norm(V.meno(g.anticipo(p, 165, e.err || [0, 0, 0]), p)), 165, 9); } };
 export const IA = {
   // Arriva di fronte, serpeggia e sfila via
   frontale: ({ x, y, v = 95, onda = 0.3, da = 520 }) => { let ds = da; const f = caso(TAU); return (e, dt) => { ds -= v * dt; const a = e.t * 1.5 + f; suBinario(e, ds, x + onda * sin(a), y + onda * 0.6 * cos(a * 1.3), true, dt, onda * 2 * cos(a)); raffica(e, dt); if (ds < -25) e.stato = 'via'; }; },

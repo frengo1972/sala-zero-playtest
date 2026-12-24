@@ -1,15 +1,16 @@
 // I cinque atti: flotta, assedio, tunnel, reattore, fuga. Ognuno prepara la scena, la fa avanzare e dichiara gli obiettivi.
 import { V, terna, rolla, inMondo, caso, segno, cl, lerp, liscio, sin, cos, abs, max, min, hypot, PI, TAU, seme } from './mat.js';
-import { Percorso, Pareti, tracciato, fuga, dentro } from './tunnel.js';
+import { Percorso, Pareti, tracciato, fuga, dentro, TR } from './tunnel.js';
+import { Battaglia } from './battaglia.js';
 import { Nemico, IA, altezza, normale } from './nemici.js';
-import { STAZ } from './modelli.js';
+import { STAZ, BOCCHE } from './modelli.js';
 export const FISSA = { r: [-1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] };
 const SPAZIO = { sole: V.norm([0.55, 0.42, -0.62]), soleK: [2.5, 2.25, 1.9], ambA: [0.13, 0.18, 0.26], ambB: [0.10, 0.065, 0.05], su: [0, 1, 0], nebbiaK: [0.01, 0.015, 0.03], nebbia: 0, buio: 1 };
 const DENTRO = { sole: [0, 1, 0], soleK: [0, 0, 0], ambA: [0.26, 0.30, 0.36], ambB: [0.17, 0.16, 0.17], nebbia: 0.0052, buio: 0 };
 const luce = (g, a) => Object.assign(g.sc.amb, a);
 
 export class Incrociatore {
-  constructor(g, pos, f, v) { Object.assign(this, { g, pos, b: terna(f), v, t: 0, stato: 'vivo', apre: 0, posB: null }); this.parti = [[0, 12.5, -20, 1], [0, 11, 26, 1], [0, -12.5, -34, -1], [0, -10.5, 30, -1], [15.5, 1, -42, 2], [-15.5, 1, -42, 3]].map(([x, y, z, su]) => { const e = new Nemico(g, 'incrT', { scala: 1.5, l: [x, y, z], su }); g.nemici.push(e); return e; }); this.lega(); }
+  constructor(g, pos, f, v) { Object.assign(this, { g, pos, b: terna(f), v, t: 0, stato: 'vivo', apre: 0, posB: null }); this.parti = [[0, 12.5, -20, 1], [0, 11, 26, 1], [0, -12.5, -34, -1], [0, -10.5, 30, -1], [21.5, 0, -42, 2], [-21.5, 0, -42, 3]].map(([x, y, z, su]) => { const e = new Nemico(g, 'incrT', { scala: 1.5, l: [x, y, z], su }); g.nemici.push(e); return e; }); this.lega(); }
   lega() { const { r, u, f } = this.b; for (const e of this.parti) { e.pos = inMondo(this.b, this.pos, e.l); const s = { 1: u, '-1': V.per(u, -1), 2: V.per(r, -1), 3: r }[e.su]; e.b = terna(f, s); e.vel = V.per(f, this.v); } }
   passo(dt) {
     const { g } = this; this.t += dt; this.pos = V.piu(this.pos, this.b.f, this.v * dt); this.lega();
@@ -30,7 +31,8 @@ function flotta() {
     nome: 'LA FLOTTA', vel: 86,
     prepara(g) {
       luce(g, { ...SPAZIO }); g.aperto = true; g.reatt = false; g.incrAbbattuti = 0;
-      g.per = new Percorso([{ l: 700, w: 30, h: 19, c: 4 }, { l: 900, g: 22, p: 6 }, { l: 1000, g: -40, p: -10 }, { l: 1000, g: 28, p: 6 }, { l: 1000, g: -10, p: -4 }, { l: 900 }], { pos: [-500, 330, -5900], f: V.norm([0.06, -0.01, 1]), chiuso: false });
+      g.batt = null; g.per = new Percorso([{ l: 700, w: 30, h: 19, c: 4 }, { l: 900, g: 22, p: 6 }, { l: 1000, g: -40, p: -10 }, { l: 1000, g: 28, p: 6 }, { l: 1000, g: -10, p: -4 }, { l: 900 }], { pos: [-500, 330, -5900], f: V.norm([0.06, -0.01, 1]), chiuso: false });
+      g.batt = Battaglia.lungo(g, g.per, 100, 6400, 12);
       const n = g.nave, F = (x, y, d = {}) => nuovo(g, 'caccia', IA.frontale({ x, y, ...d })), S = (x, y, lato, d = {}) => nuovo(g, 'caccia', IA.sorpasso({ x, y, lato, ...d })), P = (x, y, d = {}) => nuovo(g, 'pesante', IA.assalto({ x, y, ...d }));
       const incr = (s, x, y, giro, v) => { const q = g.per.a(s), p = V.piu(V.piu(q.p, q.r, x), q.u, y); g.incr.push(new Incrociatore(g, p, V.norm(V.piu(V.per(q.f, cos(giro)), q.r, sin(giro))), v)); }, relitti = (a, b, k) => { const r = seme(a); for (let s = a; s < b; s += k) { const q = g.per.a(s); g.scogli.push({ n: 'rottame' + (r() * 4 | 0), p: V.piu(V.piu(q.p, q.r, (r() * 2 - 1) * 27), q.u, (r() * 2 - 1) * 17), s: 3 + r() * 5, b: terna(V.caso(1)), k: V.caso(1), w: 0.2 + r() * 0.6 }); } };
       relitti(1500, 2050, 26); relitti(3550, 4200, 20);
@@ -57,14 +59,14 @@ function flotta() {
   };
 }
 
-const LUOGHI = [[0.35, 25], [2.1, -28], [3.75, 32], [5.2, -12]]; // longitudine, latitudine in gradi
+const LUOGHI = [[0.35, 25], [2.1, -28], [3.75, 32], [5.35, -20]]; // longitudine, latitudine in gradi
 const daAngoli = (lon, lat) => { const a = lat * PI / 180; return [cos(a) * cos(lon), sin(a), cos(a) * sin(lon)]; };
 const suolo = (d, h = 5) => { const k = 1 / hypot(d[0] / STAZ.a, d[1] / STAZ.b, d[2] / STAZ.a), p = V.per(d, k); return V.piu(p, normale(p), h); };
 function assedio() {
-  let gen = [], onda = 6, salva = 38, porta = false, prSalva = 0, ondate = 0, tPorta = 0; const bocca = [0, STAZ.b + 60, 0]; return {
+  let gen = [], onda = 6, salva = 38, porta = false, prSalva = 0, ondate = 0, tPorta = 0; const lon0 = 1.2, sulFondo = (a, h) => [(STAZ.a + h) * cos(a), 0, (STAZ.a + h) * sin(a)], bocca = sulFondo(lon0, -14); return {
     nome: 'L’ASSEDIO', vel: 72,
     prepara(g, secco) {
-      luce(g, { ...SPAZIO }); const n = g.nave; g.per = null; g.aperto = false; g.reatt = false; g.O = null;
+      luce(g, { ...SPAZIO }); const n = g.nave; g.per = null; g.aperto = false; g.reatt = false; g.O = null; g.batt = Battaglia.attorno(g, 8);
       if (secco) { n.pos = [-120, 200, -900]; n.b = terna([0.1, -0.1, 1]); } const su = normale(n.pos); n.th = Math.asin(cl(V.dot(n.b.f, su), -0.9, 0.9)); n.v = 72; if (secco) n.auto = 2.6;
       LUOGHI.forEach(([lon, lat], i) => {
         const d = daAngoli(lon, lat), p = suolo(d, 6), u = normale(p), t = terna(V.croce(u, [0.3, 1, 0.1]), u); const G = new Nemico(g, 'generatore', { pos: p, b: t, protetto: true, nomeG: 'GENERATORE ' + 'ABCD'[i] }); g.nemici.push(G); gen.push(G); G.guardie = [];
@@ -73,7 +75,7 @@ function assedio() {
       g.radio('TORRE ELYA', 'Quattro generatori tengono su lo scudo. Prima le torrette attorno, poi la torre.'); g.dopoCirca(9, () => g.radio('TORRE ELYA', g.cmd.tocco ? 'Segui le frecce ambrate.' : 'Segui le frecce ambrate. Con R la nave punta da sola verso l’obiettivo.'));
     },
     abbattuto(g, e) {
-      if (e.tipo === 'generatore') { const v = gen.filter(q => q.vivo).length; g.sc.trema = 1; g.scritta(v ? 'GENERATORE DISTRUTTO  ·  NE RESTANO ' + v : 'LO SCUDO DI NADIR È CADUTO', '#ffd27a', 0.24, 22, 3); onda = min(onda, 2.5); if (!v) { porta = true; g.au.suona('grande'); g.radio('TORRE ELYA', 'La bocca al polo nord è aperta. Entra nel tunnel e raggiungi il reattore.'); } }
+      if (e.tipo === 'generatore') { const v = gen.filter(q => q.vivo).length; g.sc.trema = 1; g.scritta(v ? 'GENERATORE DISTRUTTO  ·  NE RESTANO ' + v : 'LO SCUDO DI NADIR È CADUTO', '#ffd27a', 0.24, 22, 3); onda = min(onda, 2.5); if (!v) { porta = true; g.au.suona('grande'); g.radio('TORRE ELYA', 'La trincea all’equatore è scoperta. Tuffati dentro: porta al reattore.'); } }
     },
     passo(g, dt) {
       const n = g.nave; for (const c of g.incr) c.passo(dt); for (const G of gen) { const v = G.guardie.filter(e => e.vivo).length; if (G.protetto && !v) { G.protetto = false; g.au.suona('bonus'); g.scritta(G.nomeG + ' SCOPERTO  ·  FUOCO SULLA TORRE', '#ffe08a', 0.24, 18, 2.6); } }
@@ -81,30 +83,35 @@ function assedio() {
       if (onda <= 0 && c < mx) { ondate++; onda = caso(9, 13) * g.dif.cad; const k = min(mx - c, 2 + (ondate % 3)); const su = normale(n.pos); for (let i = 0; i < k; i++) { const avanti = caso() < 0.6, p = V.piu(V.piu(V.piu(n.pos, n.b.f, avanti ? 380 : -260), n.b.r, caso(-140, 140)), su, caso(20, 90)), al = altezza(p), q = al < 30 ? V.piu(p, normale(p), 40 - al) : p; nuovo(g, ondate % 3 === 0 && i === 0 ? 'pesante' : 'caccia', IA.libero({ vel: caso(80, 96) }), { pos: q, b: terna(V.meno(n.pos, q), su) }); } if (ondate === 1) g.radio('TORRE ELYA', 'Caccia in arrivo. Le frecce rosse dicono da dove.'); }
       // Salva della stazione: preavviso di 4 s, poi globi lenti che si schivano o si abbattono
       salva -= dt; if (!porta && salva < 4 && !prSalva) { prSalva = 1; g.au.suona('sirena'); g.scritta('SALVA DI NADIR IN ARRIVO', '#ff8a70', 0.2, 20, 3.5); } if (salva <= 0 && !porta) { salva = 34 * g.dif.cad; prSalva = 0; const k = 7 + g.dif.liv * 3, a = V.piu(V.piu(n.pos, n.b.f, 330), normale(n.pos), 50); for (let i = 0; i < k; i++) { const f = i / k * TAU, p = V.piu(V.piu(a, n.b.r, cos(f) * 85), n.b.u, sin(f) * 60), m = V.piu(V.piu(n.pos, n.vel, 1.7), V.caso(16)); g.colpiN.push({ p, v: V.per(V.norm(V.meno(m, p)), 92), t: 0, danno: 20, gr: 3, vita: 5.5 }); g.sc.p(3, p, [0, 0, 0], 0.7, 2, 14, [2, 0.5, 0.6]); } g.au.suona('grande'); }
-      if (porta) { tPorta += dt; if (caso() < dt * 5) { const d = V.norm(V.caso(1)), p = suolo(d, 0); g.sc.scoppio(p, caso(4, 9)); } if (V.dist(n.pos, bocca) < 105) g.passaggio(2); }
+      if (porta) { tPorta += dt; if (caso() < dt * 5) { const d = V.norm(V.caso(1)), p = suolo(d, 0); g.sc.scoppio(p, caso(4, 9)); } if (V.dist(n.pos, bocca) < 80) g.passaggio(2); }
     },
-    obiettivi(g) { if (porta) return [{ p: bocca, k: '#7dffb0', e: 'BOCCA DEL TUNNEL  ' + (V.dist(g.nave.pos, bocca) | 0) + ' m' }]; const v = gen.filter(q => q.vivo).sort((a, b) => V.dist(a.pos, g.nave.pos) - V.dist(b.pos, g.nave.pos))[0]; if (!v) return []; const L = V.dist(v.pos, g.nave.pos) | 0; return L < 330 && v.protetto ? v.guardie.filter(e => e.vivo).map(e => ({ p: e.centro, e: '' })) : [{ p: v.centro, e: v.nomeG + '  ' + L + ' m' }]; },
-    disegna(g, sc) { stazione(sc); for (const G of gen) if (G.vivo && G.protetto) sc.bolla(G.centro, 36, [0.55, 0.2, 0.03]); if (porta) for (let i = 0; i < 4; i++) sc.bolla([0, STAZ.b + 20 + i * 34, 0], 62 + 6 * sin(g.t * 4 - i), [0.15, 1.5, 0.6]); if (prSalva) for (let i = 0; i < 6; i++) { const a = TAU * i / 6, p = [60 * cos(a), STAZ.b + 90, 60 * sin(a)]; sc.scia(p, [0, STAZ.b + 230, 0], 3, [4, 0.6, 0.5]); } },
-    stato: g => [porta ? 'ENTRA NEL TUNNEL' : 'GENERATORI  ' + gen.filter(q => !q.vivo).length + ' / 4', gen.reduce((s, q) => s + 1 - max(0, q.hp) / q.hpMax, 0) / 4]
+    obiettivi(g) { if (porta) return [{ p: bocca, k: '#7dffb0', e: 'TRINCEA  ' + (V.dist(g.nave.pos, bocca) | 0) + ' m' }]; const v = gen.filter(q => q.vivo).sort((a, b) => V.dist(a.pos, g.nave.pos) - V.dist(b.pos, g.nave.pos))[0]; if (!v) return []; const L = V.dist(v.pos, g.nave.pos) | 0; return L < 330 && v.protetto ? v.guardie.filter(e => e.vivo).map(e => ({ p: e.centro, e: '' })) : [{ p: v.centro, e: v.nomeG + '  ' + L + ' m' }]; },
+    disegna(g, sc) { stazione(sc); for (const G of gen) if (G.vivo && G.protetto) sc.bolla(G.centro, 36, [0.55, 0.2, 0.03]); if (porta) for (let i = -4; i < 5; i++) sc.bolla(sulFondo(lon0 + i * 0.055, -8), 21 + 2 * sin(g.t * 5 - i), [0.15, 1.5, 0.6]); if (prSalva) for (const { d, a } of BOCCHE) { const p = V.per(d, STAZ.a + 6); sc.bolla(p, STAZ.a * a * (0.6 + 0.12 * sin(g.t * 11)), [0.4, 3, 0.7]); sc.lampada(p, 40, [0.4, 3, 0.7]); } },
+    stato: g => [porta ? 'ENTRA NELLA TRINCEA' : 'GENERATORI  ' + gen.filter(q => !q.vivo).length + ' / 4', gen.reduce((s, q) => s + 1 - max(0, q.hp) / q.hpMax, 0) / 4]
   };
 }
 
 function tunnel() {
   let dif, nodi = 0, presi = 0, persi = 0, ev; return {
-    nome: 'IL TUNNEL', vel: 76,
+    nome: 'LA TRINCEA', vel: 76,
     prepara(g) {
-      luce(g, { ...DENTRO }); const T = tracciato(); g.nemici = []; g.incr = []; g.scogli = []; g.per = T.per; g.O = T.O; g.aperto = false; g.reatt = false; g.pareti = new Pareti(g.sc, T.per, 'tun'); const n = g.nave; n.s = 20; n.x = n.y = 0; n.v = 60; nodi = T.D.filter(d => d.tipo === 'nodo').length; g.conto.nodiTot = nodi; g.mancati = 0; g.cmd.centra(); g.cameraSubito = true;
+      luce(g, { ...DENTRO }); const T = tracciato(); g.nemici = []; g.incr = []; g.scogli = []; g.per = T.per; g.O = T.O; g.aperto = false; g.reatt = false; g.pareti = new Pareti(g.sc, T.per, 'tun'); const n = g.nave; n.s = 20; n.x = n.y = 0; n.v = 60; nodi = T.D.filter(d => d.tipo === 'nodo').length; g.conto.nodiTot = nodi; g.mancati = 0; g.cmd.centra(); g.cameraSubito = true; g.batt = Battaglia.lungo(g, T.per, 100, TR + 500, 5, 260);
       dif = T.D.map(d => { const q = T.per.a(d.s), { w, h } = q.sz, L = { su: [d.x || 0, 1], giu: [d.x || 0, -1], sx: [-1, 0], dx: [1, 0] }[d.lato], u = V.norm(V.piu(V.per(q.r, d.x ? 0 : -L[0]), q.u, -L[1])), pos = V.piu(V.piu(q.p, q.r, L[0] * (d.x ? w : w - 0.3)), q.u, L[1] * (h - 0.3)); return new Nemico(g, d.tipo, { pos, b: terna(V.per(q.f, -1), u), s: d.s, gruppo: d.gruppo, scala: d.tipo === 'nodo' ? 1.25 : 1.15 }); }); dif.reverse();
       const F = (d) => nuovo(g, 'caccia', IA.frontale(d)), S = d => nuovo(g, 'caccia', IA.sorpasso(d)), P = d => nuovo(g, 'pesante', IA.assalto(d)); ev = scaletta([
+        [30 - TR, () => g.radio('TORRE ELYA', 'Resta basso nella trincea. In fondo c’è l’imbocco del tunnel.')], [110 - TR, () => { S({ x: -0.2, y: 0.4, lato: -1, resta: 4.5 }); }], [420 - TR, () => { for (let i = 0; i < 3; i++) F({ x: -0.5 + i * 0.5, y: 0.5, da: 420 + i * 45, v: 70 }); }], [760 - TR, () => { S({ x: 0.3, y: 0.5, lato: 1, resta: 4 }); S({ x: -0.3, y: 0.3, lato: -1, resta: 4.6 }); }],
         [30, () => g.radio('TORRE ELYA', 'I nodi ambrati alimentano gli ostacoli: colpiscili tutti. Quelli che lasci proteggeranno il reattore.')], [960, () => S({ x: 0.2, y: 0.2, lato: 1, resta: 4 })], [1680, () => { S({ x: -0.3, y: 0, lato: -1 }); S({ x: 0.3, y: 0.3, lato: 1, resta: 4.8 }); }], [2880, () => { for (let i = 0; i < 4; i++) F({ x: -0.6 + i * 0.4, y: 0.3 * (i % 2), da: 420 + i * 50, v: 70 }); g.radio('TORRE ELYA', 'Hangar interno. Occhio alle colonne.'); }], [3200, () => P({ x: 0, y: 0.2, resta: 6, dist: 190 })], [3700, () => g.radio('TORRE ELYA', 'Si scende. I varchi si muovono: aspetta quello giusto.')], [4560, () => { S({ x: 0, y: 0.3, lato: 1 }); }], [5520, () => { S({ x: -0.3, y: 0.2, lato: -1, resta: 5 }); S({ x: 0.3, y: -0.2, lato: 1, resta: 4 }); }], [6480, () => { P({ x: -0.4, y: 0.3, resta: 8, dist: 200 }); P({ x: 0.4, y: 0, resta: 8, dist: 230 }); g.radio('TORRE ELYA', 'Ultimo hangar. Poi c’è il reattore.'); }], [6900, () => { for (let i = 0; i < 5; i++) F({ x: -0.7 + i * 0.35, y: 0.4 - 0.2 * (i % 3), da: 430 + i * 45, v: 75 }); }]
       ]);
     },
     abbattuto(g, e) { if (e.tipo !== 'nodo') return; presi++; g.scritta('NODO DISTRUTTO  ' + presi + ' / ' + nodi, '#ffe08a', 0.24, 20, 1.6); let k = 0; for (const o of g.O) if (o.gruppo === e.gruppo && o.s > g.nave.s) { o.fermo = true; k++; } for (const q of [...g.nemici, ...dif]) if (q.gruppo === e.gruppo && q !== e && q.tipo !== 'nodo') q.spento = true; if (k) g.dopoCirca(0.7, () => g.scritta('OSTACOLI DISATTIVATI: ' + k, '#7dffb0', 0.62, 15, 1.4)); },
     passo(g, dt) {
-      const n = g.nave; ev(n.s); while (dif.length && dif.at(-1).s < n.s + 460) g.nemici.push(dif.pop()); for (const e of g.nemici) if (e.tipo === 'nodo' && e.vivo && !e.perso && e.s < n.s - 4) { e.perso = true; persi++; g.mancati = persi; g.scritta('NODO MANCATO', '#ff8a70', 0.24, 18, 1.4); }
+      const n = g.nave; ev(n.s - TR); if (n.s > TR + 60) g.batt = null; while (dif.length && dif.at(-1).s < n.s + 460) g.nemici.push(dif.pop()); for (const e of g.nemici) if (e.tipo === 'nodo' && e.vivo && !e.perso && e.s < n.s - 4) { e.perso = true; persi++; g.mancati = persi; g.scritta('NODO MANCATO', '#ff8a70', 0.24, 18, 1.4); }
       if (n.s > g.per.l - 150) g.passaggio(3);
     },
-    obiettivi: g => g.nemici.filter(e => e.tipo === 'nodo' && e.vivo && e.s > g.nave.s + 8).map(e => ({ p: e.centro, e: 'NODO' })), stato: g => ['NODI  ' + presi + ' / ' + nodi + (persi ? '  ·  MANCATI ' + persi : ''), g.nave.s / g.per.l]
+    disegna(g, sc) { // dal cielo aperto al chiuso
+      const q = g.per.a(g.nave.s), k = liscio(TR - 40, TR + 70, g.nave.s); if (g.nave.s > TR + 80) { if (sc.amb.buio) luce(g, { ...DENTRO, su: [0, 1, 0] }); return; }
+      luce(g, { sole: V.norm([0.5, 0.7, 0.35]), soleK: V.per(SPAZIO.soleK, 1 - k), ambA: V.mix(SPAZIO.ambA, DENTRO.ambA, k), ambB: V.mix(SPAZIO.ambB, DENTRO.ambB, k), nebbia: DENTRO.nebbia * k, nebbiaK: V.mix([0.03, 0.045, 0.07], [0.012, 0.03, 0.042], k), buio: 1 - k, su: q.u });
+    },
+    obiettivi: g => g.nemici.filter(e => e.tipo === 'nodo' && e.vivo && e.s > g.nave.s + 8).map(e => ({ p: e.centro, e: 'NODO' })), stato: g => g.nave.s < TR ? ['TRINCEA', g.nave.s / TR] : ['NODI  ' + presi + ' / ' + nodi + (persi ? '  ·  MANCATI ' + persi : ''), (g.nave.s - TR) / (g.per.l - TR)]
   };
 }
 
@@ -151,4 +158,4 @@ function via() {
     }, stato: g => ['FUGGI', g.nave.s / g.per.l]
   };
 }
-export const ATTI = [flotta, assedio, tunnel, reattore, via], NOMI = ['La flotta', 'L’assedio', 'Il tunnel', 'Il reattore', 'La fuga'];
+export const ATTI = [flotta, assedio, tunnel, reattore, via], NOMI = ['La flotta', 'L’assedio', 'La trincea', 'Il reattore', 'La fuga'];

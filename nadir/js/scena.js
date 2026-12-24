@@ -46,7 +46,7 @@ void main(){
  l+=k*vM.w*(uNebbiaK*3.+.16);
  for(int i=0;i<8;i++){float R=uLuci[i].w;if(R<=0.)continue;vec3 d=uLuci[i].xyz-vP;float q=length(d);if(q>R*4.)continue;d/=q;float a=R*R/(q*q+R*R*.06);a*=smoothstep(4.*R,R,q);
   l+=uLuciK[i]*a*(k*max(dot(n,d),0.)+lucido*.35*pow(max(dot(n,normalize(d+v)),0.),e)*1.2);}
- l+=vK*emi*vT.rgb+em;l=mix(l,vec3(1.8,1.35,.9),vT.a*.35);
+ l+=vK*emi*vT.rgb+em;l=mix(l,vec3(1.8,1.35,.9),vT.a*.16);
  float nb=1.-exp(-dist*uNebbia);l=mix(l,uNebbiaK,nb);
  o=vec4(l,1.);}`;
 const NEBULOSA = `in vec2 vUv;out vec4 o;

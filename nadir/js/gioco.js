@@ -2,7 +2,7 @@
 import { V, terna, rolla, inMondo, segPunto, caso, cl, liscio, verso, sin, cos, tan, abs, max, min, exp, PI, TAU } from './mat.js';
 import { dentro, nebbiaDi } from './tunnel.js';
 import { altezza, normale } from './nemici.js';
-import { ANELLI } from './modelli.js';
+import { STAZ, TRINCEA } from './modelli.js';
 import { ATTI } from './atti.js';
 export const DIFF = [
   { nome: 'CADETTO', liv: 0, dmg: 0.6, cad: 1.5, mira: 0.55, err: 8, aiuto: 0.050, viv: 0.75 },
@@ -14,7 +14,7 @@ export class Gioco {
   constructor(sc, au, cmd) { Object.assign(this, { sc, au, cmd, stato: 'menu', t: 0, livello: 1, cam: { pos: [0, 0, 0], ...terna([0, 0, 1]), fov: 1.15 } }); this.polvere = Array.from({ length: 70 }, () => V.caso(60)); this.svuota(); this.nave = this.nuovaNave(); }
   get dif() { return DIFF[this.livello]; } get inVolo() { return this.stato === 'volo'; }
   nuovaNave() { return { pos: [0, 0, 0], b: terna([0, 0, 1]), vel: [0, 0, 0], s: 0, x: 0, y: 0, vx: 0, vy: 0, v: 75, th: 0, scudo: 100, scafo: 100, danno: 9, calore: 0, attesa: 0, bloccata: false, tiro: 0, canna: 0, missili: 4, conta: 0, energia: 1, giro: null, cdGiro: 0, inv: 1.5, lampo: 0, incl: 0, piaghe: [], auto: 0 }; }
-  svuota() { this.nemici = []; this.colpi = []; this.colpiN = []; this.missiliG = []; this.missiliN = []; this.rottami = []; this.fuochi = []; this.agganci = []; this.scritte = []; this.quasi = null; this.anticipoMira = null; this.O = null; this.incr = []; this.scogli = []; this.dopo = []; }
+  svuota() { this.nemici = []; this.colpi = []; this.colpiN = []; this.missiliG = []; this.missiliN = []; this.rottami = []; this.fuochi = []; this.agganci = []; this.scritte = []; this.quasi = null; this.anticipoMira = null; this.O = null; this.incr = []; this.batt = null; this.scogli = []; this.dopo = []; }
   // --- partita
   inizia(i, nuova = true) {
     if (this.pareti) this.pareti.libera(); this.pareti = null; this.svuota(); this.sc.pulisci(); this.nave = this.nuovaNave(); this.per = null; this.aperto = false; this.reatt = false; this.mancati = 0; this.cmd.azzera(); this.cmd.centra();
@@ -33,16 +33,15 @@ export class Gioco {
   urtoAmbiente(p, r, e) {
     if (this.reatt) { const d = Math.hypot(p[0], p[2]); return d > 122 - r ? V.norm([-p[0], 0, -p[2]]) : abs(p[1]) > 70 ? [0, -Math.sign(p[1]), 0] : d < 13 + r ? V.norm([p[0], 0, p[2]]) : null; }
     if (this.per && !this.aperto) { const l = this.per.locale(e.s ?? this.nave.s + (e.ds || 0), p); e.s = l.s; if (dentro(l.sz, l.x, l.y) > r) return null; const q = this.per.a(l.s); return V.norm(V.piu(V.per(q.r, -l.x), q.u, -l.y)); }
-    for (const c of this.incr) { if (c.stato === 'rotto') continue; const d = V.meno(p, c.pos), x = V.dot(d, c.b.r), y = V.dot(d, c.b.u), z = V.dot(d, c.b.f); if (abs(z) < 92 && abs(x) < 15 + r && abs(y) < 11 + r) return V.per(c.b.u, y < 0 ? -1 : 1); }
-    if (!this.per) { if (altezza(p) < r + 4) return normale(p); const a = this.anello(p, r); if (a) return a; } return null;
+    for (const c of this.incr) { if (c.stato === 'rotto') continue; const d = V.meno(p, c.pos), x = V.dot(d, c.b.r), y = V.dot(d, c.b.u), z = V.dot(d, c.b.f); if (abs(z) < 92 && abs(x) < 14 - z * (z < 0 ? 0.15 : 0.1) + r && abs(y) < 11 + r) return V.per(c.b.u, y < 0 ? -1 : 1); }
+    if (!this.per) { if (altezza(p) < r + 4) return normale(p); } return null;
   }
-  anello(p, r) { for (const A of ANELLI) { const x = V.dot(p, A.x), y = V.dot(p, A.y), z = V.dot(p, A.n), R = Math.hypot(x, y); if (abs(z) > 7 + r || abs(R - A.R) > 13 + r) continue; let a = Math.atan2(y, x); if (a < A.da) a += TAU; if (a < A.a) return V.norm(V.piu(V.per(V.piu(V.per(A.x, x / R), A.y, y / R), R > A.R ? 1 : -1), A.n, z > 0 ? 1 : -1)); } return null; }
-  rottame(p, v, s, fuoco) { if (this.rottami.length > 160) this.rottami.shift(); this.rottami.push({ n: 'rottame' + (caso(4) | 0), p, v, s, b: terna(V.caso(1)), k: V.caso(1), w: caso(3, 12), t: 0, d: caso(1.6, 3.4), fuoco }); }
+  rottame(p, v, s, fuoco, n, b) { if (this.rottami.length > 160) this.rottami.shift(); this.rottami.push({ n: n || 'rottame' + (caso(4) | 0), p, v, s, b: b || terna(V.caso(1)), k: V.caso(1), w: caso(3, 12), t: 0, d: caso(1.6, 3.4), fuoco }); }
   bersagliabile(e, D, m) { return this.inVolo && D < m && this.tAtto > 2 && (!this.per || this.aperto || e.s - this.nave.s > 26); }
   anticipo(p, v, err) {
     const n = this.nave, d = this.dif; let q = n.pos; for (let i = 0; i < 2; i++) { const t = V.dist(p, q) / v * d.mira; q = this.per ? this.per.punto(n.s + n.v * t, n.x + n.vx * t * 0.6, n.y + n.vy * t * 0.6) : V.piu(n.pos, n.vel, t); } return V.piu(q, err, d.err * (0.4 + V.dist(p, n.pos) / 220));
   }
-  sparaN(p, d, v, danno) { this.colpiN.push({ p, v: V.per(d, v), t: 0, danno, s: this.per ? this.nave.s : 0 }); this.sc.p(2, p, [0, 0, 0], 0.08, 2.4, 1.2, [5, 0.8, 0.6]); this.au.suona('laserN', this.suonoDa(p)); }
+  sparaN(p, d, v, danno) { this.colpiN.push({ p, v: V.per(d, v), t: 0, danno, s: this.per ? this.nave.s : 0 }); this.sc.p(2, p, [0, 0, 0], 0.08, 2.4, 1.2, [0.7, 5, 1]); this.au.suona('laserN', this.suonoDa(p)); }
   missileN(p, d) { this.missiliN.push({ pos: p, f: d, v: 34, t: 0, s: this.nave.s, vivo: true }); this.au.suona('missile', this.suonoDa(p)); }
   bersagli() { return this.nemici.filter(e => e.vivo); }
   obiettivi() { return this.atto?.obiettivi?.(this) || []; }
@@ -62,7 +61,7 @@ export class Gioco {
   passo(dt) {
     this.t += dt; const { sc, cmd, nave: n } = this; sc.passo(dt); sc.trema *= exp(-3.2 * dt); sc.velo[3] *= exp(-4 * dt);
     if (this.inVolo || this.stato === 'morto') {
-      this.tAtto += dt; this.conto.t += dt; for (const q of this.dopo) q.t -= dt; const ora = this.dopo.filter(q => q.t <= 0); this.dopo = this.dopo.filter(q => q.t > 0); for (const q of ora) q.f();
+      this.tAtto += dt; this.conto.t += dt; this.batt?.passo(dt); for (const q of this.dopo) q.t -= dt; const ora = this.dopo.filter(q => q.t <= 0); this.dopo = this.dopo.filter(q => q.t > 0); for (const q of ora) q.f();
       const c = cmd.leggi(dt, !this.per && !this.reatt); this.ing = c; if (this.stato === 'morto') this.caduta(dt); else { this.muovi(dt, c); this.atto.passo(this, dt); if (this.inVolo) this.armi(dt, c); }
       for (const e of this.nemici) e.passo(dt); this.nemici = this.nemici.filter(e => e.stato !== 'via' && e.stato !== 'fine' && !(this.per && e.fisso && e.s < n.s - 60)); this.proiettili(dt); this.missili(dt); if ((this.tCombo -= dt) < 0) this.combo = 1;
       for (const q of this.scritte) q.t += dt; this.scritte = this.scritte.filter(q => q.t < q.d);
@@ -83,10 +82,11 @@ export class Gioco {
     } else if (this.reatt) {
       const w = c.guida[0] * 0.62 + sp * 0.8; n.w = verso(n.w || 0, w, 5 * dt); n.ang -= n.w * dt; n.vy = verso(n.vy, cl((c.guida[1] * 38 - n.y) * 5, -46, 46), 9 * dt); n.y += n.vy * dt; const R = 78; n.pos = [-R * sin(n.ang), n.y, R * cos(n.ang)]; incl = cl(n.w * 0.9, -0.8, 0.8); n.b = terna(V.piu([sin(n.ang), 0, -cos(n.ang)], [0, 1, 0], n.vy * 0.005));
     } else {
-      const su = normale(n.pos), alt = altezza(n.pos); let gx = c.guida[0], gy = c.guida[1], f = n.b.f; if (n.auto > 0) { n.auto -= dt; const o = this.obiettivi()[0]; gy = cl(-n.th * 1.5 + (o ? (V.dot(V.norm(V.meno(o.p, n.pos)), su) > 0.3 ? 0.3 : 0) : 0), -1, 1); if (o) { const d = V.norm(V.meno(o.p, n.pos)), h = V.norm(V.piu(d, su, -V.dot(d, su))), x = V.dot(h, n.b.r), z = V.dot(h, n.b.f); gx = cl(Math.atan2(x, z) * 1.8, -1.3, 1.3); } }
+      const su = normale(n.pos), alt = altezza(n.pos) - (abs(n.pos[1]) < TRINCEA.w - 1 && abs(n.b.f[1]) > 0.55 && V.lun(n.pos) > STAZ.a ? TRINCEA.h : 0); let gx = c.guida[0], gy = c.guida[1], f = n.b.f; if (n.auto > 0) { n.auto -= dt; const o = this.obiettivi()[0]; gy = cl(-n.th * 1.5 + (o ? (V.dot(V.norm(V.meno(o.p, n.pos)), su) > 0.3 ? 0.3 : 0) : 0), -1, 1); if (o) { const d = V.norm(V.meno(o.p, n.pos)), h = V.norm(V.piu(d, su, -V.dot(d, su))), x = V.dot(h, n.b.r), z = V.dot(h, n.b.f); gx = cl(Math.atan2(x, z) * 1.8, -1.3, 1.3); } }
       f = V.gira(f, su, -gx * 1.55 * dt); n.th += gy * 1.35 * dt; if (abs(gy) < 0.08) n.th *= exp(-0.5 * dt); n.th = cl(n.th, -1.25, 1.25); if (alt < 45) n.th = max(n.th, verso(n.th, liscio(45, 8, alt) * 0.7 - 0.25 * liscio(8, 45, alt) * 3, 3.2 * dt)); if (alt > 270) n.th = min(n.th, verso(n.th, -0.35, liscio(270, 380, alt) * 4 * dt));
       const h = V.norm(V.piu(f, su, -V.dot(f, su))); f = V.piu(V.per(h, cos(n.th)), su, sin(n.th)); n.b = terna(f, su); n.pos = V.piu(V.piu(n.pos, f, n.v * dt), n.b.r, sp * 40 * dt); incl = gx * 0.95; n.alt = alt;
-      const u = altezza(n.pos) < 7 ? normale(n.pos) : this.anello(n.pos, 2.4); if (u) { this.danno(26, n.pos, 'urto'); n.pos = V.piu(n.pos, u, 3); n.th = max(n.th, 0.25); this.sc.scintille(n.pos, n.vel, 20); }
+      if (abs(n.pos[1]) < TRINCEA.w + 3 && V.lun(n.pos) < STAZ.a + 2) { const y = n.pos[1], l = TRINCEA.w - 3.5; if (abs(y) > l) { n.pos = [n.pos[0], Math.sign(y) * l, n.pos[2]]; this.sc.scintille(V.piu(n.pos, [0, Math.sign(y) * 3, 0]), n.vel, 4, 0.8); this.danno(9, n.pos, 'urto'); const s = normale(n.pos), v = n.b.f; n.b = terna(V.piu([v[0], v[1] * exp(-9 * dt), v[2]], s, 0.6 * dt), s); if (abs(v[1]) > 0.6) n.th = max(n.th, 0.6); } } // contro il fianco: si raddrizza lungo la gola, o risale se la attraversa
+      const u = altezza(n.pos) < 7 ? normale(n.pos) : null; if (u) { this.danno(26, n.pos, 'urto'); n.pos = V.piu(n.pos, u, 3); n.th = max(n.th, 0.25); this.sc.scintille(n.pos, n.vel, 20); }
     }
     n.incl = verso(n.incl, incl, 7 * dt); n.vel = dt > 0 ? V.per(V.meno(n.pos, p0), 1 / dt) : n.vel; if (V.lun(n.vel) > 400) n.vel = V.per(n.b.f, n.v); n.vis = rolla(n.b, n.incl + (n.giro ? n.giro.d * TAU * liscio(0, 1, n.giro.t) : 0));
     if (this.O) this.ostacoli(dt); for (const r of this.scogli) { r.b = { r: V.gira(r.b.r, r.k, r.w * dt), u: V.gira(r.b.u, r.k, r.w * dt), f: V.gira(r.b.f, r.k, r.w * dt) }; if (!r.preso && V.dist(r.p, n.pos) < r.s * 0.95 + 1.6) { r.preso = true; if (this.danno(30, r.p, 'urto')) this.sc.scoppio(n.pos, 1, V.per(n.vel, 0.6)); } }
@@ -104,7 +104,7 @@ export class Gioco {
     const prof = V.dot(V.meno(n.pos, O), this.cam.f); for (const e of B) { const C = e.centro, q = V.meno(C, O), D = V.lun(q); if (D > 620 || V.dot(q, this.cam.f) < prof + 6) continue; const tv = V.dist(C, n.pos) / VCOLPO, L = e.fisso ? C : V.piu(C, e.vel, tv), a = Math.acos(cl(V.dot(V.norm(V.meno(L, O)), d), -1, 1)), aa = Math.acos(cl(V.dot(q, d) / D, -1, 1)); const mg = a - (e.protetto ? 0 : e.r * e.scala / D); if (mg < this.dif.aiuto && mg < best) { best = mg; sotto = { e, L }; } if (!e.fisso && min(a, aa) < 0.28 && min(a, aa) < dm) { dm = min(a, aa); this.anticipoMira = L; this.anticipoBers = C; } }
     this.sottoTiro = !!sotto; let P = sotto ? sotto.L : V.piu(O, d, this.per ? 230 : 420);
     n.tiro -= dt; n.attesa -= dt; if (n.bloccata) { n.calore -= dt / 1.5; if (n.calore <= 0) { n.calore = 0; n.bloccata = false; } } else if (n.attesa <= 0) n.calore = max(0, n.calore - 0.62 * dt);
-    if (c.fuoco && !n.bloccata) { while (n.tiro <= 0) { n.tiro += 0.072; const l = [n.canna++ % 2 ? 3.2 : -3.2, -0.22, 2], m = inMondo(n.vis, n.pos, l), q = V.norm(V.piu(V.meno(P, m), V.caso(0.6))); this.colpi.push({ p: m, v: V.per(q, VCOLPO), t: 0, s: n.s }); this.conto.sparati++; n.calore += 0.027; this.sc.p(2, m, n.vel, 0.06, 1.7, 0.8, [1.2, 5, 7]); this.sc.lampada(m, 6, [0.4, 1.6, 2.4]); this.au.suona('laser'); this.sc.trema = max(this.sc.trema, 0.05); if (n.calore >= 1) { n.calore = 1; n.bloccata = true; this.au.suona('caldo'); break; } } n.attesa = 0.2; } if (n.tiro < 0) n.tiro = 0;
+    if (c.fuoco && !n.bloccata) { while (n.tiro <= 0) { n.tiro += 0.072; const l = [n.canna++ % 2 ? 3.2 : -3.2, -0.22, 2], m = inMondo(n.vis, n.pos, l), q = V.norm(V.piu(V.meno(P, m), V.caso(0.6))); this.colpi.push({ p: m, v: V.per(q, VCOLPO), t: 0, s: n.s }); this.conto.sparati++; n.calore += 0.027; this.sc.p(2, m, n.vel, 0.06, 1.7, 0.8, [6, 1.8, 0.9]); this.sc.lampada(m, 6, [2.2, 0.5, 0.25]); this.au.suona('laser'); this.sc.trema = max(this.sc.trema, 0.05); if (n.calore >= 1) { n.calore = 1; n.bloccata = true; this.au.suona('caldo'); break; } } n.attesa = 0.2; } if (n.tiro < 0) n.tiro = 0;
     // missili: tieni premuto per agganciare, rilascia per lanciare
     const bl = c.blocca || this.cmd.tocco; this.agganci = this.agganci.filter(e => e.vivo && V.dist(e.pos, n.pos) < 640 && (!this.cmd.tocco || e.tAgg > this.t)); if (bl && n.missili > this.agganci.length) {
       let b = null, bm = 0.13; for (const e of B) { if (e.protetto || this.agganci.includes(e)) continue; const q = V.meno(e.centro, O), D = V.lun(q); if (D > 560 || V.dot(q, this.cam.f) < prof + 6) continue; const a = Math.acos(cl(V.dot(q, d) / D, -1, 1)); if (a < bm) { bm = a; b = e; } } if (!b) this.quasi = null; else { if (this.quasi?.e !== b) this.quasi = { e: b, t: 0 }; this.quasi.t += dt / 0.38; if (this.quasi.t >= 1) { b.tAgg = this.t + 3; this.agganci.push(b); this.quasi = null; this.au.suona('aggancio'); } } } else this.quasi = null; if (bl && this.cmd.tocco) for (const e of this.agganci) { const q = V.norm(V.meno(e.centro, O)); if (V.dot(q, d) > 0.985) e.tAgg = this.t + 3; }
@@ -116,14 +116,14 @@ export class Gioco {
       const a = k.p, b = V.piu(a, k.v, dt); k.t += dt; let hit = null, bt = 2; for (const e of B) { if (!e.vivo) continue; const C = e.centro, r = (e.protetto && e.tipo === 'generatore' ? 36 : e.r * e.scala + 0.7); const [d, t] = segPunto(a, b, C); if (d < r && t < bt) { bt = t; hit = e; } }
       for (const m of this.missiliN) if (m.vivo && segPunto(a, b, m.pos)[0] < 3.4) { m.vivo = false; sc.scoppio(m.pos, 1.1); this.au.suona('scoppio', this.suonoDa(m.pos)); this.punti(80); this.scritta('MISSILE ABBATTUTO', '#7df0ff', 0.62, 14, 0.8); return false; }
       if (hit) { const C = hit.centro, dir = V.norm(k.v), q = V.mix(a, b, bt), r = hit.protetto && hit.tipo === 'generatore' ? 36 : hit.r * hit.scala * 0.55; let o = V.meno(q, C); o = V.piu(o, dir, -V.dot(o, dir)); const ol = V.lun(o), h = Math.sqrt(max(0, r * r - min(ol, r) ** 2)); const P = V.piu(V.piu(C, o, min(1, r / (ol || 1))), dir, -h); this.conto.aSegno++; hit.colpito(8, P, dir); return false; }
-      if (this.schermo?.(a, b)) { sc.scintille(b, [0, 0, 0], 3, 0.6); return false; } if (tun) { const l = this.per.locale(k.s, b), s0 = k.s; k.s = l.s; let muro = dentro(l.sz, l.x, l.y) < 0.3; if (!muro) for (const o of this.O) if (o.tipo !== 'raggi' && o.s - o.prof < l.s && o.s + o.prof > s0 && o.dist(l.x, l.y) < 0) { muro = true; break; } if (muro) { sc.scintille(a, V.per(k.v, -0.02), 3, 0.5, [2, 4, 5]); sc.p(2, a, [0, 0, 0], 0.09, 1.6, 0.6, [1, 3, 4]); return false; } }
-      else if (k.t > 0.06 && this.urtoAmbiente(b, 0, k)) { sc.scintille(a, [0, 0, 0], 3, 0.6, [2, 4, 5]); return false; }
-      k.p = b; sc.scia(b, V.piu(b, k.v, -0.017), 0.34, [0.5, 3.2, 5.2]); return k.t < 1.15;
+      if (this.schermo?.(a, b)) { sc.scintille(b, [0, 0, 0], 3, 0.6); return false; } if (tun) { const l = this.per.locale(k.s, b), s0 = k.s; k.s = l.s; let muro = dentro(l.sz, l.x, l.y) < 0.3; if (!muro) for (const o of this.O) if (o.tipo !== 'raggi' && o.s - o.prof < l.s && o.s + o.prof > s0 && o.dist(l.x, l.y) < 0) { muro = true; break; } if (muro) { sc.scintille(a, V.per(k.v, -0.02), 3, 0.5, [5, 1.8, 0.8]); sc.p(2, a, [0, 0, 0], 0.09, 1.6, 0.6, [4, 1.1, 0.5]); return false; } }
+      else if (k.t > 0.06 && this.urtoAmbiente(b, 0, k)) { sc.scintille(a, [0, 0, 0], 3, 0.6, [5, 1.8, 0.8]); return false; }
+      k.p = b; sc.scia(b, V.piu(b, k.v, -0.02), 0.32, [5.6, 0.75, 0.4]); return k.t < 1.15;
     });
     this.colpiN = this.colpiN.filter(k => {
       const a = k.p, b = V.piu(a, k.v, dt); k.t += dt; if (this.stato === 'volo') { const r0 = V.meno(a, V.piu(n.pos, n.vel, -dt)), [d] = segPunto(r0, V.meno(b, n.pos), [0, 0, 0]); if (d < 2.1) { sc.scintille(n.pos, n.vel, 10, 0.8, [6, 2, 1.5]); this.danno(k.danno, a); return false; } if (d < 5 && !k.vic) { k.vic = true; this.au.suona('passa', { pan: caso(-0.8, 0.8) }); } }
       if (tun) { const l = this.per.locale(k.s0 ?? (k.s0 = this.per.locale(this.nave.s + V.dist(a, n.pos), a).s), b); k.s0 = l.s; if (dentro(l.sz, l.x, l.y) < 0.2) { sc.scintille(a, [0, 0, 0], 3, 0.5); return false; } } else if (k.t > 0.3 && !this.reatt && this.urtoAmbiente(b, -2, k)) return false;
-      k.p = b; const g = k.gr || 1; sc.scia(b, V.piu(b, k.v, -0.022), 0.62 * g, [5.5, 0.5, 0.75]); return k.t < (k.vita || 3);
+      k.p = b; const g = k.gr || 1; sc.scia(b, V.piu(b, k.v, -0.022), 0.62 * g, [0.45, 5, 0.9]); return k.t < (k.vita || 3);
     });
   }
   missili(dt) {
@@ -148,8 +148,8 @@ export class Gioco {
   film(dt) { this.filmT += dt; this.scenaFilm(this.filmT, dt); }
   disegna(ms) {
     const { sc, nave: n, cam } = this; cam.asp = sc.tela.width / sc.tela.height; this.atto?.disegna?.(this, sc); this.fondale?.(sc);
-    if (this.pareti) { const q = this.per.a(n.s); this.pareti.metti(n.s); sc.amb.nebbiaK = nebbiaDi(q.sz.st); } if (this.O) for (const o of this.O) { const D = o.s - n.s; if (D < 620 && D > -40) o.metti(sc); }
-    for (const e of this.nemici) e.disegna(sc); for (const r of this.rottami) sc.metti(r.n, r.b, r.p, r.s * (1 - liscio(0.8, 1, r.t / r.d)), { brucia: r.fuoco ? [0, 0, 0, 1.1] : null, brace: 1 - r.t / r.d }); for (const r of this.scogli) sc.metti(r.n, r.b, r.p, r.s, { brucia: [0.5, 0.1, 0, 0.5], brace: 0.5 }); for (const c of this.incr) c.disegna(sc);
+    if (this.pareti) { const q = this.per.a(n.s); this.pareti.metti(n.s); if (!(n.s < this.per.tr + 80)) sc.amb.nebbiaK = nebbiaDi(q.sz.st); } if (this.O) for (const o of this.O) { const D = o.s - n.s; if (D < 620 && D > -40) o.metti(sc); }
+    for (const e of this.nemici) e.disegna(sc); for (const r of this.rottami) sc.metti(r.n, r.b, r.p, r.s * (1 - liscio(0.8, 1, r.t / r.d)), { brucia: r.fuoco ? [0, 0, 0, 1.1] : null, brace: 1 - r.t / r.d }); for (const r of this.scogli) sc.metti(r.n, r.b, r.p, r.s, { brucia: [0.5, 0.1, 0, 0.5], brace: 0.5 }); for (const c of this.incr) c.disegna(sc); this.batt?.disegna(sc);
     for (const m of this.missiliG) if (m.t > 0) sc.metti('missileG', terna(m.f), m.pos, 1.1); for (const m of this.missiliN) sc.metti('missileN', terna(m.f), m.pos, 1.5);
     if (this.stato !== 'fine' && !n.distrutta && !this.nascondi) this.disegnaNave(sc, n.pos, n.vis || n.b, n.turbo || 0, n);
     if (this.inVolo) for (const q of this.polvere) { for (let i = 0; i < 3; i++) { const d = q[i] - cam.pos[i]; if (abs(d) > 60) q[i] = cam.pos[i] + ((d + 60) % 120 + 120) % 120 - 60; } const d = V.dist(q, cam.pos); if (d > 6) sc.scia(q, V.piu(q, n.vel, -0.022 - 0.03 * (n.turbo || 0)), 0.045, V.per([0.5, 0.65, 0.8], cl(1.4 - d / 60) * (0.5 + (n.turbo || 0)))); }

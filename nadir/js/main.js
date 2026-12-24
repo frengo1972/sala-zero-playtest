@@ -1,4 +1,4 @@
-// NADIR 2.0.0 · © Sala Zero 2026. Grafica e suono originali generati dal codice.
+// NADIR 2.1.0 · © Sala Zero 2026. Grafica e suono originali generati dal codice.
 import { Scena } from './scena.js';
 import { Audio_ } from './audio.js';
 import { Comandi } from './comandi.js';
@@ -8,7 +8,7 @@ import { FISSA, NOMI } from './atti.js';
 import { ciclo } from './motore/ciclo.js';
 import { archivio } from './motore/salva.js';
 import { V, terna, rolla, cl, liscio, caso, sin, cos, TAU, min, max } from './mat.js';
-export const VERSIONE = '2.0.0';
+export const VERSIONE = '2.1.0';
 const $ = q => document.querySelector(q), arch = archivio('nadir-v2', { record: 0, livello: 1, raggiunto: 0, muto: false, voto: '' }), S = arch.dati, par = new URLSearchParams(location.search);
 const PIAN = [...V.norm([-0.62, -0.22, 0.75]), 0.93], punti = n => String(Math.round(n)).padStart(6, '0');
 let sc, g, quadro, cmd, au = new Audio_(), partenza = 0;
@@ -26,23 +26,23 @@ const massimoOra = () => max(massimo, S.raggiunto);
 DIFF.forEach((d, i) => { const b = document.createElement('button'); b.textContent = d.nome; b.onclick = () => { g.livello = S.livello = i; arch.scrivi(); scegli(); }; $('#livelli').append(b); });
 NOMI.forEach((n, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.title = n; b.setAttribute('aria-label', 'Parti da: ' + n); b.onclick = () => { partenza = i; scegli(); testo('#parte', 'PARTI DA: ' + n.toUpperCase()); }; $('#atti').append(b); });
 function menu(tag, h, desc, go, scelte = true) { interfaccia(false); testo('#tag', tag); testo('#titolo', h); $('#desc').innerHTML = desc; scritto['#desc'] = null; testo('#go span', go); mostra('#scelte', scelte); testo('#parte', 'PARTI DA: ' + NOMI[partenza].toUpperCase()); scegli(); $('#titolo').classList.toggle('corto', h.length > 6); testo('#record', 'RECORD  ' + punti(S.record) + (S.voto ? '  ·  VOTO ' + S.voto : '')); }
-const benvenuto = () => menu('ORBITA DI ELYA', 'NADIR', 'Sfonda la flotta, gira attorno alla stazione e abbatti le sue difese. Poi entra, distruggi il reattore e scappa.', 'DECOLLA');
+const benvenuto = () => menu('ORBITA DI ELYA', 'NADIR', 'Sfonda la flotta, gira attorno alla stazione e abbatti le sue difese. Poi tuffati nella trincea, distruggi il reattore e scappa.', 'DECOLLA');
 let azione = () => gioca(partenza);
 function gioca(i) { au.avvia(); inPausa = false; interfaccia(true); document.activeElement?.blur(); g.nascondi = false; g.inizia(i); velo = 1; veloA = 0; azione = () => gioca(partenza); }
 function pausa() { if (g.stato !== 'volo' && !inPausa) return; inPausa = !inPausa; if (inPausa) { cmd.azzera(); menu('VOLO SOSPESO', 'PAUSA', 'Atto ' + (g.iAtto + 1) + ', ' + NOMI[g.iAtto].toLowerCase() + '. Punti ' + punti(g.conto.punti) + '.', 'RIPRENDI', false); azione = pausa; mostra('#abbandona', true); } else { interfaccia(true); mostra('#abbandona', false); au.avvia(); } }
 $('#abbandona').onclick = () => { inPausa = false; mostra('#abbandona', false); g.stato = 'menu'; g.svuota(); g.pareti?.libera(); g.pareti = null; g.O = null; g.per = null; azione = () => gioca(partenza); scenaMenu(); benvenuto(); };
 g.radio = (chi, t) => { testo('#chi', chi); testo('#dice', t); mostra('#radio', true); tRadio = 3 + t.length * 0.055; };
 g.passaggio = i => { if (prossimo !== null) return; prossimo = i; veloA = 1; g.nave.inv = 9; };
-g.sullAtto = i => { S.raggiunto = max(S.raggiunto, i); arch.scrivi(); testo('#cartello b', 'ATTO ' + (i + 1)); testo('#cartello span', ['LA FLOTTA', 'L’ASSEDIO', 'IL TUNNEL', 'IL REATTORE', 'LA FUGA'][i]); const c = $('#cartello'); c.hidden = false; c.classList.remove('su'); void c.offsetWidth; c.classList.add('su'); };
+g.sullAtto = i => { S.raggiunto = max(S.raggiunto, i); arch.scrivi(); testo('#cartello b', 'ATTO ' + (i + 1)); testo('#cartello span', ['LA FLOTTA', 'L’ASSEDIO', 'LA TRINCEA', 'IL REATTORE', 'LA FUGA'][i]); const c = $('#cartello'); c.hidden = false; c.classList.remove('su'); void c.offsetWidth; c.classList.add('su'); };
 g.sullaFine = () => { menu('NAVE PERDUTA', 'ABBATTUTO', 'Atto ' + (g.iAtto + 1) + ', ' + NOMI[g.iAtto].toLowerCase() + '. Punti ' + punti(g.conto.punti) + '. Riparti da qui senza perdere i punti degli atti già superati.', 'RIPROVA'); azione = () => { au.avvia(); interfaccia(true); g.riprova(); velo = 1; veloA = 0; azione = () => gioca(partenza); }; };
 g.vittoria = () => { if (prossimo !== null) return; prossimo = 'fine'; veloA = 1; };
 // --- finale visto da fuori
 function esplosione() {
   g.stato = 'film'; g.filmT = 0; g.pareti?.libera(); g.pareti = null; g.O = null; g.per = null; g.nemici = []; g.rottami = []; g.colpi = []; g.colpiN = []; g.missiliN = []; g.missiliG = []; g.scritte = []; sc.pulisci(); Object.assign(sc.amb, { sole: V.norm([0.55, 0.42, -0.62]), soleK: [2.5, 2.25, 1.9], ambA: [0.13, 0.18, 0.26], ambB: [0.1, 0.065, 0.05], nebbia: 0, buio: 1 }); g.nave.piaghe = []; g.nave.lampo = 0; let bum = 0, tx = 0; cmd.attivo = false; mostra('#quadro', false); mostra('#pausa', false); mostra('#tocco', false); mostra('#radio', false); sc.velo[3] = 0;
-  g.atto = { disegna: (g, sc) => { const t = g.filmT - 3; if (t < 9) sc.metti('stazione', FISSA, [0, 0, 0], 1, { scoppio: max(0, t) * 1.15, emi: 1 + 5 * liscio(1, 3, g.filmT), brucia: t > 0 ? [0, 0, 0, min(600, 120 + t * 300)] : null, brace: cl(1.4 - t * 0.3) }); if (t > -0.6) { const k = Math.exp(-Math.max(0, t) * 0.8) * liscio(-0.6, 0.1, t); sc.lampada([0, 0, 0], 900, [5 * k, 2.5 * k, 1 * k]); } } };
+  g.atto = { disegna: (g, sc) => { const t = g.filmT - 3; if (t < 9) sc.metti('stazione', FISSA, [0, 0, 0], 1, { scoppio: max(0, t) * 1.15, emi: 1 + 1.6 * liscio(1, 3, g.filmT), brucia: t > 0 ? [0, 0, 0, min(600, 120 + t * 300)] : null, brace: cl(1.4 - t * 0.3) }); if (t > -0.6) { const k = Math.exp(-Math.max(0, t) * 0.8) * liscio(-0.6, 0.1, t); sc.lampada([0, 0, 0], 900, [5 * k, 2.5 * k, 1 * k]); } } };
   g.scenaFilm = (t, dt) => {
     const n = g.nave; n.pos = [60 - t * 6, 90 + t * 12, -760 - t * 86]; n.b = terna([-0.06, 0.14, -1]); n.vis = rolla(n.b, sin(t * 0.9) * 0.35); n.vel = [0, 0, -86]; n.turbo = 1; const a = 0.12 * t, c = [cos(a) * 150 - 190, 170 + t * 5, -1080 - t * 82]; Object.assign(g.cam, terna(V.meno(V.mix([0, 0, 0], n.pos, 0.35), c)), { pos: c, fov: 1.0 }); sc.trema = 0;
-    if (t < 3 && (tx -= dt) < 0) { tx = 0.16 - t * 0.03; const d = V.norm(V.piu(V.caso(1), [-0.2, 0.1, -1], 0.7)); sc.scoppio([d[0] * 420, d[1] * 510, d[2] * 420], caso(7, 16)); au.suona('scoppio', { dist: 60 }); }
+    if (t < 3 && (tx -= dt) < 0) { tx = 0.16 - t * 0.03; const d = V.norm(V.piu(V.caso(1), [-0.2, 0.1, -1], 0.7)); sc.scoppio(V.per(d, 460), caso(7, 16)); au.suona('scoppio', { dist: 60 }); }
     if (t > 3 && !bum) { bum = 1; au.suona('grande'); sc.velo = [1, 0.85, 0.6, 1]; sc.aberra = 0.5; sc.p(2, [0, 0, 0], [0, 0, 0], 1.6, 900, 1500, [16, 9, 4]); for (const [r, d] of [[2300, 5], [1500, 3.4]]) sc.p(3, [0, 0, 0], [0, 0, 0], d, 300, r, [4, 2, 0.9]); for (let i = 0; i < 110; i++) { const d = V.caso(1); sc.p(0, V.per(d, caso(100, 420)), V.per(d, caso(20, 150)), caso(1.6, 4.2), caso(60, 110), caso(150, 280), [1.3, 1.2, 1.1], 0.4); } for (let i = 0; i < 60; i++) { const d = V.caso(1); sc.p(1, V.per(d, caso(100, 400)), V.per(d, caso(20, 90)), caso(3, 6), 80, caso(200, 330), [0.05, 0.035, 0.03], 0.3); } for (let i = 0; i < 260; i++) sc.p(2, V.caso(300), V.caso(caso(150, 620)), caso(1.5, 4.5), 7, 2, [7, 3.4, 1.2], 0.2); }
     if (bum === 1 && t > 4) { bum = 2; au.suona('grande'); } sc.aberra *= 0.96; sc.velo[3] *= Math.exp(-2 * dt); if (t > 11 && !g.finito) { g.finito = true; risultato(); }
   }; g.finito = false;

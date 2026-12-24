@@ -6,12 +6,12 @@ const DS = 2, G = PI / 180, PEZZO = 96;
 export class Percorso {
   constructor(tratti, { pos = [0, 0, 0], f = [0, 0, 1], u = [0, 1, 0], chiuso = true } = {}) {
     this.P = []; this.R = []; this.U = []; this.F = []; this.S = []; this.chiuso = chiuso;
-    let r = V.norm(V.croce(f, u)), sz = { w: tratti[0].w || 24, h: tratti[0].h || 18, c: tratti[0].c || 7, st: tratti[0].stile || 0 }; u = V.croce(r, f);
+    let r = V.norm(V.croce(f, u)), sz = { w: tratti[0].w || 24, h: tratti[0].h || 18, c: tratti[0].c || 7, st: tratti[0].stile || 0, ap: 0 }; u = V.croce(r, f);
     for (const t of tratti) {
       const n = Math.round(t.l / DS), da = { ...sz }, a = { w: t.w || sz.w, h: t.h || sz.h, c: t.c || sz.c, st: t.stile ?? sz.st };
       for (let i = 0; i < n; i++) {
         const e = (i + 0.5) / n, camp = 6 * e * (1 - e) / n, k = liscio(0, min(1, 60 / t.l), e); // curvatura che entra ed esce piano
-        this.P.push(pos); this.R.push(r); this.U.push(u); this.F.push(f); sz = { w: lerp(da.w, a.w, k), h: lerp(da.h, a.h, k), c: lerp(da.c, a.c, k), st: lerp(da.st, a.st, k) }; this.S.push(sz);
+        this.P.push(pos); this.R.push(r); this.U.push(u); this.F.push(f); sz = { w: lerp(da.w, a.w, k), h: lerp(da.h, a.h, k), c: lerp(da.c, a.c, k), st: lerp(da.st, a.st, k), ap: t.ap || 0 }; this.S.push(sz);
         pos = V.piu(pos, f, DS);
         if (t.g) { const q = -t.g * G * camp; f = V.gira(f, u, q); r = V.gira(r, u, q); }
         if (t.p) { const q = t.p * G * camp; f = V.gira(f, r, q); u = V.gira(u, r, q); }
@@ -26,7 +26,7 @@ export class Percorso {
   locale(s, p) { let q = this.a(s), d = V.meno(p, q.p), k = V.dot(d, q.f); s += k; q = this.a(s); d = V.meno(p, q.p); return { s: s + V.dot(d, q.f), x: V.dot(d, q.r), y: V.dot(d, q.u), sz: q.sz }; }
 }
 // Distanza dalla parete: positiva dentro
-export const dentro = (sz, x, y) => min(sz.w - abs(x), sz.h - abs(y), (sz.w + sz.h - sz.c - abs(x) - abs(y)) * 0.7071);
+export const dentro = (sz, x, y, chiuso) => sz.ap && !chiuso ? (y > sz.h + 3 ? y - sz.h - 3 : min(sz.w - abs(x), sz.h + y)) : min(sz.w - abs(x), sz.h - abs(y), (sz.w + sz.h - sz.c - abs(x) - abs(y)) * 0.7071);
 
 export const STILI = [
   { muro: [0.10, 0.145, 0.17], scuro: [0.045, 0.06, 0.075], lampada: [0.25, 0.8, 1], neb: [0.012, 0.030, 0.042] },
@@ -38,21 +38,48 @@ export const nebbiaDi = st => { const i = floor(st), k = st - i; return V.mix(ST
 const contorno = (z, d = 0) => { const w = z.w - d, h = z.h - d, c = max(1, z.c - d * 0.4); return [[-w, h - c], [-w + c, h], [w - c, h], [w, h - c], [w, -h + c], [w - c, -h], [-w + c, -h], [-w, -h + c]]; };
 
 export class Pareti {
-  constructor(scena, per, nome) { Object.assign(this, { scena, per, nome, fatti: new Set() }); this.max = Math.ceil(per.l / PEZZO); }
+  constructor(scena, per, nome) { Object.assign(this, { scena, per, nome, fatti: new Set() }); this.max = Math.ceil(per.l / PEZZO); if (per.tr) scena.carica(nome + 'tetto', this.tetto()); }
   // Prepara i pezzi attorno a s (uno nuovo per fotogramma) e li mette in scena
   metti(s, avanti = 620) {
     const a = max(0, floor((s - 60) / PEZZO)), b = min(this.max - 1, floor((s + avanti) / PEZZO)); let nuovi = this.fatti.size ? 1 : 99;
     for (const i of this.fatti) if (i < a - 1) { this.scena.togli(this.nome + i); this.fatti.delete(i); }
+    if (this.per.tr && s < this.per.tr + 60) this.scena.metti(this.nome + 'tetto', BASE, this.per.a(this.per.tr).p);
     for (let i = a; i <= b; i++) { if (!this.fatti.has(i) && nuovi-- > 0) { this.scena.carica(this.nome + i, this.pezzo(i)); this.fatti.add(i); } if (this.fatti.has(i)) this.scena.metti(this.nome + i, BASE, this.per.P[min(this.per.n - 1, i * PEZZO / DS)]); }
   }
-  libera() { for (const i of this.fatti) this.scena.togli(this.nome + i); this.fatti.clear(); }
+  libera() { for (const i of this.fatti) this.scena.togli(this.nome + i); this.fatti.clear(); this.scena.togli(this.nome + 'tetto'); }
+  // Un passo di gola a cielo aperto: fondo con frecce, fianchi con strisce, corazza che scende ai lati
+  gola(m, r, s, s2, pt, faccia) {
+    const { per } = this, q0 = per.a(s), q1 = per.a(s2), { w, h } = q0.sz, cen = V.mix(pt(q0, [0, 0]), pt(q1, [0, 0]), 0.5), alto = pt(q0, [0, 400]), Q = (a, b, k, mt, c = cen, x0 = 0, x1 = 1) => { const A = pt(q0, a), B = pt(q0, b), D = pt(q1, a), C = pt(q1, b); faccia(V.mix(A, D, x0), V.mix(B, C, x0), V.mix(B, C, x1), V.mix(A, D, x1), c, k, mt); };
+    const A = [1, 0.17, 0.012], C = [0.25, 0.85, 1], t = () => 0.75 + r() * 0.5, muro = [0.085, 0.115, 0.165], scuro = [0.04, 0.055, 0.082], su = h + 3, passo = Math.round(s / 8);
+    for (let i = 0; i < 6; i++) Q([lerp(-w, w, i / 6), -h], [lerp(-w, w, (i + 1) / 6), -h], V.per(scuro, t() * 1.2), [0, 2, 0.6, 0.9]);
+    for (const e of [1, -1]) {
+      const x = e * w, y = e * (w - 0.15); Q([x, -h], [x, -h + 9], V.per(muro, t()), [0, 1, 0.5, 0.9]); Q([x, -h + 9], [x, h - 9], V.per(muro, t() * 0.8), [0, 2, 0.5, 0.9]); Q([x, h - 9], [x, su], V.per(muro, t()), [0, 1, 0.5, 0.9]);
+      Q([y, -h + 8], [y, -h + 9], A, [1.1, 0, 0, 0]); Q([y, -h + 5], [y, -h + 5.6], C, [2, 0, 0, 0]); Q([y, su - 1.3], [y, su], A, [1.2, 0, 0, 0]); Q([x, su], [x + e * 2.5, su], A, [0.8, 0, 0, 0], alto); if (passo % 2) Q([y, h - 6], [y, h - 4.6], C, [2.4, 0, 0, 0], cen, 0.12, 0.8); Q([e * 8, -h + 0.12], [e * 8.6, -h + 0.12], C, [1.6, 0, 0, 0]);
+      const p = (a, b, z, d) => V.piu(pt(q0, [e * a, b]), V.meno(pt(q1, [0, 0]), pt(q0, [0, 0])), z); if (passo % 4 === 0) { const f = z => [p(w, -h, z), p(w - 1.8, -h, z), p(w - 1.2, su, z), p(w, su, z)]; m.pelle(f(0), f(0.2), V.per(muro, 1.5), [0, 1, 0.6, 0.9]); } else if (r() < 0.6) { const a = -h + 11 + r() * 5, b = a + 5 + r() * 8, g = 0.5 + r() * 1.1, f = g => [p(w - g, a, 0.1), p(w - g, b, 0.1), p(w - g, b, 0.9), p(w - g, a, 0.9)]; m.pelle(f(0), f(g), V.per(r() < 0.4 ? scuro : muro, t()), [0, 2, 0.5, 0.9]); }
+      this.corazza(m, r, q0, q1, e, w + 2.5, pt, faccia, alto);
+    }
+    if (passo % 8 === 0) for (const e of [1, -1]) { const g = (x, z) => V.piu(pt(q0, [x, -h + 0.14]), V.meno(pt(q1, [0, 0]), pt(q0, [0, 0])), z); faccia(g(0, 0.9), g(0, 0.55), g(e * 6, 0.05), g(e * 6, 0.4), cen, [0.45, 0.75, 0.85], [0.8, 0, 0, 0]); }
+  }
+  corazza(m, r, q0, q1, e, da, pt, faccia, alto) {
+    const X = [da, 44, 66, 96, 140, 210, 320, 460], y = x => q0.sz.h + 3 - max(0, x - 24) ** 2 / 1900; for (let i = 0; i < X.length - 1; i++) { const a = X[i], b = X[i + 1], u = (r() < 0.15 ? 0.5 : 0.75 + r() * 0.55), k = [0.19 * u, 0.22 * u, 0.265 * u], d = i ? r() * 1.2 : 0; faccia(pt(q0, [e * a, y(a) + d]), pt(q0, [e * b, y(b) + d]), pt(q1, [e * b, y(b) + d]), pt(q1, [e * a, y(a) + d]), alto, k, [0, 2, 0.4, 0]);
+      if (r() < 0.42 && i < 6) { const c = lerp(a, b, 0.15 + r() * 0.4), l = c + (b - a) * (0.1 + r() * 0.3), hh = 1 + r() ** 3 * 13, D = V.meno(pt(q1, [0, 0]), pt(q0, [0, 0])), f = (g, h) => [[c + g, 0.1], [l - g, 0.1], [l - g, 0.85], [c + g, 0.85]].map(([x, z]) => V.piu(pt(q0, [e * x, y(x) + h]), D, z)); m.pelle(f(0, -1), f(0.3, hh), V.per(k, 0.8 + r() * 0.5), [0, 2, 0.4, 0]); } }
+  }
+  // La corazza che copre il tunnel oltre l'imbocco, con il portale
+  tetto() {
+    const m = new Maglia(), r = seme(77), q = this.per.a(this.per.tr), O = q.p, pt = (q, [x, y]) => { const p = V.piu(V.piu(q.p, q.r, x), q.u, y); return [-(p[0] - O[0]), p[1] - O[1], p[2] - O[2]]; }, faccia = (a, b, c, d, cen, k, mt) => { const n = V.croce(V.meno(b, a), V.meno(c, a)); V.dot(n, V.meno(cen, a)) > 0 ? m.quad(a, b, c, d, k, mt) : m.quad(a, d, c, b, k, mt); };
+    let a = q; for (let i = 0; i < 36; i++) { const g = -8 / 1150, b = { ...a, p: V.piu(a.p, a.f, 8), f: V.gira(a.f, a.r, g), u: V.gira(a.u, a.r, g) }, alto = pt(a, [0, 400]); for (const e of [1, -1]) { this.corazza(m, r, a, b, e, 24, pt, faccia, alto); faccia(pt(a, [0, a.sz.h + 3]), pt(a, [e * 24, a.sz.h + 3]), pt(b, [e * 24, a.sz.h + 3]), pt(b, [0, a.sz.h + 3]), alto, [0.24, 0.27, 0.31], [0, 2, 0.4, 0]); } a = b; }
+    const { w, h } = q.sz, B = (x0, x1, y0, y1, z0, z1, k, mt) => { const f = z => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => { const v = pt(q, p), d = q.f; return [v[0] - d[0] * z, v[1] + d[1] * z, v[2] + d[2] * z]; }); m.pelle(f(z0), f(z1), k, mt); };
+    B(-w - 12, w + 12, h - 1.5, h + 15, -1, 9, [0.2, 0.235, 0.29], [0, 2, 0.5, 0.6]); B(-w - 9, w + 9, h + 9, h + 10.4, -1.4, -0.9, [1, 0.17, 0.012], [2.4, 0, 0, 0]); B(-w, w, h - 1.4, h - 0.4, -1.4, -0.9, [0.35, 1, 0.6], [2.6, 0, 0, 0]);
+    for (const e of [1, -1]) { B(Math.min(e * w, e * (w + 14)), max(e * w, e * (w + 14)), h - 2, h + 22, -6, 14, [0.15, 0.18, 0.22], [0, 2, 0.5, 0.6]); B(Math.min(e * (w - 0.1), e * (w - 1.1)), max(e * (w - 0.1), e * (w - 1.1)), -h, h, -1.4, -0.9, [0.35, 1, 0.6], [2.6, 0, 0, 0]); }
+    return m.dati();
+  }
   pezzo(i) {
     const m = new Maglia(), r = seme(i * 977 + 13), { per } = this, O = per.P[min(per.n - 1, i * PEZZO / DS)], s0 = i * PEZZO, s1 = min(per.l, s0 + PEZZO);
     const pt = (q, [x, y]) => { const p = V.piu(V.piu(q.p, q.r, x), q.u, y); return [-(p[0] - O[0]), p[1] - O[1], p[2] - O[2]]; }; // BASE ha la destra invertita
     const cotta = (s, l) => 0.28 + 3.4 * exp(-((((s % 32) - 12) / 7) ** 2)) * l;
     const faccia = (a, b, c, d, cen, k, mt) => { const n = V.croce(V.meno(b, a), V.meno(c, a)); V.dot(n, V.meno(cen, a)) > 0 ? m.quad(a, b, c, d, k, mt) : m.quad(a, d, c, b, k, mt); };
     const stile = st => STILI[cl(Math.round(st), 0, 3)];
-    for (let s = s0; s < s1; s += 8) {
+    for (let s = s0; s < s1; s += 8) { if (per.tr && s < per.tr) { this.gola(m, r, s, min(per.tr, s + 8), pt, faccia); continue; }
       const q0 = per.a(s), q1 = per.a(min(s1, s + 8)), c0 = contorno(q0.sz), c1 = contorno(q1.sz), S = stile(q0.sz.st), cen = V.per(V.piu(pt(q0, [0, 0]), pt(q1, [0, 0])), 0.5);
       for (let e = 0; e < 8; e++) {
         const g = (e + 1) % 8, smusso = e % 2 === 0, u = 0.75 + r() * 0.5, nic = !smusso && r() < 0.4 ? 0.9 : 0;
@@ -99,7 +126,7 @@ export class Ostacolo {
   metti(sc) {
     const { q } = this, raggi = this.tipo === 'raggi';
     if (raggi) { for (const [x, y, r] of this.linee.map(([x, y, r]) => [(x + this.dx) * this.w, (y + this.dy) * this.h, r * G + this.giro])) { // il fascio si ferma alla parete
-      const d = [cos(r), sin(r)], fin = v => { let a = 0; for (let k = 0; k < 90; k += 1) { if (dentro(q.sz, x + d[0] * v * k, y + d[1] * v * k) < 0.3) break; a = k; } return a * v; }, A = fin(1), B = fin(-1), p = k => V.piu(V.piu(q.p, q.r, x + d[0] * k), q.u, y + d[1] * k), a = p(A), b = p(B);
+      const d = [cos(r), sin(r)], fin = v => { let a = 0; for (let k = 0; k < 90; k += 1) { if (dentro(q.sz, x + d[0] * v * k, y + d[1] * v * k, true) < 0.3) break; a = k; } return a * v; }, A = fin(1), B = fin(-1), p = k => V.piu(V.piu(q.p, q.r, x + d[0] * k), q.u, y + d[1] * k), a = p(A), b = p(B);
       if (this.acceso) { sc.scia(a, b, 0.75, [5, 0.35, 0.5]); sc.lampada(p((A + B) / 2), 9, [1.5, 0.1, 0.16]); } else if (!this.fermo) sc.scia(a, b, 0.12, [0.7, 0.05, 0.08]);
       for (const e of [a, b]) sc.metti('blocco', { r: q.r, u: q.u, f: q.f }, e, 1.8, { tinta: [2, 1, 1] }); } return; }
     const D = this.tipo === 'rotore' ? 1.6 : this.prof * 2; for (const [x, y, l, h, r] of this.barre()) {
@@ -114,10 +141,11 @@ export class Ostacolo {
   }
 }
 
-// ---- Tracciato del tunnel e delle difese
+// ---- Tracciato della trincea, del tunnel e delle difese. Le ascisse partono dall'imbocco: negative nella trincea
+export const TR = 1248;
 export function tracciato() {
   const tratti = [
-    { l: 260, w: 27, h: 20, c: 9, stile: 0 }, { l: 260, g: 38 }, { l: 220, p: -18 }, { l: 260, g: -52, p: 14 },
+    { l: TR, w: 24, h: 20, c: 3, stile: 0, p: -62, ap: 1 }, { l: 260, w: 27, h: 20, c: 9, stile: 0, p: -34 }, { l: 260, g: 38 }, { l: 220, p: -18 }, { l: 260, g: -52, p: 14 },
     { l: 320, w: 23, h: 23, c: 12, t: 40 }, { l: 300, g: 48, p: 16 }, { l: 380, g: -30, stile: 1 },
     { l: 260, w: 17, h: 14, c: 6, g: -46 }, { l: 300, t: 110, p: 24 }, { l: 260, g: 62, t: -70 }, { l: 160 },
     { l: 700, w: 62, h: 42, c: 22, stile: 2, g: 24 },
@@ -126,8 +154,11 @@ export function tracciato() {
     { l: 260, w: 21, h: 21, c: 10, stile: 0, g: 55 }, { l: 280, g: -64, p: -22 }, { l: 280, g: 50, t: -90 }, { l: 240, p: 24 },
     { l: 720, w: 54, h: 48, c: 26, stile: 2, g: -30 }, { l: 420, w: 22, h: 18, c: 8, stile: 1, g: 20 }, { l: 260 }
   ];
-  const per = new Percorso(tratti), O = [], D = [];
-  const o = (s, tipo, d = {}) => O.push(new Ostacolo(per, { s, tipo, ...d })), dif = (s, tipo, lato, d = {}) => D.push({ s, tipo, lato, ...d });
+  const per = new Percorso(tratti), O = [], D = []; per.tr = TR;
+  const o = (s, tipo, d = {}) => O.push(new Ostacolo(per, { s: s + TR, tipo, ...d })), dif = (s, tipo, lato, d = {}) => D.push({ s: s + TR, tipo, lato, ...d });
+  // Trincea: ponti, sbarramenti e batterie sui fianchi
+  o(-930, 'travi', { pezzi: [[0, 0.5, 1, 0.12]] }); dif(-880, 'torretta', 'sx'); dif(-810, 'torretta', 'dx'); o(-760, 'muro', { lato: 'giu', quota: 0.75 }); o(-650, 'raggi', { linee: [[0, 0.5, 0], [0, -0.4, 0]], muovey: 0.3 }); dif(-600, 'torretta', 'giu', { x: 0.45 }); dif(-570, 'lancia', 'giu', { x: -0.45 });
+  o(-520, 'muro', { lato: 'sx', quota: 0.9 }); o(-420, 'muro', { lato: 'dx', quota: 0.9 }); dif(-370, 'torretta', 'sx'); dif(-350, 'torretta', 'dx'); o(-300, 'raggi', { linee: [[-0.55, 0, 90], [0, 0, 90], [0.55, 0, 90]], batte: 2.2 }); dif(-240, 'lancia', 'giu', { x: 0.4 }); o(-190, 'fessura', { asse: 'x', varco: 7.5, vel: 0.7 }); o(-80, 'travi', { pezzi: [[0, -0.35, 1, 0.12], [0, 0.75, 1, 0.1]] });
   // A. imbocco: una cosa alla volta
   o(430, 'muro', { lato: 'giu', quota: 0.75 }); dif(520, 'torretta', 'su'); o(640, 'muro', { lato: 'dx', quota: 0.95 }); dif(700, 'torretta', 'sx'); dif(830, 'nodo', 'su', { gruppo: 'pale1' });
   o(900, 'travi', { pezzi: [[-0.35, 0, 0.09, 1], [0.55, 0, 0.09, 1]] });
