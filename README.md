@@ -8,10 +8,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/cedimento/?v=0.2.0) del 24 dicembre 2026, origine `ad31546`. Simulatore di demolizioni con ventidue opere famose, nove strumenti e crolli calcolati. Provare la fluidità su telefono fisico, la difficoltà e i bilanci degli incarichi, l’audio e il secondo tocco per minare gli elementi interni. Serve WebGL2. Primo rilascio: nessun salvataggio precedente.
 
-### Nadir · 2.3.1
-
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=2.3.1) del 24 dicembre 2026, origine `4886871`, gioco `d3c069e`. Sostituisce la 2.2.0 (`d50d595`): il reattore è una grande caverna in cui si vola liberi attorno al nucleo, con uscita da raggiungere prima della palla di fuoco; otto brani originali, uno per fase, sempre più veloci. Provare il reattore (`?atto=4`) sui tre livelli, i cambi di musica e i comandi su telefono fisico in orizzontale. Serve WebGL2. Salvataggi compatibili con la 2.2.0. La 2.3.1 rende le istruzioni sul telefono piccole, brevi e semitrasparenti, e le mostra solo la prima volta.
-
 ### GULP · 1.0.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/gulp/) del 19 dicembre 2026, origine `65d3fe0`, gioco `1763ecb`. Provare il trascinamento, il doppio tocco a barra piena, il rischio dalla quarta immersione e le sfide tra due telefoni. Verificare anche audio su iOS e condivisione del poster.
@@ -65,6 +61,14 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 [Gioca a Impero a luci rosse V2](https://frengo1972.github.io/sala-zero-playtest/impero-luci-rosse-v2/) e prova la classifica ospite. Il sito di test viene pubblicato dal ramo `playtest`. Le partite e i profili ospite di prova hanno chiavi di salvataggio dedicate.
 
 ## Esiti
+
+### Nadir 2.3.1 · rilasciata il 24 dicembre 2026
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/nadir/?v=2.3.1) del 24 dicembre 2026, origine `4886871`, gioco `d3c069e`. Edizione rifatta: cinque atti, volo libero attorno alla stazione e nel reattore, otto brani originali.
+
+Provata dal proprietario, che ha chiesto il rilascio. Prova automatica superata: missione completa in Cadetto, ripresa dagli atti 1-4, avvio a 1440×900 e in formato telefono emulato 844×390. Nessun errore del gioco in console. Prove automatiche solo su telefono emulato.
+
+[Pubblicazione](https://frengo1972.github.io/sala-zero/nadir/?v=2.3.1) del 24 dicembre 2026 con commit `bb03b2e`, stessi file. Serve WebGL2. Il record della 1.5.0 non passa alla nuova edizione.
 
 ### Sei giochi sul motore condiviso · 24 dicembre 2026
 
