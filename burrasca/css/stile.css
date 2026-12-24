@@ -10,7 +10,7 @@ button:hover{border-color:var(--testo)}button.primo{background:var(--segnale);bo
 .chiudi{font-size:1.5rem;line-height:1;min-width:44px;padding:0}
 .pieno{position:fixed;inset:0;display:grid;place-content:center;gap:1rem;padding:2rem;background:var(--fondo);z-index:9}.barra,.mis{display:block;height:3px;background:#ffffff30}.barra i,.mis u{display:block;height:100%;width:0;background:var(--segnale)}
 .menu{position:fixed;left:max(clamp(1.2rem,6vw,6rem),env(safe-area-inset-left));bottom:clamp(1.2rem,8vh,5rem);width:min(23rem,calc(100vw - 2.4rem));display:grid;gap:.55rem;max-height:calc(100dvh - 1rem);overflow:auto}
-.menu h1{text-shadow:0 2px 30px #0008}.menu button{text-align:left;padding:.75rem 1rem;font-size:1.08rem;background:#0b1a20d9}.menu button.primo{background:var(--segnale)}.menu .sotto{margin:0 0 .8rem;text-shadow:0 1px 8px #000b;max-width:34ch}
+.menu h1{font-size:clamp(3.2rem,11vw,4.9rem);text-shadow:0 2px 30px #0008}.menu button{text-align:left;padding:.75rem 1rem;font-size:1.08rem;background:#0b1a20d9}.menu button.primo{background:var(--segnale)}.menu .sotto{margin:0 0 .8rem;text-shadow:0 1px 8px #000b;max-width:34ch}
 .riga{display:flex;gap:.8rem;align-items:center}.riga a{padding:.7rem .4rem;text-shadow:0 1px 6px #000}
 .foglio{position:fixed;inset:0 auto 0 0;width:min(34rem,100vw);background:var(--fondo);overflow:auto;padding:1.2rem max(1.4rem,env(safe-area-inset-right)) 2rem max(1.4rem,env(safe-area-inset-left));z-index:4}.foglio.largo{width:min(52rem,100vw)}
 .foglio header,.lato header{display:flex;gap:.6rem;align-items:center;margin-bottom:1rem}header h2{flex:1}

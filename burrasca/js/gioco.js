@@ -36,6 +36,8 @@ function razzo(p) { goccia([p[0], p[1] + 2, p[2]], [vento[0] * 0.05, 46, vento[1
 function visibilita(U, cop) { return Math.max(700, 42000 * Math.exp(-Math.max(0, U - 8) / 11) * (1 - 0.35 * cop)); }
 function applica(c, subito) {
   Object.assign(cond, c); const U = cond.U; mare.imposta(U, cond.F, 0); vento = [U, 0]; scena.caricaMare(mare);
+  // il mare cambia tutto insieme: la barca si riappoggia sulla nuova superficie, non viene lanciata
+  if (barca && modo !== 'gioco') { mare.passo(t); barca.reset(barca.p[0], barca.p[2], barca.rotta, mare); }
   const te = cond.temp ?? clamp((U - 14) / 10, 0, 1); scena.impostaCielo({ cop: cond.cop, base: 1000 - 420 * te, cima: 2700 + 1300 * te, tempesta: te, torbida: 0.45 + 0.7 * te, deriva: [9, 2], altSole: cond.alt * rad, azSole: cond.az * rad, visib: cond.vis || visibilita(U, cond.cop), pioggia: cond.pioggia || 0, clorofilla: cond.clo ?? 0.6 });
 }
 
@@ -50,7 +52,7 @@ async function avvia() {
   try {
     await pausa(); const q = new URLSearchParams(location.search).get('q') || (salva.q === 'auto' ? qualitaAuto() : salva.q);
     scena = new Scena($('mare'), QUALITA[q] ? q : 'media'); passo(0.2, 'Semino 260.000 onde…'); await pausa();
-    mare = new Mare(scena.q.N); mod_ = { barca: scena.modello(Modelli.motovedetta()), radar: scena.modello(Modelli.radar()), zattera: scena.modello(Modelli.zattera()), naufrago: scena.modello(Modelli.naufrago()), boa: scena.modello(Modelli.boa()) };
+    mare = new Mare(scena.q.N); const scafo = Modelli.motovedetta(); scena.occludi(scafo); mod_ = { barca: scena.modello(scafo), radar: scena.modello(Modelli.radar()), zattera: scena.modello(Modelli.zattera()), naufrago: scena.modello(Modelli.naufrago()), boa: scena.modello(Modelli.boa()) };
     applica({ U: 21, F: 120, alt: 6.5, az: 14, cop: 0.72, temp: 0.8, vis: 19000, clo: 0.8 }); scena.avviaCielo(); scena.tC = scena.tempoN = 0; passo(0.3, 'Accendo il sole e alzo le nubi…'); await pausa();
     while (!scena.pronto) { scena.pezzoCielo(2); scena.gl.flush(); passo(0.3 + 0.7 * scena.pezzo / 64); await new Promise(r => requestAnimationFrame(r)); }
     scena.mescola = 1; mare.passo(t); barca.reset(0, 0, -0.5, mare); disponiUI(); $('avvio').hidden = true; document.body.classList.remove('carica'); vai('menu'); requestAnimationFrame(ciclo);
@@ -151,7 +153,7 @@ function regole(dt) {
   if (salvati === bersagli.length) fine(true); else if (integrita <= 0) fine(false, 'Lo scafo ha ceduto sotto i colpi. Riduci il gas prima della cresta: è l’impatto con il cavo a fare i danni.'); else if (tempo <= 0) fine(false, 'Il freddo è arrivato prima di te. In acqua a 10 °C una persona resta cosciente per meno di un’ora.');
 }
 function temporale(dt) { const f = modo === 'gioco' ? miss.fulmini : modo === 'libero' && cond.U > 27 ? 0.05 : 0; if (!f) return; prossimoTuono -= dt; if (prossimoTuono < 0) { prossimoTuono = -Math.log(1 - Math.random()) / f + 2; folgore(); } }
-function folgore(davanti) { const av = scena.guarda || [1, 0, 0], az = Math.atan2(av[2], av[0]) + (Math.random() - 0.5) * (davanti ? 0.6 : 2.4), d = Math.min(cond.vis ? cond.vis * 1.6 : 9000, 1400 + Math.random() * 4200), r = scena.fulmine(t, cam, az, d); audio.tuono(d, r / tempoLento); }
+function folgore(davanti) { const av = scena.guarda || [1, 0, 0], az = Math.atan2(av[2], av[0]) + (Math.random() - 0.5) * (davanti ? 0.6 : 2.4), d = Math.min(cond.vis ? cond.vis * 1.6 : 9000, 1400 + Math.random() * 4200), r = (scena.calmo = salva.calmo, scena.fulmine(t, cam, az, d, !davanti && Math.random() < 0.35)); audio.tuono(d, r / tempoLento); }
 
 // ---------- Strumenti di bordo ----------
 let cont = 0; function hud() {
@@ -174,7 +176,7 @@ function aggiorna(dt) {
   if (modo !== 'foto') { barca.passo(mare, dt, vento); spruzza(dt); } else scie = []; for (const b of bersagli) if (!b.preso) b.passo(mare, dt, vento); muoviGocce(dt); bagnato = Math.max(0, bagnato - dt * 0.12); if (cond.pioggia && vista === 'ponte') bagnato = Math.max(bagnato, 0.55 * cond.pioggia); if (modo === 'gioco') regole(dt); temporale(dt); if (modo === 'libero') strumenti();
 }
 function rende(dt) {
-  scena.ridimensiona(innerWidth * dpr(), innerHeight * dpr()); const { b, fov } = inquadra(Math.max(dt, 0.001)); scena.guarda = b[2]; const conBarca = modo !== 'foto', B = barca.matrice(), ogg = []; if (conBarca) { ogg.push({ mod: mod_.barca, Mo: B }); const a = t * 2.6, c = Math.cos(a), s = Math.sin(a), l = [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, -1.3, 5.25, 0, 1], m = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) m[i * 4 + j] = B[j] * l[i * 4] + B[4 + j] * l[i * 4 + 1] + B[8 + j] * l[i * 4 + 2] + B[12 + j] * l[i * 4 + 3]; ogg.push({ mod: mod_.radar, Mo: m }); }
+  scena.ridimensiona(innerWidth * dpr(), innerHeight * dpr()); const { b, fov } = inquadra(Math.max(dt, 0.001)); scena.guarda = b[2]; const conBarca = modo !== 'foto', B = barca.matrice(), ogg = []; if (conBarca) { ogg.push({ mod: mod_.barca, Mo: B, barca: 1 }); const a = t * 2.6, c = Math.cos(a), s = Math.sin(a), l = [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, -1.3, 5.25, 0, 1], m = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) m[i * 4 + j] = B[j] * l[i * 4] + B[4 + j] * l[i * 4 + 1] + B[8 + j] * l[i * 4 + 2] + B[12 + j] * l[i * 4 + 3]; ogg.push({ mod: mod_.radar, Mo: m }); }
   for (const g of bersagli) if (!g.preso) ogg.push({ mod: mod_[g.tipo], Mo: g.matrice() }); if (modo === 'libero') { if (!rende.boa) rende.boa = new Galleggiante('boa', 6, 9, 0); rende.boa.passo(mare, dt || 0.016, vento); ogg.push({ mod: mod_.boa, Mo: rende.boa.matrice() }); }
   if (dt > 0) scena.aggiornaOnde(t, dt, cam, scie); scena.disegna({ cam, base: b, fov, dt: dt || 0.016, t, oggetti: ogg, gocce: gu, nGocce: ng, bagnato: vista === 'foto' ? 0 : bagnato, lampeggio: Math.pow(Math.max(0, Math.sin(t * 7)), 6) * 1.4 });
 }
@@ -213,11 +215,13 @@ const COME = `
 <div class="formula">W = 3,84·10⁻⁶ U<sup>3,41</sup></div>
 <h3>4. La luce</h3>
 <ul><li>Cielo: diffusione di Rayleigh (∝ λ⁻⁴), di Mie e assorbimento dell’ozono, con diffusione multipla. Il rosso del tramonto viene dal percorso più lungo nell’aria, non da una tinta scelta.</li><li>Riflesso: equazioni di Fresnel. L’acqua riflette il 2% della luce guardata dall’alto e quasi tutta quella radente.</li><li>Scintillio del sole: pendenze gaussiane delle increspature, varianza di Cox e Munk 0,003 + 0,00512 U.</li><li>Colore: luce che risale dall’acqua, R = 0,33 b<sub>b</sub>⁄a. L’acqua assorbe il rosso venti volte più del blu. Il plancton sposta il blu verso il verde.</li></ul>
-<h3>5. La barca</h3>
+<h3>5. Il fulmine</h3>
+<p>Il canale è una linea spezzata frattale: ogni tratto si divide a metà e il punto medio si sposta in proporzione alla sua lunghezza, così le pieghe si ripetono a ogni scala. Prima scende una scarica guida fioca con i suoi rami, poi il colpo di ritorno accende il canale, spesso più volte nello stesso percorso. La luce illumina la nube da dentro, si riflette sulle onde e si diffonde nella foschia. Il tuono parte insieme al lampo ma viaggia a 343 metri al secondo: conta i secondi e dividi per tre, ottieni i chilometri.</p>
+<h3>6. La barca</h3>
 <p>Lo scafo da 25 tonnellate è diviso in celle. Ogni cella immersa riceve la spinta di Archimede e una resistenza rispetto all’acqua che si muove sotto di lei. Il centro di gravità basso e la timoneria stagna la raddrizzano se si capovolge, come le vere barche di soccorso.</p>
 <div class="formula">F = ρ g V &nbsp;&nbsp;&nbsp; m a = ΣF &nbsp;&nbsp;&nbsp; I α = Σ r × F</div>
 <h3>Dove il modello semplifica</h3>
-<ul><li>Le onde sono lineari: non ci sono tubi, risacca né fondale. Il colpo del frangente sulla fiancata e l’elica in aria sono modelli semplificati.</li><li>Le nubi hanno una forma procedurale, ma la luce le attraversa con l’attenuazione di Beer-Lambert.</li><li>Lo spettro JONSWAP è affidabile fino a circa forza 10. Oltre, le altezze sono un’estrapolazione.</li></ul>
+<ul><li>Le onde sono lineari: non ci sono tubi, risacca né fondale. I rami del fulmine sono casuali e non seguono un campo elettrico calcolato. Il colpo del frangente sulla fiancata e l’elica in aria sono modelli semplificati.</li><li>Le nubi hanno una forma procedurale, ma la luce le attraversa con l’attenuazione di Beer-Lambert.</li><li>Lo spettro JONSWAP è affidabile fino a circa forza 10. Oltre, le altezze sono un’estrapolazione.</li></ul>
 <h3>Fonti</h3>
 <ul><li><a href="https://airsea.ucsd.edu/wp-content/uploads/sites/10/2019/10/Jonswap-Hasselmann1973.pdf" target="_blank" rel="noopener">Hasselmann e altri, JONSWAP, 1973</a></li><li><a href="https://geo.libretexts.org/Bookshelves/Oceanography/Introduction_to_Physical_Oceanography_(Stewart)/16:_Ocean_Waves/16.4:_Ocean-Wave_Spectra" target="_blank" rel="noopener">Stewart, Introduction to Physical Oceanography, cap. 16.4</a></li><li><a href="https://jtessen.people.clemson.edu/reports/papers_files/Os2022_tessendorf_reinhardt_gao.pdf" target="_blank" rel="noopener">Tessendorf e altri, superficie del mare con FFT</a></li><li><a href="https://arxiv.org/pdf/2210.05456" target="_blank" rel="noopener">Pendenze di Cox e Munk riviste con dati IASI</a></li><li>Hillaire, 2020, atmosfera in tempo reale; Bruneton e altri, 2010, Fresnel medio su mare ruvido; Monahan e O’Muircheartaigh, 1980, copertura di schiuma.</li></ul>
 <h3>Crediti</h3><p>Codice, modelli 3D, suoni e grafica originali di Sala Zero, generati per via procedurale. Le foto del confronto hanno autore e licenza indicati sotto ciascuna. I salvataggi restano sul dispositivo. Naufragi e missioni sono inventati.</p>`;
