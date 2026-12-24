@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1a20">
+<meta name="game-version" content="1.0.0">
+<meta name="description" content="Simulatore di mare in tempesta: onde, luce e galleggiamento calcolati dalle formule della fisica. Guida la motovedetta e recupera i naufraghi.">
+<title>Burrasca · Sala Zero</title>
+<link rel="stylesheet" href="css/stile.css">
+</head>
+<body class="carica">
+<canvas id="mare" aria-label="Mare simulato in tempo reale"></canvas>
+
+<section id="avvio" class="pieno">
+  <h1>Burrasca</h1>
+  <p id="stato" role="status">Preparo il mare…</p>
+  <div class="barra"><i id="avanza"></i></div>
+</section>
+
+<nav id="menu" class="menu" hidden>
+  <h1>Burrasca</h1>
+  <p class="sotto">Il mare, dal vento in su. Ogni onda che vedi è calcolata, e la barca ci galleggia davvero.</p>
+  <button class="primo" data-vai="missioni">Soccorso in mare</button>
+  <button data-vai="libero">Osservatorio</button>
+  <button data-vai="foto">Foto e simulazione</button>
+  <button data-vai="come">Come funziona</button>
+  <div class="riga"><button data-vai="opzioni">Opzioni</button><a href="../">Sala Zero</a></div>
+</nav>
+
+<section id="missioni" class="foglio" hidden aria-labelledby="t-miss">
+  <header><h2 id="t-miss">Soccorso in mare</h2><button class="chiudi" data-vai="menu" aria-label="Torna al menu">×</button></header>
+  <ol id="elenco"></ol>
+  <p class="nota">Guida con <kbd>W</kbd> <kbd>S</kbd> per il gas e <kbd>A</kbd> <kbd>D</kbd> per il timone, o con le frecce. <kbd>C</kbd> cambia visuale, <kbd>Esc</kbd> mette in pausa. Sul telefono usa le due leve.</p>
+</section>
+
+<section id="hud" hidden>
+  <div id="bussola"><canvas id="rosa" width="600" height="68"></canvas></div>
+  <div id="dati"><b id="h-vel">0</b><span>nodi</span><b id="h-forza">0</b><span id="h-vento">Beaufort</span><b id="h-hs">0</b><span>metri d’onda</span></div>
+  <div id="vita"><div><span>Tempo rimasto</span><b id="h-tempo">0:00</b><i class="mis"><u id="b-tempo"></u></i></div><div><span>Scafo</span><b id="h-scafo">100%</b><i class="mis"><u id="b-scafo"></u></i></div></div>
+  <canvas id="radar" width="320" height="320" aria-label="Radar"></canvas>
+  <p id="avviso" role="status"></p>
+  <div id="recupero" hidden><span>Tieni la posizione</span><i class="mis"><u id="b-rec"></u></i></div>
+  <button id="b-pausa" aria-label="Pausa">Ⅱ</button><button id="b-vista">Visuale</button>
+  <div id="leva-t" class="leva oriz" aria-label="Timone"><i></i></div><div id="leva-g" class="leva vert" aria-label="Gas"><i></i></div>
+</section>
+
+<section id="pausa" class="finestra" hidden><h2>In pausa</h2><button class="primo" id="riprendi">Riprendi</button><button id="ripeti">Ricomincia</button><button data-vai="opzioni" data-torna="pausa">Opzioni</button><button data-vai="missioni">Esci dall’uscita</button></section>
+<section id="esito" class="finestra" hidden><h2 id="e-titolo"></h2><p id="e-stelle"></p><p id="e-testo"></p><button class="primo" id="e-avanti">Prossima uscita</button><button id="e-ripeti">Ripeti</button><button data-vai="missioni">Elenco uscite</button></section>
+
+<aside id="libero" class="lato" hidden aria-labelledby="t-lib">
+  <header><h2 id="t-lib">Osservatorio</h2><button id="nascondi" aria-expanded="true">Nascondi</button><button class="chiudi" data-vai="menu" aria-label="Torna al menu">×</button></header>
+  <div class="corpo">
+    <div id="pronti" class="gruppo"></div>
+    <label>Vento <output id="o-U"></output><input id="s-U" type="range" min="0" max="38" step="0.5"></label>
+    <label>Fetch, il tratto di mare su cui soffia <output id="o-F"></output><input id="s-F" type="range" min="1" max="3.3" step="0.02"></label>
+    <label>Altezza del sole <output id="o-alt"></output><input id="s-alt" type="range" min="-3" max="70" step="0.5"></label>
+    <label>Nubi <output id="o-cop"></output><input id="s-cop" type="range" min="0" max="1" step="0.01"></label>
+    <label>Plancton (clorofilla) <output id="o-clo"></output><input id="s-clo" type="range" min="-1.5" max="1" step="0.05"></label>
+    <div class="gruppo" id="viste"><button data-vista="drone">Drone</button><button data-vista="pelo">A pelo d’acqua</button><button data-vista="insegui">Barca</button><button data-vista="ponte">Dal ponte</button></div>
+    <div class="gruppo"><button id="lento" aria-pressed="false">Rallenta 4×</button><button id="fulmina">Fulmine</button></div>
+    <table><caption>Misurato sull’acqua simulata</caption>
+      <tr><th>Altezza significativa</th><td id="m-hs"></td></tr><tr><th>Attesa dalla formula</th><td id="m-ht"></td></tr><tr><th>Periodo e lunghezza</th><td id="m-tp"></td></tr><tr><th>Velocità delle creste</th><td id="m-c"></td></tr><tr><th>Mare coperto di schiuma</th><td id="m-w"></td></tr></table>
+    <p class="nota">Boa ondametrica, ultimi 60 secondi</p><canvas id="onda" width="560" height="150"></canvas>
+  </div>
+</aside>
+
+<section id="foto" hidden>
+  <div id="f-taglio"><img id="f-img" alt=""></div><div id="f-riga" role="slider" tabindex="0" aria-label="Confine tra foto e simulazione" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+  <span class="etichetta sx">Foto reale</span><span class="etichetta dx">Simulazione</span>
+  <div id="f-barra"><div class="gruppo" id="f-elenco"></div><p id="f-testo"></p></div><button class="chiudi" data-vai="menu" aria-label="Torna al menu">×</button>
+</section>
+
+<section id="come" class="foglio largo" hidden aria-labelledby="t-come"><header><h2 id="t-come">Come funziona</h2><button class="chiudi" data-vai="menu" aria-label="Torna al menu">×</button></header><div id="c-corpo"></div></section>
+
+<section id="opzioni" class="finestra" hidden><h2>Opzioni</h2>
+  <label>Volume <input id="op-vol" type="range" min="0" max="1" step="0.05"></label>
+  <label>Dettaglio <select id="op-q"><option value="auto">Automatico</option><option value="bassa">Basso</option><option value="media">Medio</option><option value="alta">Alto</option></select></label>
+  <label class="spunta"><input id="op-mov" type="checkbox"> Riduci il movimento della camera</label>
+  <button class="primo" id="op-ok">Fatto</button></section>
+<script type="module" src="js/gioco.js"></script>
+</body>
+</html>
