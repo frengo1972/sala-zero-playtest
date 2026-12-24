@@ -1,4 +1,4 @@
-// NADIR 2.3.1 · © Sala Zero 2026. Grafica e suono originali generati dal codice.
+// NADIR 2.3.2 · © Sala Zero 2026. Grafica e suono originali generati dal codice.
 import { Scena } from './scena.js';
 import { Audio_ } from './audio.js';
 import { Comandi } from './comandi.js';
@@ -9,8 +9,8 @@ import { STAZ } from './modelli.js';
 import { ciclo } from './motore/ciclo.js';
 import { archivio } from './motore/salva.js';
 import { V, terna, rolla, cl, liscio, caso, sin, cos, TAU, min, max } from './mat.js';
-export const VERSIONE = '2.3.1';
-const $ = q => document.querySelector(q), arch = archivio('nadir-v2', { record: 0, livello: 1, raggiunto: 0, muto: false, voto: '', visti: {} }), S = arch.dati, par = new URLSearchParams(location.search);
+export const VERSIONE = '2.3.2';
+const $ = q => document.querySelector(q), arch = archivio('nadir-v2', { record: 0, livello: 1, raggiunto: 0, muto: false, voto: '', visti: {}, istruzioni: true }), S = arch.dati, par = new URLSearchParams(location.search);
 const PIAN = [...V.norm([-0.62, -0.22, 0.75]), 0.93], punti = n => String(Math.round(n)).padStart(6, '0');
 let sc, g, quadro, cmd, au = new Audio_(), partenza = 0;
 try { sc = new Scena($('#scena')); } catch (e) { console.error(e); $('#caricamento').innerHTML = 'NADIR ha bisogno di WebGL2. Aggiorna il browser o attiva l’accelerazione grafica.'; throw e; }
@@ -30,15 +30,19 @@ function menu(tag, h, desc, go, scelte = true) { interfaccia(false); testo('#tag
 const benvenuto = () => menu('ORBITA DI ELYA', 'NADIR', 'La stazione Nadir punta sul pianeta Elya. Entra nel suo reattore, distruggilo e scappa. Sono cinque atti.', 'DECOLLA');
 const spiega = () => testo('#parte', 'Atto ' + (partenza + 1) + ', ' + NOMI[partenza].toLowerCase() + '. ' + SCOPI[partenza]);
 let azione = () => gioca(partenza);
-function gioca(i) { au.avvia(); inPausa = false; interfaccia(true); document.activeElement?.blur(); g.nascondi = g.finito = false; g.inizia(i); velo = 1; veloA = 0; azione = () => gioca(partenza); }
+function gioca(i) { zitto(); au.avvia(); inPausa = false; interfaccia(true); document.activeElement?.blur(); g.nascondi = g.finito = false; g.inizia(i); velo = 1; veloA = 0; azione = () => gioca(partenza); }
 function pausa() { if (g.stato !== 'volo' && !inPausa) return; inPausa = !inPausa; if (inPausa) { cmd.azzera(); menu('VOLO SOSPESO', 'PAUSA', 'Atto ' + (g.iAtto + 1) + ', ' + NOMI[g.iAtto].toLowerCase() + '. ' + SCOPI[g.iAtto] + ' Punti ' + punti(g.conto.punti) + '.', 'RIPRENDI', false); azione = pausa; mostra('#abbandona', true); } else { interfaccia(true); mostra('#abbandona', false); au.avvia(); } }
 $('#abbandona').onclick = () => { inPausa = false; mostra('#abbandona', false); g.stato = 'menu'; g.svuota(); g.pareti?.libera(); g.pareti = null; g.O = null; g.per = null; azione = () => gioca(partenza); scenaMenu(); benvenuto(); };
-// Ogni istruzione compare una sola volta, poi resta memorizzata come vista. I numeri non contano
-const nuova = t => { const k = t.replace(/\d+/g, '#').slice(0, 48); if (S.visti[k]) return false; S.visti[k] = 1; arch.scrivi(); return true; }, telefono = matchMedia('(pointer: coarse)').matches;
-g.radio = (chi, t) => { if (!nuova(t)) return; testo('#chi', chi); testo('#dice', t); mostra('#radio', true); tRadio = telefono ? min(4, 1.4 + t.length * 0.032) : 3 + t.length * 0.055; };
-let comeOra = '', tCome = 0; const istruzione = t => { if (!telefono) return testo('#come', t); const k = t.replace(/\d+/g, '#'); if (k !== comeOra) { comeOra = k; tCome = t && nuova('come ' + t) ? 4 : 0; } testo('#come', tCome > 0 ? t : ''); };
+// Istruzioni: una riga sola in fondo allo schermo, una alla volta. Ognuna compare solo la prima volta (i numeri non contano)
+const nuova = t => { const k = t.replace(/\d+/g, '#').slice(0, 48); if (S.visti[k]) return false; S.visti[k] = 1; arch.scrivi(); return true; };
+let coda = [], comeOra = ''; const zitto = () => { coda = []; comeOra = ''; tRadio = 0; mostra('#radio', false); };
+const prossima = () => { const t = coda.shift(); mostra('#radio', !!t); if (t) { nuova(t); testo('#dice', t); tRadio = min(4, 1.6 + t.length * 0.03); } };
+const accoda = t => { if (!S.istruzioni || !t || S.visti[t.replace(/\d+/g, '#').slice(0, 48)] || coda.includes(t)) return; coda = [...coda.slice(-1), t]; if (tRadio <= 0) prossima(); };
+g.radio = (chi, t) => accoda(t);
+const istruzione = t => { const k = t.replace(/\d+/g, '#'); if (k !== comeOra) { comeOra = k; accoda(t); } };
+const segnaIstr = () => testo('#istr', 'ISTRUZIONI: ' + (S.istruzioni ? 'SÌ' : 'NO')); $('#istr').onclick = () => { S.istruzioni = !S.istruzioni; if (S.istruzioni) S.visti = {}; else zitto(); arch.scrivi(); segnaIstr(); }; segnaIstr();
 g.passaggio = i => { if (prossimo !== null) return; prossimo = i; veloA = 1; g.nave.inv = 9; };
-g.sullAtto = i => { S.raggiunto = max(S.raggiunto, i); arch.scrivi(); testo('#cartello b', 'ATTO ' + (i + 1)); testo('#cartello span', ['LA FLOTTA', 'L’ASSEDIO', 'LA TRINCEA', 'IL REATTORE', 'LA FUGA'][i]); testo('#cartello small', nuova('scopo ' + SCOPI[i]) ? SCOPI[i] : ''); const c = $('#cartello'); c.hidden = false; c.classList.remove('su'); void c.offsetWidth; c.classList.add('su'); };
+g.sullAtto = i => { S.raggiunto = max(S.raggiunto, i); arch.scrivi(); testo('#cartello b', 'ATTO ' + (i + 1)); testo('#cartello span', ['LA FLOTTA', 'L’ASSEDIO', 'LA TRINCEA', 'IL REATTORE', 'LA FUGA'][i]); const c = $('#cartello'); c.hidden = false; c.classList.remove('su'); void c.offsetWidth; c.classList.add('su'); };
 g.sullaFine = () => { menu('NAVE PERDUTA', 'ABBATTUTO', 'Atto ' + (g.iAtto + 1) + ', ' + NOMI[g.iAtto].toLowerCase() + '. Punti ' + punti(g.conto.punti) + '. Riparti da qui senza perdere i punti degli atti già superati.', 'RIPROVA'); azione = () => { au.avvia(); interfaccia(true); g.riprova(); velo = 1; veloA = 0; azione = () => gioca(partenza); }; };
 g.vittoria = () => { if (prossimo !== null) return; prossimo = 'fine'; veloA = 1; };
 // --- finale visto da fuori
@@ -66,7 +70,7 @@ let daMenu = true;
 function passo(dt) {
   if (inPausa) return; if (g.stato === 'menu') posaMenu(); g.passo(dt); if (g.stato === 'menu') posaMenu();
   velo += (veloA - velo) * min(1, dt * (veloA ? 5 : 2.2)); if (veloA && velo > 0.97 && prossimo !== null) { const p = prossimo; prossimo = null; veloA = 0; if (p === 'fine') esplosione(); else if (g.stato === 'volo') { g.colpi = []; g.fuochi = []; g.rottami = []; sc.pulisci(); g.passaA(p); g.cameraSubito = true; } }
-  tCome -= dt; if (tRadio > 0 && (tRadio -= dt) <= 0) mostra('#radio', false);
+  if (tRadio > 0 && (tRadio -= dt) <= 0) prossima();
 }
 function pannelli() {
   $('#velo').style.opacity = velo < 0.01 ? 0 : velo; const n = g.nave, vivo = g.stato === 'volo' && !inPausa; au.motore(n.v, n.turbo || 0, vivo); if (vivo) { const [id, pr] = g.atto.brano?.(g) || ['marcia', 0]; au.musica(1, id, pr, daMenu); daMenu = false; } else if (g.stato === 'film') au.musica(g.filmT < 3 ? 0.2 : 1, g.filmT < 3 ? 'quiete' : 'vittoria', 0, true); else if (g.stato === 'menu') { au.musica(g.finito ? 1 : 0.12, g.finito ? 'vittoria' : 'quiete', 0, true); daMenu = true; }
@@ -81,7 +85,6 @@ const segnaAudio = () => $('#onde').setAttribute('d', au.acceso ? 'M16 8q5 4 0 8
 if (!document.fullscreenEnabled) mostra('#intero', false); $('#intero').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { });
 $('#bMissili').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cmd.eventi.push('lancia'); }); for (const [q, f] of [['#bDiv', () => cmd.eventi.push('diversivo')], ['#bPiu', () => cmd.cambia(1)], ['#bMeno', () => cmd.cambia(-1)]]) $(q).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); f(); });
 const info = (t, h) => { $('dialog small').textContent = t; $('dialog div').innerHTML = h; $('dialog').showModal(); }; $('dialog button').onclick = () => $('dialog').close();
-$('dialog div').onclick = e => { if (e.target.id === 'rivedi') { S.visti = {}; arch.scrivi(); e.target.textContent = 'Fatto'; e.target.disabled = true; } };
-$('#aiuto').onclick = () => info('COMANDI', `<table><tr><th>Mouse</th><td>Muovi il puntatore: la nave lo segue. Non serve tenere premuto.</td></tr><tr><th>Tasto sinistro</th><td>Mitragliatore laser. Rilascia prima che si surriscaldi.</td></tr><tr><th>Tasto destro</th><td>Tieni premuto per agganciare fino a 4 bersagli. Rilascia per lanciare i missili.</td></tr><tr><th>Q, E</th><td>Avvitamento: devia i colpi e inganna i missili.</td></tr><tr><th>C</th><td>Manovra diversiva: freni di colpo, lanci esche e chi ti insegue ti sorpassa. Si ricarica in 8 secondi.</td></tr><tr><th>Rotella o 1, 2, 3</th><td>Velocità: lenta, crociera, veloce. Maiusc accelera e X rallenta finché li tieni premuti.</td></tr><tr><th>R</th><td>Attorno alla stazione, punta la nave verso l’obiettivo.</td></tr><tr><th>P, Esc</th><td>Pausa.</td></tr><tr><th>Solo tastiera</th><td>Frecce o WASD, Spazio per sparare, F per i missili.</td></tr><tr><th>Telefono</th><td>Pollice sinistro: guida. Doppio tocco: avvitamento. Pollice destro: mira e spara. I pulsanti + e − cambiano la velocità. DIVERSIVO e MISSILI sono accanto al pollice destro. Tieni il telefono in orizzontale.</td></tr></table><p>Il cerchio giallo indica dove mirare per colpire un caccia in movimento.</p><p>Attorno alla nave: a sinistra lo scudo, che si ricarica se non ti colpiscono per 4 secondi; a destra lo scafo, cioè la vita. Nel radar i triangoli rossi sono i caccia, i rombi gialli gli obiettivi, i punti bianchi i missili.</p><p>I suggerimenti in volo compaiono solo la prima volta. <button id="rivedi">Mostrali di nuovo</button></p>`);
+$('#aiuto').onclick = () => info('COMANDI', `<table><tr><th>Mouse</th><td>Muovi il puntatore: la nave lo segue. Non serve tenere premuto.</td></tr><tr><th>Tasto sinistro</th><td>Mitragliatore laser. Rilascia prima che si surriscaldi.</td></tr><tr><th>Tasto destro</th><td>Tieni premuto per agganciare fino a 4 bersagli. Rilascia per lanciare i missili.</td></tr><tr><th>Q, E</th><td>Avvitamento: devia i colpi e inganna i missili.</td></tr><tr><th>C</th><td>Manovra diversiva: freni di colpo, lanci esche e chi ti insegue ti sorpassa. Si ricarica in 8 secondi.</td></tr><tr><th>Rotella o 1, 2, 3</th><td>Velocità: lenta, crociera, veloce. Maiusc accelera e X rallenta finché li tieni premuti.</td></tr><tr><th>R</th><td>Attorno alla stazione, punta la nave verso l’obiettivo.</td></tr><tr><th>P, Esc</th><td>Pausa.</td></tr><tr><th>Solo tastiera</th><td>Frecce o WASD, Spazio per sparare, F per i missili.</td></tr><tr><th>Telefono</th><td>Pollice sinistro: guida. Doppio tocco: avvitamento. Pollice destro: mira e spara. I pulsanti + e − cambiano la velocità. DIVERSIVO e MISSILI sono accanto al pollice destro. Tieni il telefono in orizzontale.</td></tr></table><p>Il cerchio giallo indica dove mirare per colpire un caccia in movimento.</p><p>Attorno alla nave: a sinistra lo scudo, che si ricarica se non ti colpiscono per 4 secondi; a destra lo scafo, cioè la vita. Nel radar i triangoli rossi sono i caccia, i rombi gialli gli obiettivi, i punti bianchi i missili.</p><p>Le istruzioni in volo compaiono in fondo allo schermo, solo la prima volta. Il pulsante ISTRUZIONI del menu le spegne. Se le riaccendi, ricompaiono da capo.</p>`);
 $('#crediti').onclick = () => info('NADIR  ' + VERSIONE, '<p>© 2026 Sala Zero. Tutti i diritti riservati.</p><p>Modelli, immagini, musica ed effetti sono originali e generati dal gioco. Nessuna risorsa esterna.</p><p>Per tutti, 10+. Il record resta su questo dispositivo.</p>');
 window.__nadir = { g, sc, cmd, S, gioca, passo, V }; // accesso per le prove automatiche
