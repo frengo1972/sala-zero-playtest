@@ -102,6 +102,7 @@ th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);verti
 .btn.wide{margin-top:8px}
 @media(max-width:700px){.obs{top:auto;bottom:max(10px,env(safe-area-inset-bottom));left:10px;right:10px;width:auto;max-height:55dvh;overflow:auto}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+.tb,.tb .ib{flex:none}.tb .sz-comandi{border-radius:12px;background:var(--glass);border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -290,10 +291,10 @@ const P={
   }
 };
 
-// motore:inizio gl luce qualita ciclo salva
-// Sala Zero, motore 1.0.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// motore:inizio gl luce qualita ciclo salva comandi
+// Sala Zero, motore 1.2.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 const Motore = (() => {
-let creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Luce, Qualita, ciclo, archivio;
+let creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Luce, Qualita, ciclo, archivio, comandi;
 // --- gl
 {
 // Contesto WebGL2, programmi, tessiture e bersagli. Stessa forma delle funzioni nate in Burrasca.
@@ -573,7 +574,49 @@ archivio = function archivio(chiave, base = {}) {
   return { chiave: k, dati, scrivi() { try { localStorage.setItem(k, JSON.stringify(dati)); return true; } catch { return false; } } };
 }
 }
-return { creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Luce, Qualita, ciclo, archivio };
+// --- comandi
+{
+// Pulsante che nasconde tutti i comandi e li riporta, per lasciare lo schermo alla simulazione. Tasto N.
+// dove: selettore dei contenitori in cui mettere il pulsante; nascondi: selettore di ciò che sparisce.
+// attivo(): vero quando c'è una simulazione da guardare; quando diventa falso (menu, esito) i comandi tornano da soli.
+// cambia(nascosti): avviso al gioco, per esempio per ricentrare la vista.
+// Si usa visibility, non display: il pulsante resta esattamente dov'era anche se il suo contenitore sparisce.
+comandi = function comandi({ dove, nascondi, attivo = () => true, cambia = () => {} }) {
+  const radice = document.documentElement, TESTI = { it: ['Nascondi i comandi', 'Mostra i comandi'], en: ['Hide controls', 'Show controls'] };
+  let nascosti = false;
+  const stile = document.createElement('style');
+  stile.textContent = `.sz-comandi{flex:none;display:inline-grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;pointer-events:auto;touch-action:manipulation}
+.sz-comandi svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sz-comandi .dentro,.senza-comandi .sz-comandi .fuori{display:none}.senza-comandi .sz-comandi .dentro{display:inline}
+.senza-comandi :is(${nascondi}){visibility:hidden!important}
+.senza-comandi .sz-comandi{visibility:visible!important;opacity:.6}.senza-comandi .sz-comandi:is(:hover,:focus-visible){opacity:1}`;
+  document.head.append(stile);
+  const bottoni = [...document.querySelectorAll(dove)].map(el => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sz-comandi';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fuori" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="dentro" d="M4 7h9M18 7h2M4 17h2M11 17h9M15.5 4.5v5M8.5 14.5v5"/></svg>';
+    // Dopo un tocco il pulsante lascia il fuoco: altrimenti la barra spaziatrice lo premerebbe di nuovo durante il gioco.
+    b.addEventListener('click', e => { imposta(!nascosti); if (e.detail) b.blur(); });
+    el.append(b);
+    return b;
+  });
+  const scrivi = () => { const t = (TESTI[radice.lang] || TESTI.it)[+nascosti]; for (const b of bottoni) { b.title = t + ' (N)'; b.setAttribute('aria-label', t); } };
+  function imposta(v) {
+    v = v && attivo();
+    if (v === nascosti) return;
+    nascosti = v; radice.classList.toggle('senza-comandi', v); scrivi(); cambia(v);
+  }
+  addEventListener('keydown', e => {
+    if (e.key.toLowerCase() !== 'n' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input:not([type=range],[type=checkbox]),select,textarea') || document.querySelector('dialog[open]') || !attivo()) return;
+    e.preventDefault(); imposta(!nascosti);
+  });
+  new MutationObserver(() => { if (nascosti && !attivo()) imposta(false); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(scrivi).observe(radice, { attributes: true, attributeFilter: ['lang'] });
+  scrivi();
+  return { get nascosti() { return nascosti; }, imposta };
+}
+}
+return { creaGL, programma, VS_PIENO, bersaglio, seContestoPerso, Luce, Qualita, ciclo, archivio, comandi };
 })();
 // motore:fine
 const {creaGL,programma,VS_PIENO,seContestoPerso,Luce,Qualita,ciclo,archivio}=Motore;
@@ -848,7 +891,7 @@ MODES.orbita={
     return o;},
   hud(L){const s=this.s,r=V.len(s.p);return [['Punti',Math.round(s.score)],['Moltiplicatore','×'+fmt(this.mult(r),1)],['Frammenti',s.got+'/'+L.shards],
     ['Tempo',Math.ceil(s.time)+' s'],['Carburante',Math.round(s.fuel)+'%',s.fuel<20],['Vite','♥'.repeat(s.lives)],['Distanza',fmt(r,2)+' rₛ',r<2]];},
-  draw2d(W,H){const s=this.s,R=Math.min(70,W*.16),cx0=W-R-14,cy0=H-R-(W<700?170:20),k=R/16;
+  draw2d(W,H){if(vistaLibera.nascosti)return;const s=this.s,R=Math.min(70,W*.16),cx0=W-R-14,cy0=H-R-(W<700?170:20),k=R/16;
     cx.save();cx.globalAlpha=.9;cx.fillStyle='rgba(10,12,18,.6)';cx.beginPath();cx.arc(cx0,cy0,R,0,7);cx.fill();
     cx.strokeStyle='rgba(255,255,255,.18)';cx.stroke();
     cx.setLineDash([3,3]);cx.strokeStyle='rgba(255,179,92,.6)';cx.beginPath();cx.arc(cx0,cy0,3*k,0,7);cx.stroke();cx.setLineDash([]);
@@ -1266,6 +1309,7 @@ ciclo((dt,now,ms)=>{
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').classList.remove('on');}
   pressed.clear();
 });
+const vistaLibera=Motore.comandi({dove:'#hud .tb',nascondi:'#hud,#ctl,#obs,#toast',attivo:()=>!$('hud').hidden});
 renderMenu();
 // accesso per le prove automatiche
 window.__oz={E,MODES,P,V,G,openTheory,DG,get M(){return M;},get L(){return L;},start(m,i){G.mode=m;G.lv=i;L=MODES[m].levels[i];start();}};

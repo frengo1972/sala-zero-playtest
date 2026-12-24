@@ -2,6 +2,7 @@
 import * as THREE from './vendor/three.module.js';
 import { ciclo } from './motore/ciclo.js';
 import { archivio } from './motore/salva.js';
+import { comandi } from './motore/comandi.js';
 import { OPERE, opera, costruisci, terrenoDi } from './opere/indice.js';
 import { spacca } from './precarico.js';
 import { Mondo } from './fisica.js';
@@ -180,5 +181,6 @@ ciclo((dt, t, ms) => {
   const s = 1.045 * vista.H / 1 ; for (const m of gSegni?.children || []) if (m.userData.px) { m.scale.setScalar(m.userData.px * m.position.distanceTo(vista.cam.position) * .89 / vista.H); if (m.userData.gira) m.quaternion.copy(vista.cam.quaternion); }
   vista.disegna(e, ora, { vento: p.vento ? [0, 0, w] : null, via: p.via }); const c = vista.cam.position, eli = Math.min(...vista.mezzi.eli.map(x => x.g.position.distanceTo(c)), 1e6); audio.stato(p.pausa ? 0 : p.rivedi ? 6 : p.partito && p.vivo ? p.misure?.agit || 0 : 0, c.distanceTo(vista.sole.target.position), p.vento, eli);
 });
+comandi({ dove: '#viste', nascondi: '#gioco', attivo: () => !$('gioco').hidden });
 $('velo').classList.add('via'); const h = location.hash.slice(1); if (opera(h)) { lab = true; apri(h); } else menu();
 window.__ced = { get P() { return P; }, get vista() { return vista; }, cam, camV, apri, scegli, tocca, applicaStrumento, regola, disegnaSegni, menu, ricomincia, rivedi, lab: v => { lab = v; } };

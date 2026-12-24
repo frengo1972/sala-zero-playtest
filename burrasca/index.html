@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1a20">
-<meta name="game-version" content="1.2.1">
+<meta name="game-version" content="1.3.0">
 <meta name="description" content="Simulatore di mare in tempesta: onde, luce e galleggiamento calcolati dalle formule della fisica. Guida la motovedetta e recupera i naufraghi.">
 <title>Burrasca · Sala Zero</title>
 <link rel="stylesheet" href="css/stile.css">
@@ -31,7 +31,7 @@
 <section id="missioni" class="foglio" hidden aria-labelledby="t-miss">
   <header><h2 id="t-miss">Soccorso in mare</h2><button class="chiudi" data-vai="menu" aria-label="Torna al menu">×</button></header>
   <ol id="elenco"></ol>
-  <p class="nota">Guida con <kbd>W</kbd> <kbd>S</kbd> per il gas e <kbd>A</kbd> <kbd>D</kbd> per il timone, o con le frecce. <kbd>C</kbd> cambia visuale, <kbd>Esc</kbd> mette in pausa. Sul telefono usa le due leve.</p>
+  <p class="nota">Guida con <kbd>W</kbd> <kbd>S</kbd> per il gas e <kbd>A</kbd> <kbd>D</kbd> per il timone, o con le frecce. <kbd>C</kbd> cambia visuale, <kbd>N</kbd> nasconde i comandi, <kbd>Esc</kbd> mette in pausa. Sul telefono usa le due leve.</p>
 </section>
 
 <section id="hud" hidden>
@@ -41,7 +41,7 @@
   <canvas id="radar" width="320" height="320" aria-label="Radar"></canvas>
   <p id="avviso" role="status"></p>
   <div id="recupero" hidden><span>Tieni la posizione</span><i class="mis"><u id="b-rec"></u></i></div>
-  <button id="b-pausa" aria-label="Pausa">Ⅱ</button><button id="b-vista">Visuale</button>
+  <button id="b-pausa" aria-label="Pausa">Ⅱ</button><span id="b-comandi"></span><button id="b-vista">Visuale</button>
   <div id="leva-t" class="leva oriz" aria-label="Timone"><i></i></div><div id="leva-g" class="leva vert" aria-label="Gas"><i></i></div>
 </section>
 
@@ -49,7 +49,7 @@
 <section id="esito" class="finestra" hidden><h2 id="e-titolo"></h2><p id="e-stelle"></p><p id="e-testo"></p><button class="primo" id="e-avanti">Prossima uscita</button><button id="e-ripeti">Ripeti</button><button data-vai="missioni">Elenco uscite</button></section>
 
 <aside id="libero" class="lato" hidden aria-labelledby="t-lib">
-  <header><h2 id="t-lib">Osservatorio</h2><button id="nascondi" aria-expanded="true">Nascondi</button><button class="chiudi" data-vai="menu" aria-label="Torna al menu">×</button></header>
+  <header><h2 id="t-lib">Osservatorio</h2><button class="chiudi" data-vai="menu" aria-label="Torna al menu">×</button></header>
   <div class="corpo">
     <div id="pronti" class="gruppo"></div>
     <label>Vento <output id="o-U"></output><input id="s-U" type="range" min="0" max="38" step="0.5"></label>

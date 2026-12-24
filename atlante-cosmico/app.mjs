@@ -7,6 +7,7 @@ import {buildConstellationSky,aboveOrEnabled,horizonSegments} from './constellat
 import {nakedEyeIds,catalogPage} from './star-catalog.mjs?v=0.1.11';
 const TEXTURE_ASSETS={"venus_surface":"./assets/venus_surface.jpg","uranus":"./assets/uranus.jpg","sun":"./assets/sun.jpg","saturn":"./assets/saturn.jpg","neptune":"./assets/neptune.jpg","moon":"./assets/moon.jpg","mercury":"./assets/mercury.jpg","mars":"./assets/mars.jpg","jupiter":"./assets/jupiter.jpg","earth_daymap":"./assets/earth_daymap.jpg"};
 import * as T from './js/vendor/three.module.js';
+import {comandi} from './js/motore/comandi.js';
 import {CanvasRenderer} from './canvas-renderer.mjs?v=0.1.11';
 import {LY_KM,AU,YEAR,DEG,eq,ecliptic,properFactor,orbit,planets,formatDistance,formatTime} from './physics.mjs?v=0.1.0-2';
 import {approachStep,entryDistance,damp,bindPointers,wheelPixels} from './navigation.mjs?v=0.1.7';
@@ -484,6 +485,7 @@ function updateWorld(){
  camera.updateMatrixWorld();updateConstellationLabels(ground);for(const {o,el}of labels){const rel=o.pos.clone().sub(pos),d=rel.length(),pairMember=!!secondTarget&&(o===selected||o===secondTarget),screen=rel.clone().divideScalar(unit).project(camera);let visible=(pairMember||$('showLabels').checked)&&screen.z<1&&screen.z>-1&&Math.abs(screen.x)<.95&&Math.abs(screen.y)<.94;if(ground&&(o.kind!=='star'||!aboveOrEnabled(rel.clone().normalize().dot(zenithV),$('skyBelow').checked)||(!o.featured&&o!==selected&&!skyFigures.get(skyCode)?.ids.has(o.id))))visible=false;if(!pairMember){if(['planet','moon','comet'].includes(o.kind)&&pos.length()>.01)visible=false;if(o.kind==='neutron'&&o!==selected)visible=false;if(['galaxy','nebula'].includes(o.kind)&&o.radius/Math.max(d,1)<.0002&&o!==selected)visible=false;if(o.kind==='star'&&d>10000&&o!==selected)visible=false;if(o.kind==='blackhole'&&o!==selected)visible=false;}el.hidden=!visible;if(visible){el.classList.toggle('paired-left',pairMember&&screen.x>.57);el.style.left=((screen.x+1)*innerWidth/2)+'px';el.style.top=((-screen.y+1)*innerHeight/2)+'px';}}
 }
 function bind(){
+ comandi({dove:'#atlasHeader .top-actions',nascondi:'#atlasHeader,#drawerShade,#catalog,#destination,#sceneInfo,#skyControls,#reticle,#commandDrawer,#flightDock,#showDock,#touchFlight,#toast',attivo:()=>$('sizeView').hidden,cambia:via=>{if(via)setDrawer('');}});
  const toggleDock=hidden=>{$('flightDock').hidden=hidden;$('showDock').hidden=!hidden;document.body.classList.toggle('dock-hidden',hidden);if(hidden)$('showDock').focus()};
  $('hideDock').onclick=()=>toggleDock(true);$('showDock').onclick=()=>{toggleDock(false);$('hideDock').focus()};
  $('zeroSpeed').onclick=()=>{$('speed').value=0;updateSpeed()};

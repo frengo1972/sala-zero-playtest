@@ -8,6 +8,7 @@ import { Audio_ } from './audio.js';
 import { MISSIONI } from './missioni.js';
 import { FOTO } from './foto.js';
 import { Qualita } from './motore/qualita.js';
+import { comandi as pulsanteComandi } from './motore/comandi.js';
 
 const $ = id => document.getElementById(id), rad = Math.PI / 180, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), num = (x, n = 1) => x.toLocaleString('it-IT', { minimumFractionDigits: n, maximumFractionDigits: n });
 const CHIAVE = 'burrasca-v1' + (location.pathname.includes('playtest') ? '-playtest' : '');
@@ -252,7 +253,7 @@ function disponiUI() {
   const V_ = ['insegui', 'ponte', 'elica'], cambia = () => { vista = V_[(V_.indexOf(vista) + 1) % 3]; orb = { a: 0, b: 0, r: 1 }; camV = null; }; $('b-vista').onclick = cambia;
   $('op-vol').value = salva.vol; $('op-vol').oninput = e => { salva.vol = +e.target.value; audio.volume(salva.vol); scrivi(); }; $('op-q').value = salva.q; $('op-q').onchange = e => { salva.q = e.target.value; scrivi(); location.reload(); }; $('op-mov').checked = salva.calmo; $('op-mov').onchange = e => { salva.calmo = e.target.checked; scrivi(); }; $('op-ok').onclick = () => torna === 'pausa' && modo === 'gioco' ? mostra('hud', 'pausa') : mostra('menu');
   for (const p of PRONTI) { const b = document.createElement('button'); b.textContent = p.n; b.onclick = () => pronto(p); $('pronti').append(b); } for (const k of REG) $('s-' + k).oninput = cursore; $('viste').onclick = e => { const v = e.target.dataset.vista; if (v) { vista = v; camV = null; orb = { a: 0, b: 0, r: 1 }; [...$('viste').children].forEach(b => b.setAttribute('aria-pressed', b === e.target)); } }; $('lento').onclick = e => { tempoLento = tempoLento === 1 ? 0.25 : 1; e.target.setAttribute('aria-pressed', tempoLento !== 1); }; $('fulmina').onclick = () => folgore(true);
-  $('nascondi').onclick = e => { const c = $('libero').classList.toggle('chiuso'); e.target.textContent = c ? 'Comandi' : 'Nascondi'; e.target.setAttribute('aria-expanded', !c); };
+  pulsanteComandi({ dove: '#b-comandi,#libero header', nascondi: '#hud,#libero', attivo: () => !$('hud').hidden || !$('libero').hidden });
   FOTO.forEach((f, i) => { const b = document.createElement('button'); b.textContent = f.nome; b.onclick = () => fotografia(i); $('f-elenco').append(b); });
   const riga = $('f-riga'), metti = x => { x = clamp(x, 2, 98); $('foto').style.setProperty('--x', x + '%'); riga.setAttribute('aria-valuenow', Math.round(x)); }; riga.onpointerdown = e => { riga.setPointerCapture(e.pointerId); riga.onpointermove = m => metti(m.clientX / innerWidth * 100); }; riga.onpointerup = riga.onpointercancel = () => riga.onpointermove = null; riga.onkeydown = e => { const d = { ArrowLeft: -4, ArrowRight: 4 }[e.key]; if (d) { metti(+riga.getAttribute('aria-valuenow') + d); e.stopPropagation(); } };
   addEventListener('keydown', e => { if (e.target.matches('input,select')) return; if (/^Arrow|Space/.test(e.code) && (modo === 'gioco' || modo === 'libero') && !e.target.matches('button')) e.preventDefault(); if (e.repeat) return; if (e.code === 'KeyC' && modo === 'gioco') cambia(); if (e.code === 'Escape') { if (modo === 'gioco') { if (!$('esito').hidden) return; inPausa ? chiudiP() : $('b-pausa').click(); } else vai('menu'); } if (/^(Key[WASD]|Arrow\w+|Space)$/.test(e.code)) tasti.add(e.code); });

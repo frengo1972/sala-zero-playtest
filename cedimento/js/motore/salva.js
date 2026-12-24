@@ -1,4 +1,4 @@
-// Sala Zero, motore 1.1.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// Sala Zero, motore 1.2.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 // Salvataggi in localStorage. Il sito di prova e il catalogo stanno sulla stessa origine: la chiave di prova
 // prende il suffisso -playtest, così le prove non toccano i progressi veri. La chiave pubblica non cambia.
 export function archivio(chiave, base = {}) {

@@ -1,4 +1,4 @@
-// Sala Zero, motore 1.0.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// Sala Zero, motore 1.2.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 // Risoluzione adattiva. Misura il lavoro della scheda grafica, non solo la cadenza: a 60 Hz un fotogramma dura
 // sempre almeno 16,7 ms, quindi la cadenza da sola non dice mai che c'è margine per salire.
 const FINESTRA = 24;

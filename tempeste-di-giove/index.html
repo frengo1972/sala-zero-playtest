@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jupiter Storms</title>
-<meta name="game-version" content="1.0.1">
+<meta name="game-version" content="1.1.0">
 <meta name="description" content="Explore Jupiter and the Great Red Spot in an interactive atmospheric simulation.">
 <style>
 /* VOICE: laboratorio di planetologia: il pianeta è il protagonista, l'interfaccia è vetro fumé con i numeri veri.
@@ -110,6 +110,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
 .tab.on{background:rgba(255,154,98,.25);border-color:rgba(255,154,98,.7)}
 .note{border:1px solid rgba(255,154,98,.4);background:rgba(255,154,98,.07);border-radius:10px;padding:10px 14px}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+.tb .sz-comandi{border-radius:12px;background:var(--glass);border:1px solid var(--line)}@media(max-width:760px){#bJvSection{order:-2}.tb .sz-comandi{order:-1}}
 .jove-lang{height:44px;min-width:76px;border:1px solid var(--line);border-radius:10px;padding:0 6px;background:var(--glass);font-size:13px}.jove-title{align-items:flex-start}.jove-title h1{flex:1}.jove-doc-lang{margin-left:auto}.jove-title .jove-lang{flex:none}@media(max-width:420px){.jove-lang{min-width:68px;font-size:12px}.jove-title h1{font-size:30px}}
 
 #jvSection{position:fixed;inset:0 auto auto 0;border:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;background:#090e18;color:#f0f3f8;overflow:auto;overscroll-behavior:contain}
@@ -328,7 +329,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--acc)}
       <button class="mode" id="mDoc"><span class="ic">∂</span><b data-jove-en="How it works">Come funziona</b><span data-jove-en="Explore the equations, physical parameters and the shear instability lab.">Le equazioni, i numeri di Giove, perché la viscosità vera non serve, il laboratorio dell'instabilità di taglio.</span></button>
     </div>
     <p class="mut" id="total"></p>
-    <p class="mut" data-jove-en="Version 1.0.1 · Progress is saved on this device.">Versione 1.0.1 · Gioco per tutti, i progressi restano su questo dispositivo.</p>
+    <p class="mut" data-jove-en="Version 1.1.0 · Progress is saved on this device.">Versione 1.1.0 · Gioco per tutti, i progressi restano su questo dispositivo.</p>
   </div>
 </section>
 
@@ -589,10 +590,10 @@ const latk=j=>G.LAT0+(j+.5)*K.DPHI;
 const latc=j=>G.LAT0+(j+.5)*G.DPHI, latf=j=>G.LAT0+j*G.DPHI;
 
 /* ---------- WebGL ---------- */
-// motore:inizio lettura
-// Sala Zero, motore 1.0.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// motore:inizio lettura comandi
+// Sala Zero, motore 1.2.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 const Motore = (() => {
-let Lettura;
+let Lettura, comandi;
 // --- lettura
 {
 // Lettura di dati dalla scheda grafica senza fermare il gioco. gl.readPixels verso la memoria della pagina aspetta
@@ -629,7 +630,49 @@ Lettura = class Lettura {
   annulla() { if (this.attesa) { this.gl.deleteSync(this.attesa.sync); this.attesa = null; } }
 }
 }
-return { Lettura };
+// --- comandi
+{
+// Pulsante che nasconde tutti i comandi e li riporta, per lasciare lo schermo alla simulazione. Tasto N.
+// dove: selettore dei contenitori in cui mettere il pulsante; nascondi: selettore di ciò che sparisce.
+// attivo(): vero quando c'è una simulazione da guardare; quando diventa falso (menu, esito) i comandi tornano da soli.
+// cambia(nascosti): avviso al gioco, per esempio per ricentrare la vista.
+// Si usa visibility, non display: il pulsante resta esattamente dov'era anche se il suo contenitore sparisce.
+comandi = function comandi({ dove, nascondi, attivo = () => true, cambia = () => {} }) {
+  const radice = document.documentElement, TESTI = { it: ['Nascondi i comandi', 'Mostra i comandi'], en: ['Hide controls', 'Show controls'] };
+  let nascosti = false;
+  const stile = document.createElement('style');
+  stile.textContent = `.sz-comandi{flex:none;display:inline-grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;pointer-events:auto;touch-action:manipulation}
+.sz-comandi svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sz-comandi .dentro,.senza-comandi .sz-comandi .fuori{display:none}.senza-comandi .sz-comandi .dentro{display:inline}
+.senza-comandi :is(${nascondi}){visibility:hidden!important}
+.senza-comandi .sz-comandi{visibility:visible!important;opacity:.6}.senza-comandi .sz-comandi:is(:hover,:focus-visible){opacity:1}`;
+  document.head.append(stile);
+  const bottoni = [...document.querySelectorAll(dove)].map(el => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sz-comandi';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fuori" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="dentro" d="M4 7h9M18 7h2M4 17h2M11 17h9M15.5 4.5v5M8.5 14.5v5"/></svg>';
+    // Dopo un tocco il pulsante lascia il fuoco: altrimenti la barra spaziatrice lo premerebbe di nuovo durante il gioco.
+    b.addEventListener('click', e => { imposta(!nascosti); if (e.detail) b.blur(); });
+    el.append(b);
+    return b;
+  });
+  const scrivi = () => { const t = (TESTI[radice.lang] || TESTI.it)[+nascosti]; for (const b of bottoni) { b.title = t + ' (N)'; b.setAttribute('aria-label', t); } };
+  function imposta(v) {
+    v = v && attivo();
+    if (v === nascosti) return;
+    nascosti = v; radice.classList.toggle('senza-comandi', v); scrivi(); cambia(v);
+  }
+  addEventListener('keydown', e => {
+    if (e.key.toLowerCase() !== 'n' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input:not([type=range],[type=checkbox]),select,textarea') || document.querySelector('dialog[open]') || !attivo()) return;
+    e.preventDefault(); imposta(!nascosti);
+  });
+  new MutationObserver(() => { if (nascosti && !attivo()) imposta(false); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(scrivi).observe(radice, { attributes: true, attributeFilter: ['lang'] });
+  scrivi();
+  return { get nascosti() { return nascosti; }, imposta };
+}
+}
+return { Lettura, comandi };
 })();
 // motore:fine
 const cv=$('c'), fx=$('fx'), cx=fx.getContext('2d');
@@ -1519,7 +1562,7 @@ function drawFx(){
     cx.strokeStyle=v.sign>0?'rgba(255,255,255,.55)':'rgba(120,180,255,.6)';cx.setLineDash([4,5]);cx.lineWidth=1.3;cx.beginPath();cx.arc(s[0],s[1],r*1.15,0,7);cx.stroke();cx.setLineDash([]);
     cx.fillStyle='rgba(255,255,255,.85)';cx.font='600 12px system-ui';cx.fillText((v.sign>0?tr('Ovale ','Oval '):tr('Ciclone ','Cyclone '))+v.n,s[0]+r*.8,s[1]-r*.8);}
   /* scala */
-  if(sim.view===0){const km=niceKm(150*cam.s*J.R/1000);const px=km*1000/(cam.s*J.R);
+  if(sim.view===0&&!vistaLibera.nascosti){const km=niceKm(150*cam.s*J.R/1000);const px=km*1000/(cam.s*J.R);
     const x=W-24-px,y=H-(innerWidth<760&&!$('side').hidden?Math.min(H*.44,400)+24:30);
     cx.fillStyle='rgba(0,0,0,.4)';cx.fillRect(x-8,y-18,px+16,28);cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+px,y);cx.moveTo(x,y-5);cx.lineTo(x,y+5);cx.moveTo(x+px,y-5);cx.lineTo(x+px,y+5);cx.stroke();
     cx.fillStyle='#fff';cx.font='600 12px system-ui';cx.textAlign='center';cx.fillText(fmt(km)+' km',x+px/2,y-6);cx.textAlign='left';}
@@ -1609,6 +1652,7 @@ function toggleView(){
 }
 $('bMenu').onclick=()=>showMenu();
 function viewArea(){
+  if(vistaLibera.nascosti)return {left:0,top:0,right:W,bottom:H};
   const side=$('side').getBoundingClientRect();
   const hud=$('hud').getBoundingClientRect();
   const mobile=W<=760;
@@ -1644,6 +1688,7 @@ function setFollow(follow){
 }
 $('bFollow').onclick=()=>setFollow(!cam.follow);
 $('bLocate').onclick=()=>{centerOnGrs();chips();};
+const vistaLibera=Motore.comandi({dove:'#hud .tb',nascondi:'#hud,#side,#legend,#toast,#ffBar',attivo:()=>!$('hud').hidden,cambia:()=>{if(mode==='play'&&cam.follow&&grs?.alive)centerOnGrs();}});
 const viewObserver=new ResizeObserver(()=>{
   if(mode==='play'&&cam.follow&&grs?.alive)centerOnGrs();
 });
