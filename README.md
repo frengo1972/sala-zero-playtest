@@ -62,6 +62,17 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 ## Esiti
 
+### Burrasca 1.0.0
+
+24 dicembre 2026 · [Gioco in prova](https://frengo1972.github.io/sala-zero-playtest/burrasca/) · origine `aabb09d`, gioco `aad552c` · esito funzionale positivo, nessun blocco individuato su Chromium con WebGL2.
+
+- Avvio dall’indice di prova su server locale. Chromium con SwiftShader a 1440×900 e 700×420, touch emulato a 844×390 e 390×844. Leve touch, tastiera, pausa e ripresa funzionanti. Nessun errore in console.
+- Prima missione completata da tastiera con tre stelle. Salvataggio sulla chiave `burrasca-v1-playtest` e seconda missione aperta dopo la ricarica. Prima edizione, nessun salvataggio da migrare.
+- Le sette missioni sono state completate da un pilota automatico che usa la stessa fisica del gioco.
+- Fisica controllata sui numeri: con vento di 10 m/s l’altezza significativa misurata è 2,64 m contro 2,71 attesi. La schiuma segue la legge di Monahan fino a 26 m/s; a 32 m/s è in eccesso, 61–85% contro 52%.
+- Quattro confronti con foto reali nella pagina «Foto e simulazione», con fonti e licenze. Il modello non riproduce la cresta che si rovescia in avanti.
+- Stessi file per prova e catalogo. Restano da provare fluidità, audio e difficoltà su telefoni e computer reali: il rendering software non dà una misura dei fotogrammi al secondo.
+
 ### Risonanza 1.0.0
 
 19 dicembre 2026 · [Gioco in prova](https://frengo1972.github.io/sala-zero-playtest/risonanza/) · esito funzionale positivo, nessun blocco individuato su Chromium con WebGL2.
