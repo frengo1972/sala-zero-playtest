@@ -27,6 +27,13 @@ Fonte: https://polyhaven.com (https://creativecommons.org/publicdomain/zero/1.0/
 | `tessuto` | https://polyhaven.com/a/knitted_fleece |
 | `tela` | https://polyhaven.com/a/denim_fabric |
 | `cielo` | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+| `lettiera` | https://polyhaven.com/a/winter_leaves |
+| `secche` | https://polyhaven.com/a/dry_decay_leaves |
+| `terriccio` | https://polyhaven.com/a/forest_ground_06 |
+| `ghiaia` | https://polyhaven.com/a/stony_dirt_path |
+| `quercia` | https://polyhaven.com/a/tree_bark_03 |
+| `masso` | https://polyhaven.com/a/rock_boulder_dry |
+| `nuvole` | https://polyhaven.com/a/kloofendal_overcast_puresky |
 | `piante` | modelli `shrub_02`, `shrub_03`, `shrub_04`, `searsia_lucida`, `island_tree_02`, `tree_small_02`, proiettati in un atlante |
 
 ## MakeHuman, licenza CC0 1.0
@@ -39,4 +46,4 @@ Fonte: https://polyhaven.com (https://creativecommons.org/publicdomain/zero/1.0/
 
 ## Fatti per il gioco
 
-`facciate` (modellate e proiettate con Blender) e `../modelli/casco.bin`.
+`facciate` (modellate e proiettate con Blender), `bosco` (foglie e rametti disegnati da uno script) e `../modelli/casco.bin`.

@@ -5,7 +5,7 @@ const RUMORE = `
 float fh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);} float fn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fh(i),fh(i+vec2(1,0)),f.x),mix(fh(i+vec2(0,1)),fh(i+vec2(1,1)),f.x),f.y);} float ff(vec2 p){return .55*fn(p)+.3*fn(p*2.7+7.)+.15*fn(p*6.1+3.);}
 vec4 sparso(sampler2D t,vec2 q,vec2 dx,vec2 dy,float k){ float i=floor(k),f=smoothstep(.35,.65,fract(k)); return mix(textureGrad(t,q+sin(vec2(3.,7.)*i),dx,dy),textureGrad(t,q+sin(vec2(3.,7.)*(i+1.)),dx,dy),f); }`;
 export class Foto {
-  constructor(liv, R) { this.liv = liv; this.dir = liv ? 'texture/' : 'texture/m/'; this.an = Math.min(liv > 1 ? 16 : liv ? 8 : 4, R.capabilities.getMaxAnisotropy()); this.T = {}; this.G = {}; }
+  constructor(liv, R) { this.liv = liv; this.dir = liv ? 'texture/' : 'texture/m/'; this.an = Math.min(liv > 1 ? 16 : liv ? 8 : 4, R.capabilities.getMaxAnisotropy()); this.T = {}; this.G = {}; this.R = R; }
   async carica(nomi, avanza = () => {}) {
     let n = 0; const L = new THREE.TextureLoader(); await Promise.all(nomi.map(async k => { const t = this.T[k] = await L.loadAsync(this.dir + k + '.webp'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.an; t.colorSpace = k.endsWith('_c') || k === 'persone' || k === 'ciclista' ? THREE.SRGBColorSpace : THREE.NoColorSpace; avanza(++n / nomi.length); })); return this;
   }

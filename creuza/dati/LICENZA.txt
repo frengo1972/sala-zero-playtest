@@ -1,4 +1,4 @@
-genova.json deriva da dati aperti ed è riutilizzabile con licenza ODbL 1.0.
-Strade ed edifici: (c) OpenStreetMap contributors, ODbL 1.0, tramite Overture Maps; una parte degli edifici viene da Microsoft ML Buildings (ODbL).
+genova.json, chiesetta.json e undici.json derivano da dati aperti e sono riutilizzabili con licenza ODbL 1.0.
+Strade, sentieri ed edifici: (c) OpenStreetMap contributors, ODbL 1.0, tramite Overture Maps; una parte degli edifici viene da Microsoft ML Buildings (ODbL).
 Quote: Terrain Tiles (Tilezen/Mapzen), prodotte con dati Copernicus finanziati dall'Unione europea (EU-DEM).
 Testo della licenza: https://opendatacommons.org/licenses/odbl/1-0/

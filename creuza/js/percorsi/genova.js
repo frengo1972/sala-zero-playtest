@@ -4,7 +4,7 @@
 export default {
   id: 'genova', nome: 'Genova, dalle Mura al Largo', dati: 'dati/genova.json',
   testo: 'Dalle mura del Peralto al centro: gradoni, creuze di mattoni, asfalto e vicoli stretti.',
-  sole: [-.52, .862, .58], partenza: 6, arrivo: 2105, mostra: 694, // mostra: punto largo dove la bici posa nel menu
+  sole: [-.52, .862, .58], partenza: 6, arrivo: 2105, mostra: 694, banco: { colpi: [190, 370, 15], frena: 1440 }, // mostra: punto largo dove la bici posa nel menu
   tratti: [
     { a: 0, nome: 'Mura del Peralto', fondo: 'asfalto', largo: 4.2, lati: ['muro', 'rete'], alti: [3.2, 1.6] },
     { a: 163, nome: 'Salita San Simone', fondo: 'gradoni', passo: 1.35, largo: 2.7, lati: ['muro', 'muro'], alti: [2.1, 2.6] },

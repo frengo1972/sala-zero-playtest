@@ -116,7 +116,7 @@ export class Corsa {
 export function pilota(C, bravura = .8) {
   const { pista: P, b } = C, c = COMANDI(); let vmax = 40; const mu = d => P.fondo(d, 0).mu * b.gAnt.mu, fr = 4.4 * bravura + .6;
   for (let d = 0; d < 55; d += 1.5) { const s = C.s + d, k = Math.abs(P.val(P.k, s)), v = Math.sqrt(9.81 * .86 * bravura * mu(s) / Math.max(k * .82, .004)); vmax = Math.min(vmax, Math.sqrt(v * v + 2 * fr * Math.max(0, d - C.v * .12))); }
-  const t = P.tratto(C.s).fondo; vmax = Math.min(vmax, (t === 'gradoni' ? 17.5 : t === 'ciottoli' ? 12 : 21) * (.55 + .55 * bravura)); for (const f of P.strutture) if ((f.t === 'salto' || f.t === 'balcone') && f.a - C.s < 18 && f.a - C.s > -6) vmax = Math.min(vmax, (f.t === 'balcone' ? 11.5 : 13) * (.7 + .4 * bravura));
+  const t = P.tratto(C.s).fondo; vmax = Math.min(vmax, (t === 'gradoni' ? 17.5 : t === 'ciottoli' ? 12 : 21) * (.55 + .55 * bravura)); if (P.bosco) vmax = Math.min(vmax, P.vRif(C.s + 4) * (.70 + .5 * bravura)); for (const f of P.strutture) if ((f.t === 'salto' || f.t === 'balcone') && f.a - C.s < 18 && f.a - C.s > -6) vmax = Math.min(vmax, (f.t === 'balcone' ? 11.5 : 13) * (.7 + .4 * bravura));
   const vicino = P.strutture.some(f => (f.t === 'salto' || f.t === 'balcone') && f.a - C.s < 30 && f.a - C.s > -8); if (!vicino) vmax *= 1 - lim((C.scossa - .2 - .06 * bravura) * 2.6, 0, .4); // chi viene scrollato rallenta
   if (C.v > vmax + .4) c.freno = lim((C.v - vmax) * .5, .15, 1); else if (C.v < vmax - 1) c.pedala = 1;
   const sp = P.strutture.find(f => f.t === 'sponda' && C.s + C.v * .3 > f.a + 2 && C.s < f.b - 5), k = P.val(P.k, C.s + C.v * .35), linea = (sp ? -sp.lato * .5 : lim(k * 4, -.7, .7)) * Math.max(0, P.val(P.largo, C.s) / 2 - .9); c.sterzo = lim((linea - C.n) * .14 - C.psi * .9 - C.w * .1 + (1 - C.aiuto) * 0, -1, 1); return c;
@@ -125,6 +125,6 @@ export function pilota(C, bravura = .8) {
 // Banco prova dell'officina: gli stessi calcoli della discesa su due prove brevi e uguali per tutti.
 export function banco(pista, bici) {
   const giro = (s, v, fine, com) => { const C = new Corsa(pista, bici, { aiuto: 1 }); C.metti(s, 0, v); C.t = 0; C.azzeraStat(); let su = 0, n = 0, c = COMANDI(); while (C.s < fine && C.t < 30 && !C.caduta && C.v > .4) { if (n % 10 === 0) c = com(C); C.passo(c); su += ((C.Nf > 60) + (C.Nr > 60)) / 2; n++; } return { t: C.t, m: C.s - s, tocca: su / n, v: C.v, S: C.stat }; };
-  const g = giro(190, 15, 370, () => COMANDI()), f = giro(1440, 50 / 3.6, 1469, () => ({ ...COMANDI(), freno: 1 })), mu = .5 * (bici.gAnt.mu + bici.gPost.mu);
+  const B = pista.luogo.banco, g = giro(B.colpi[0], B.colpi[2], B.colpi[1], () => COMANDI()), f = giro(B.frena, 50 / 3.6, B.frena + 60, () => ({ ...COMANDI(), freno: 1 })), mu = .5 * (bici.gAnt.mu + bici.gPost.mu);
   return { kg: bici.kgBici, contatto: g.tocca * 100, colpo: g.S.gmax, cerchio: g.S.stall, uscita: g.v * 3.6, frenata: f.m, curva: Math.sqrt(9.81 * 12 * mu) * 3.6, agile: bici.piega / 8.4 * 100 };
 }
