@@ -1,4 +1,4 @@
-# Bolide 0.2.0
+# Bolide 0.2.1
 
 Simulazione, scena 3D e suoni di Sala Zero. Nessuna libreria esterna: la grafica usa il motore di Sala Zero.
 

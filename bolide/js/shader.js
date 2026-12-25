@@ -203,7 +203,7 @@ void main(){vec2 q=uOmbraC.xy+(vUv-.5)*uOmbraC.z;vec3 l=normalize(vec3(uSole.x,m
 export const VOLUME_F = COMUNE + GLSL_NUBE + `in vec2 vUv;layout(location=0) out vec4 o;layout(location=1) out vec4 oD;uniform mat4 uInv;uniform sampler2D uScena;uniform float uPassi,uGiro;
 uniform sampler2D uS,uS0,uL,uL0,uVel,uDetr,uScia;uniform float uF,uLam,uTc,uEst,uFluido,uTK;uniform vec3 uBMin,uBMax,uPolvereC;
 uniform vec4 uDet;uniform vec4 uDet2; // raggio e altezza della tabella, scala, estinzione | direzione xz, obliquità, acqua
-uniform vec3 uTr0,uTr1;uniform vec4 uTr; // scia: estremi, larghezza massima, estinzione, testa 0..1, attiva
+uniform vec3 uTr0,uTr1,uTrN;uniform vec4 uTr; // scia: estremi e normale; larghezza massima, scostamento massimo, testa 0..1, attiva
 vec4 stato(vec3 u){return mix(tri(uS0,u),tri(uS,u),uF);}
 float rumore(vec3 p){float a=textureLod(uRum,p,0.).r;return a*.58+textureLod(uRum,p*2.6+.37,0.).r*.27+textureLod(uRum,p*6.7+.11,0.).r*.1+textureLod(uRum,p*17.+.7,0.).g*.05;}
 float quanta(vec4 s,float n){float b=s.x+s.z*.7;return smoothstep(0.,1.9,log2(b/.004+1e-5)-3.8*(1.-n))*uEst*(.15+pow(b,.5));}
@@ -242,12 +242,15 @@ void main(){vec4 a=uInv*vec4(vUv*2.-1.,1.,1.);vec3 d=normalize(a.xyz/a.w-uCam);f
    else if(ha&&!(hb&&t>=B.x&&t<=B.y))ds=t<A.x?A.x-t+1.:t1-t+1.;
    ds=min(ds,t1-t+1.);if(k>0.){c/=k;float e=exp(-k*ds),f=T*(1.-e);C+=f*c;zs+=f*t;za+=f;T*=e;}t+=ds;}}
  // scia dell'ingresso: fumo in due lobi e gas ancora incandescente
- if(uTr.w>.5){vec3 ax=uTr1-uTr0;float L=length(ax);ax/=L;vec3 w=uCam-uTr0;float b=dot(d,ax),dd=dot(d,w),e=dot(ax,w),q=1.-b*b,tc=(b*e-dd)/max(q,1e-4),sc=clamp((e-b*dd)/max(q,1e-4),0.,L);tc=max(0.,dot(uTr0+ax*sc-uCam,d));vec3 pc=uCam+d*tc;float dm=length(pc-uTr0-ax*clamp(dot(pc-uTr0,ax),0.,L)),RR=uTr.x*2.6;
-  if(dm<RR&&tc<D){vec3 lat=normalize(cross(ax,vec3(0.,1.,0.)));vec4 g0=textureLod(uScia,vec2(sc/L,.5),0.);float mz=clamp(g0.g*3.4/max(sqrt(q),.06),uTr.x*.08,L),t2=max(0.,tc-mz),dt=mz*2./34.;vec3 S=vec3(0.);float TS=1.;
-   for(int i=0;i<34;i++){float t=t2+(float(i)+caso)*dt;if(t>D||TS<.02)break;vec3 p=uCam+d*t,r=p-uTr0;float s=dot(r,ax)/L;if(s<0.||s>1.)continue;vec4 g=textureLod(uScia,vec2(s,.5),0.);if(g.r<=0.&&g.b<=300.)continue;r-=ax*s*L;r.y-=g.a;float R=max(g.g,1.);
+ if(uTr.w>.5){vec3 ax=uTr1-uTr0;float L=length(ax);ax/=L;float b=dot(d,ax),q=1.-b*b,sc=0.,tc=0.,dv=0.,dm=1e9;
+  // punto più vicino al raggio, sulla scia curva: si parte dalla corda e si corregge con lo scostamento letto dalla tabella
+  for(int i=0;i<4;i++){vec3 w=uCam-uTr0-uTrN*dv;float dd=dot(d,w),e=dot(ax,w);sc=clamp((e-b*dd)/max(q,1e-4),0.,L);vec3 c=uTr0+uTrN*dv+ax*sc;tc=max(0.,dot(c-uCam,d));dm=length(uCam+d*tc-c);if(i<3)dv=textureLod(uScia,vec2(sc/L,.75),0.).r;}
+  float fine=tc*.002,RR=uTr.x*2.6+uTr.y*.05+fine*2.6; // mai più sottile di un punto: si allarga e si attenua
+  if(dm<RR&&tc<D){vec3 lat=normalize(cross(ax,vec3(0.,1.,0.)));vec4 g0=textureLod(uScia,vec2(sc/L,.25),0.);float mz=clamp(max(g0.g,fine)*3.4/max(sqrt(q),.06),uTr.x*.08,L),t2=max(0.,tc-mz),dt=mz*2./34.;vec3 S=vec3(0.);float TS=1.;
+   for(int i=0;i<34;i++){float t=t2+(float(i)+caso)*dt;if(t>D||TS<.02)break;vec3 p=uCam+d*t,r=p-uTr0;float s=dot(r,ax)/L;if(s<0.||s>min(1.,uTr.z))continue;vec4 g=textureLod(uScia,vec2(s,.25),0.);if(g.r<=0.&&g.b<=300.)continue;r-=ax*s*L+uTrN*textureLod(uScia,vec2(s,.75),0.).r;r.y-=g.a;float R0=max(g.g,1.),R=max(R0,fine),stretta=R0/R,testa=smoothstep(0.,1.,(uTr.z-s)*L/(R*5.));
     vec3 nn=vec3(textureLod(uRum,vec3(p/(R*5.))+.1,0.).rgb)-.5;r+=nn*R*1.1;float x=dot(r,lat)/R,y=length(r-lat*dot(r,lat))/R;float lob=exp(-(sq(abs(x)-.62)*4.5+y*y*2.4)),n=rumore(p/(R*3.2));
     float k=g.r*lob*smoothstep(.18,.7,n+lob*.35)*2.,cal=exp(-(x*x+y*y)*7.);vec3 sl=soleA(p);vec3 c=vec3(.8,.78,.74)*(sl*.3*fase*(.5+n)+cieloA(dot(su(p),uSole))*.35+uLumeC*.6*sq(uLume.w)/max(dot(uLume.xyz-p,uLume.xyz-p),uLume.w*uLume.w*4.)*(.4+n));
-    float ke=k+cal*step(300.,g.b)*.6/R;if(ke>0.){c=(c*k+calore(g.b)*cal*step(300.,g.b)*.6/R)/ke;float e=exp(-ke*dt);S+=TS*(1.-e)*c;TS*=e;}}
+    k*=testa*stretta*stretta;cal*=testa*stretta;float ke=k+cal*step(300.,g.b)*.6/R;if(ke>0.){c=(c*k+calore(g.b)*cal*step(300.,g.b)*.6/R)/ke;float e=exp(-ke*dt);S+=TS*(1.-e)*c;TS*=e;}}
    if(za>0.&&tc>zs/za){C+=T*S;T*=TS;}else{C=S+TS*C;if(TS<.999&&za<=0.){zs=tc;za=1.;}T*=TS;}}}
  zs=za>0.?zs/za:min(D,1e7);if(T<.012)T=0.;o=vec4(C,T);oD=vec4(zs,0.,0.,1.);}`;
 
@@ -289,9 +292,9 @@ void main(){if(decD(textureLod(uScena,gl_FragCoord.xy/uRis,0.).a)<length(uRel)*u
   vec3 P=uCam+d*t*uCorpo.w,s=SOLE0*trasmissione(max(quota(P),0.),dot(su(P),uSole));float cie=smoothstep(8e4,1e4,quota(P));vec3 al2=uRoccia*(.75+.55*g);c=al2*(s*max(0.,dot(N,uSole))+cieloA(dot(su(P),uSole))*ao*cie+vec3(.1,.13,.18)*max(0.,-dot(N,su(P)))*.35*max(0.,uSole.y+.3)+.004);
   float fr=dot(N,uVia);c+=calore(uCaldo*(.62+.45*smoothstep(-.5,.9,fr))*(.86+.25*g))*step(600.,uCaldo);al=1.;}
  // plasma: strato d'urto davanti, coda dietro; integrato lungo il raggio
- if(uCaldo>700.){float L=uCoda,mz=lim+L;vec3 m=oc+uVia*L*.5;float R2=L*.5+2.6,bb=dot(m,d),hh=bb*bb-dot(m,m)+R2*R2;if(hh>0.){hh=sqrt(hh);float a=max(0.,-bb-hh),z=min(-bb+hh,preso?t:1e9),dt=(z-a)/40.;float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 E=vec3(0.);
-   for(int i=0;i<40;i++){vec3 p=oc+d*(a+(float(i)+g)*dt);float s=dot(p,uVia),r=length(p-uVia*s);float al3=max(0.,-s);float w=1.25+al3*.05+.28*sqrt(al3),T=0.,k2=0.;
+ if(uCaldo>700.){float L=uCoda,mz=lim+L;vec3 m=oc+uVia*L*.5;float R2=L*.5+2.6,bb=dot(m,d),hh=bb*bb-dot(m,m)+R2*R2;vec3 dl=d-uVia*dot(d,uVia),ol=oc-uVia*dot(oc,uVia);float qa=max(dot(dl,dl),1e-6),qb=dot(ol,dl),qh=qb*qb-qa*(dot(ol,ol)-30.);if(hh>0.&&qh>0.){hh=sqrt(hh);qh=sqrt(qh);float a=max(max(0.,-bb-hh),(-qb-qh)/qa),z=min(min(-bb+hh,(-qb+qh)/qa),preso?t:1e9),dt=max(0.,z-a)/(preso?110.:48.);float g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 E=vec3(0.);
+   for(int i=0;i<(preso?110:48);i++){vec3 p=oc+d*(a+(float(i)+g)*dt);float s=dot(p,uVia),r=length(p-uVia*s);float al3=max(0.,-s);float w=1.25+al3*.05+.28*sqrt(al3),T=0.,k2=0.;
      if(s>-.6){float q=length(p)-1.42;k2=exp(-q*q*26.)*smoothstep(-.3,.7,s)*1.5;T=1.25;}
      {float n=textureLod(uRum,vec3(p-uVia*s)*.13+uVia*(s*.035+uTempo*2.3),0.).r;float q=r/w*(1.25-n*.5);float c2=exp(-q*q*2.6)*step(s,.2)*exp(-al3/(L*.28))*(.35+1.3*n);T=max(T,mix(1.1,.52,clamp(al3/L,0.,1.)));k2+=c2*.75;}
      E+=calore(uCaldo*T)*k2*dt;}c+=E*.16;al=max(al,min(1.,dot(E,vec3(.0009))));}}
- if(al<.002&&!preso)discard;o=vec4(c,preso?1.:0.);}`;
+ if(al<1e-7&&!preso)discard;o=vec4(c,preso?1.:0.);}`;
