@@ -1,29 +1,48 @@
-<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="game-version" content="2.0.0"><title>Vulcani 3D · Sala Zero</title><link rel="icon" href="data:,">
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="game-version" content="3.0.0"><meta name="theme-color" content="#0b0d11"><title>Vulcani · Sala Zero</title><link rel="icon" href="data:,">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#111923;color:white;font:14px system-ui;color-scheme:dark;overflow:hidden}canvas,#wait{position:fixed;inset:0;width:100%;height:100%;touch-action:none}canvas{cursor:grab}canvas:active{cursor:grabbing}#wait{display:grid;place-items:center;background:#101823;z-index:4;padding:30px;text-align:center}#wait[hidden]{display:none}
-header,footer,aside,nav,section{display:flex;align-items:center;gap:6px}header,footer,aside{position:fixed}header{inset:0 0 auto;padding:15px 16px 38px;background:linear-gradient(#071222c9,transparent);pointer-events:none}header>*{pointer-events:auto}header b{margin-right:auto;letter-spacing:3px}header b::before{content:'▲ ';color:#ff9158}
-button,a,select{font:bold 14px system-ui;color:white;background:#101822dc;border:1px solid #fff3;min-width:44px;height:44px;cursor:pointer;border-radius:12px;padding:0 12px;touch-action:manipulation}a{display:grid;place-items:center;text-decoration:none}select{appearance:none;padding-right:24px;background-image:linear-gradient(45deg,transparent 50%,white 50%),linear-gradient(135deg,white 50%,transparent 50%);background-size:5px 5px;background-position:right 13px center,right 8px center;background-repeat:no-repeat}button:hover,a:hover,select:hover{border-color:white}button.active,#erupt{background:#ff985a;color:#29160d}
-aside{right:14px;top:44%;transform:translateY(-50%);flex-direction:column}footer{bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);flex-direction:column;max-width:98%}
-nav,section,dialog{background:#0b141fdb;border:1px solid #ffffff30;border-radius:18px;padding:7px;box-shadow:0 4px 18px #0003;backdrop-filter:blur(14px)}nav,section{white-space:nowrap}section{font-size:13px;font-variant-numeric:tabular-nums;gap:18px;padding:9px 14px}small{display:block;color:#b9c9d6;letter-spacing:1px;font-size:10px}#phase{color:#ffb788}#hint{background:#0a131dbb;padding:7px 12px;border-radius:10px;font-size:12px;text-align:center}dialog{color:white;width:min(94%,440px);padding:19px;line-height:1.55;max-height:88dvh;overflow:auto}dialog button{float:right}dialog::backdrop{background:#121c2966}label{display:block;clear:both}output{float:right;color:#ffb985}input{width:100%;height:42px;accent-color:#ff9650}summary{cursor:pointer;padding:12px 0}h2{margin-top:5px}
-@media(max-width:780px),(max-height:500px){header b{display:none}header{padding:7px 5px 24px;gap:4px}header select:first-of-type{margin-right:auto}button,a,select{padding:0 7px;font-size:12px}select{padding-right:20px;max-width:37vw}footer{bottom:6px}section{gap:10px;font-size:11px;padding:7px 9px}small{font-size:9px;letter-spacing:0}aside{right:6px}nav{gap:3px;padding:4px}#hint{font-size:11px}}
-@media(max-width:560px){nav,section,footer{width:98%}section{justify-content:space-between}nav select{min-width:0;flex:1;padding-left:4px}nav button{padding:0 4px}#erupt{min-width:54px}header select{min-width:0;flex:auto}aside{top:43%}}
-@media(max-height:500px){aside{flex-direction:row;right:5px;top:80px}footer{flex-direction:row;bottom:4px}#hint,section div:last-child{display:none}section{gap:7px}nav select{max-width:18vw}}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#07080b;color:#f4efe9;font:15px/1.35 system-ui,sans-serif;color-scheme:dark;overflow:hidden;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}canvas.mira{cursor:crosshair}
+[hidden]{display:none!important}
+button,select,.tasto{font:600 14px system-ui,sans-serif;color:inherit;background:#12151ccc;border:1px solid #ffffff26;border-radius:10px;height:44px;min-width:44px;padding:0 13px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+.tasto{display:inline-grid;place-items:center;text-decoration:none}
+button:hover,select:hover,.tasto:hover{border-color:#ffffff70}button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #ffb27a;outline-offset:2px}
+button[aria-pressed=true]{background:#ff8a45;color:#241005;border-color:#ff8a45}
+select{appearance:none;padding-right:28px;background-image:linear-gradient(45deg,#0000 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,#0000 50%);background-size:5px 5px;background-position:right 14px center,right 9px center;background-repeat:no-repeat}option{background:#171a21}
+header,footer{position:fixed;left:0;right:0;display:flex;gap:7px;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left));pointer-events:none;z-index:2}header>*,footer>*{pointer-events:auto}
+header{top:0;align-items:flex-start}header .vuoto,footer .vuoto{flex:1;pointer-events:none}
+footer{bottom:0;top:auto;padding-bottom:max(12px,env(safe-area-inset-bottom));flex-direction:column;align-items:center}
+.riga{display:flex;gap:7px;max-width:100%}
+#dati{position:fixed;left:max(16px,env(safe-area-inset-left));top:74px;text-shadow:0 1px 5px #000c;font-variant-numeric:tabular-nums;pointer-events:none;z-index:1}
+#dati b{display:block;font-size:21px;font-weight:650;letter-spacing:-.01em;margin-bottom:5px}#dati div{color:#ffffffc9;font-size:13.5px;line-height:1.5}#dati i{font-style:normal;color:#fff;font-weight:600}
+#erutta{background:#ff7a33;border-color:#ff7a33;color:#210c02}#erutta:hover{background:#ff925a}
+#avviso{position:fixed;left:50%;bottom:132px;transform:translateX(-50%);max-width:min(92vw,520px);text-align:center;padding:9px 16px;border-radius:10px;background:#0d1016d9;font-size:14px;z-index:2;pointer-events:none;transition:opacity .4s}
+#attesa{position:fixed;inset:0;display:grid;place-items:center;background:#07080b;z-index:5;text-align:center;padding:30px}
+dialog{color:inherit;background:#12151cf2;border:1px solid #ffffff26;border-radius:14px;width:min(94vw,440px);max-height:86dvh;overflow:auto;padding:18px 20px}dialog::backdrop{background:#0006}dialog h2{margin:0 0 12px;font-size:20px}dialog .chiudi{float:right;margin:-6px -8px 0 8px}
+label{display:block;margin:12px 0 0;font-size:14px}label output{float:right;color:#ffb27a;font-variant-numeric:tabular-nums}input[type=range]{width:100%;height:34px;accent-color:#ff8a45;margin:0}dialog p{line-height:1.5;color:#ffffffd0}summary{padding:12px 0;cursor:pointer;min-height:44px}dialog a{color:#ffb27a}
+.sfida{display:block;width:100%;height:auto;text-align:left;white-space:normal;padding:12px 14px;margin:8px 0;line-height:1.4}.sfida span{display:block;font-weight:400;color:#ffffffc0;margin-top:3px}.sfida em{float:right;font-style:normal;color:#8fe0a0}
+@media(max-width:700px){button,select,.tasto{padding:0 10px;font-size:13px}select{padding-right:24px}header{gap:5px;padding-left:7px;padding-right:7px}header select{min-width:0;flex:1 1 0;text-overflow:ellipsis}header .vuoto{display:none}#dati{top:64px;left:12px}#dati b{font-size:17px}#dati div{font-size:12.5px}.riga{gap:5px}footer{padding-left:6px;padding-right:6px}#avviso{bottom:122px;font-size:13px;width:92vw}}
+@media(max-width:560px){header{flex-wrap:wrap}header .vuoto{display:block;order:3;flex:1 0 calc(100% - 160px);height:44px}header .sz-comandi{order:2}#sfide,#opz{order:4}header select{flex:1 1 0}#dati{top:62px}}
+@media(max-height:480px){footer{flex-direction:row;justify-content:center}#dati{top:58px}#dati b{font-size:16px}#avviso{bottom:66px}button,select,.tasto{padding:0 9px;font-size:12.5px}select{padding-right:22px}}
 </style>
-<canvas></canvas><div id="wait">Carico i rilievi…</div>
-<header><a href="../" aria-label="Sala Zero">←</a><b>VULCANI / 3D</b><select id="site" aria-label="Vulcano"><option>Vesuvio</option><option>Stromboli</option><option>Etna</option><option>Campi Flegrei</option></select><select id="cam" aria-label="Punto di osservazione"></select><button id="options">Fisica</button></header>
-<aside><button id="plus" aria-label="Avvicinati">＋</button><button id="minus" aria-label="Allontanati">−</button><button id="orbit" aria-label="Orbita automatica">360°</button><button id="audio" aria-label="Audio">Suono</button></aside>
-<footer><span id="hint">Trascina per girare · pizzica o usa la rotella per volare verso la bocca</span>
-<section><div><small>FASE</small><strong id="phase">Attesa</strong></div><div><small>TEMPO</small><span id="time">0 s</span></div><div><small>IN VOLO</small><span id="count">0</span></div><div><small>IMPATTI</small><span id="hits">0</span></div><div><small>DISTANZA</small><span id="dist">0 m</span></div></section>
-<nav><select id="type" aria-label="Tipo di eruzione"></select><button id="erupt">Esplodi</button><button id="pause" aria-label="Pausa">Ⅱ</button><button id="speed">1×</button><button id="reset" aria-label="Da capo">↺</button></nav></footer>
-<dialog id="panel"><button id="close">Chiudi</button><h2>Laboratorio</h2>
-<label>Energia del getto <output></output><input id="energy" type="range" min="30" max="200" value="100"></label>
-<label>Vento verso est <output></output><input id="wind" type="range" min="-35" max="35" value="11"></label>
-<label>Viscosità della lava <output></output><input id="mu" type="range" min="2" max="4" value="3" step=".1"></label>
-<label>Luce solare <output></output><input id="sun" type="range" min="5" max="100" value="74"></label>
-<p>Trascina per orbitare, usa due dita per zoom e spostamento. Con mouse destro o frecce sposti il centro. + e − per lo zoom, E per un impulso, spazio per la pausa, N per nascondere i comandi. Puoi muoverti anche in pausa. Con «Bomba» la camera segue un frammento fino al suolo. Seleziona «Fronte» per seguire la lava.</p>
-<details><summary>Modello, limiti e crediti</summary>
-Scenari didattici inventati, senza valore previsionale. Quote storiche ricampionate, bocche ritoccate, edifici e vegetazione procedurali. La bocca flegrea è ipotetica. I proiettili seguono gravità (9,81 m/s²) e resistenza quadratica relativa al vento. La velocità iniziale varia con la radice dell’energia. Nube a particelle con spinta ascensionale e deriva. Le correnti al suolo seguono la pendenza. Colate su percorsi calcolati dal rilievo, con velocità indicativa ρgh² sin θ/(3μ), ρ = 2600 kg/m³ e spessore di riferimento 1 m. Avanzamento accelerato 24 volte, limitato per leggibilità. Fasi abbreviate, scie, dimensioni dei frammenti e bagliori amplificati.
-<p>Three.js r170 MIT. Mapzen Terrain Tiles, EU-DEM Copernicus finanziato dall’Unione europea, SRTM e GMTED2010 USGS/NASA, ETOPO1 NOAA. Sala Zero 2.0.0.</p>
-<a href="CREDITI.md">Fonti complete</a></details>
-<a href="foto.html">Confronta i panorami fotografici · v1</a></dialog>
-<script type="module" src="mondo.js"></script></html>
+<canvas></canvas><div id="attesa"><span>Carico il rilievo…</span></div>
+<header><a class="tasto" href="../" aria-label="Torna a Sala Zero">←</a><select id="sito" aria-label="Vulcano"></select><select id="cam" aria-label="Punto di osservazione"></select><span class="vuoto"></span><button id="sfide">Sfide</button><button id="opz">Regola</button></header>
+<div id="dati"><b id="fase">Attesa</b><div>Colonna <i id="quota">0 m</i></div><div>Lava <i id="area">0 ha</i></div><div>Impatti <i id="imp">0</i></div><div id="obiettivo" hidden></div></div>
+<div id="avviso" role="status">Trascina per girare, pizzica o usa la rotella per avvicinarti</div>
+<footer><div class="riga" id="attrezzi"><button id="bocca" aria-pressed="false">Apri bocca</button><button id="argine" aria-pressed="false">Alza argine</button><button id="posa" aria-pressed="false">Posa lunga</button><button id="audio" aria-pressed="false">Suono</button></div>
+<div class="riga"><select id="tipo" aria-label="Tipo di eruzione"></select><button id="erutta">Esplodi</button><button id="pausa" aria-label="Pausa">Ⅱ</button><button id="tempo" aria-label="Velocità del tempo">1×</button><button id="capo" aria-label="Ricomincia">↺</button></div></footer>
+<dialog id="pannello"><button class="chiudi">Chiudi</button><h2>Regola l’eruzione</h2>
+<label>Ora del giorno <output></output><input id="ora" type="range" min="0" max="24" step=".1"></label>
+<label>Forza del getto <output></output><input id="energia" type="range" min="30" max="170" value="100"></label>
+<label>Gas nel magma <output></output><input id="gas" type="range" min="20" max="220" value="100"></label>
+<label>Vento verso est <output></output><input id="vento" type="range" min="-30" max="30" value="7"></label>
+<label>Viscosità della lava <output></output><input id="mu" type="range" min="2" max="4.6" step=".1" value="3.2"></label>
+<label>Dettaglio<select id="dettaglio" style="width:100%;margin-top:6px"><option value="auto">Automatico</option><option value="alta">Alto</option><option value="media">Medio</option><option value="bassa">Basso</option></select></label>
+<p>Con poco gas o poca forza la colonna non riesce a scaldare abbastanza aria: resta più pesante e crolla sui fianchi in correnti piroclastiche.</p>
+<p>Trascina per girare, due dita o tasto destro per spostarti. Tasti: E esplodi, spazio pausa, N nascondi i comandi, + e − zoom, frecce per spostarti.</p>
+<details><summary>Che cosa è calcolato</summary>
+<p>La nube è un fluido risolto su una griglia 3D: trasporto, spinta e pressione. La densità della miscela di magma, gas e aria scaldata segue Woods (1988), perciò salita, ombrello in quota e collasso nascono dal calcolo. La lava è uno strato viscoso che scorre sul rilievo, con portata ρ·g·h³·pendenza/(3μ), soglia di Bingham e raffreddamento per irraggiamento. I frammenti seguono gravità e attrito dell’aria.</p>
+<p>Semplificazioni: altezze e tempi della colonna ridotti, stratificazione dell’aria aumentata, lava accelerata 40 volte, colori delle basse temperature schiariti. Scenari inventati, senza valore di previsione. Case e alberi sono disegnati dove il satellite vede costruito o verde.</p></details>
+<p><a href="CREDITI.md">Fonti e crediti</a> · <a href="foto.html">Panorami fotografici</a> · Vulcani 3.0.0</p></dialog>
+<dialog id="elenco"><button class="chiudi">Chiudi</button><h2>Sfide</h2><div id="lista"></div><p>I luoghi sono veri, gli eventi e gli esiti sono inventati e dipendono da te.</p></dialog>
+<dialog id="esito"><h2></h2><p></p><button id="ancora">Riprova</button> <button id="libero">Gioca libero</button></dialog>
+<script type="module" src="js/gioco.js"></script></html>
