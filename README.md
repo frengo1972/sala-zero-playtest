@@ -8,6 +8,8 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 [Prova Vulcani](https://frengo1972.github.io/sala-zero-playtest/vulcani/?v=1.0.0) · lab 6b435e8, candidata 82c7e35. Verificare cinque panorami, fenomeni, pausa, zoom e comandi nascosti. Nessun salvataggio.
 
+**Prova superata** · Chromium, desktop 1440×900 e touch emulato 390×844 e 844×390. Avvio dal catalogo di prova e diretto, cinque panorami, cambi di fenomeno, ripartenza, pausa, comandi nascosti e ripristinati, velocità e zoom. Nessun errore applicativo osservato. Sessione libera senza fine, classifica o dati salvati. Fonti e licenze in Fisica e CREDITI.md. Confrontati i nove file della candidata. Prestazioni su telefono fisico da confermare.
+
 ### Buco nero condiviso · 24 dicembre 2026
 
 [Orizzonte 0.4.0](https://frengo1972.github.io/sala-zero-playtest/orizzonte/?v=0.4.0) e [Atlante cosmico 0.1.14](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.14), origine `0133072`, giochi `ea313f9`. Sostituiscono la 0.3.1 e la 0.1.12.1. Lo stesso calcolo disegna il buco nero nei due giochi: in Atlante l'anello di luce non è più seghettato e le stelle hanno i loro colori, in Orizzonte l'immagine non cambia. Salvataggi compatibili.
