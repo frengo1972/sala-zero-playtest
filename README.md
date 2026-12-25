@@ -5,9 +5,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 ## Versioni da provare
 
 
-### Bolide · versione 0.1.0
+### Bolide · versione 0.1.1
 
-[Gioca a Bolide](https://frengo1972.github.io/sala-zero-playtest/bolide/?v=0.1.0), inviato il 25 dicembre 2026 (laboratorio `a9d87a9`, ramo `playtest` `b5003b4`). Simulatore di impatto di asteroidi per tutti (10+): si scelgono diametro, velocità, angolo, materia e luogo. Cinque eventi, sei indagini, cinque punti di vista. Da provare in particolare: aspetto di scia, nube e cratere, chiarezza dei comandi in orizzontale e in verticale, fluidità su telefono fisico, audio, difficoltà delle indagini. I colori del terreno tra 8 e 49 km dall'impatto sono provvisori. Serve WebGL2. Salvataggio dedicato `bolide-v1-playtest`.
+[Gioca a Bolide](https://frengo1972.github.io/sala-zero-playtest/bolide/?v=0.1.1), inviato il 25 dicembre 2026 (laboratorio `c814421`, ramo `playtest` `965bef9`), sostituisce la 0.1.0. Simulatore di impatto di asteroidi per tutti (10+): si scelgono diametro, velocità, angolo, materia e luogo. Cinque eventi, sei indagini, cinque punti di vista. Da provare in particolare: aspetto di scia, nube e cratere, chiarezza dei comandi in orizzontale e in verticale, fluidità su telefono fisico, audio, difficoltà delle indagini. I colori del terreno vengono da immagini Sentinel-2 fino a 49 km dall'impatto. Serve WebGL2. Salvataggio dedicato `bolide-v1-playtest`.
 
 ### Buco nero condiviso · 24 dicembre 2026
 
