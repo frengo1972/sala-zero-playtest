@@ -4,6 +4,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Vulcani 2.0.0 · 25 dicembre 2026
+
+[Prova Vulcani 3D](https://frengo1972.github.io/sala-zero-playtest/vulcani/?v=2.0.0) · origine 407ce53, candidata f81603a. Provare cambio vulcano, camera a 360°, impatti, vista Bomba e Fronte, variazioni del vento e pausa.
+
 
 ### Buco nero condiviso · 24 dicembre 2026
 
