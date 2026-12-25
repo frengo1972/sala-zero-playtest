@@ -4,6 +4,8 @@
 import { g } from './bici.js';
 export const PASSO = 1 / 600;
 const lim = (x, a, b) => x < a ? a : x > b ? b : x;
+const GAMBE = { k: 2600, duro: 36000, giu: 700, su: 460 }; // gambe e braccia, primo ammortizzatore: cedono sui colpi secchi, si induriscono in fondo (N/m, N/m², N·s/m)
+const SPINTA_USCITA = 2.2; // quanto rende in velocità la distensione in uscita di curva. Solo gambe: circa 1. Il resto è la spinta di anche e braccia, tarata per sentirsi (1-1,5 km/h su una curva piena)
 const PIEGA_RITORNO = .5; // m/s² di piega contraria ammessi con l’aiuto al massimo: circa 3 gradi
 const PIGNONI = [11, 13, 15, 17, 19, 21, 24, 28, 32, 36, 42, 52];
 const OSSA = 9, U = Array.from({ length: OSSA }, (_, i) => (i / (OSSA - 1) * 2 - 1) * .8);
@@ -14,7 +16,7 @@ export class Corsa {
   azzeraStat() { this.stat = { vmax: 0, gmax: 0, aria: 0, salto: 0, fondoAnt: 0, fondoPost: 0, usoAnt: 0, usoPost: 0, stall: 0, urti: 0, slitta: 0, tempoAnt: new Float32Array(10), tempoPost: new Float32Array(10), campioni: [] }; }
   metti(s, n, v) {
     const { b, pista } = this, z = pista.quota(s, n), p = pista.val(pista.pend, s);
-    Object.assign(this, { s, n, v, w: 0, psi: 0, pie: 0, vpie: 0, zf: z + p * b.a + b.raggio, zr: z - p * b.b + b.raggio, vzf: 0, vzr: 0, zb: z + .62, vzb: v * p, th: Math.atan(p), vth: 0, l: 0, vl: 0, Nf: b.M * g * .45, Nr: b.M * g * .55, caduta: null, terra: true, volo: 0, bucata: this.bucata || 0, disco: this.disco || 40, fiato: 1, scossa: 0, sc2: 0, ax: 0, ay: 0, acc: 0, scivola: 0, sterzo: 0, guida: 0, giri: this.giri || 0, urto: 0, colpo: 0, spinta: 0, tira: 0, forzaS: 0, carica: 0, mollaPrima: 0, Ffreno: 0, mTet: undefined, mNf: undefined, mNr: undefined, vzu: undefined, hf0: undefined, hr0: undefined, eventi: this.eventi || [], xf: 0, xr: 0, slitF: 0, slitR: 0, vzl: 0 });
+    Object.assign(this, { s, n, v, w: 0, psi: 0, pie: 0, vpie: 0, zf: z + p * b.a + b.raggio, zr: z - p * b.b + b.raggio, vzf: 0, vzr: 0, zb: z + .62, vzb: v * p, th: Math.atan(p), vth: 0, l: 0, vl: 0, avvita: 0, distende: 0, Nf: b.M * g * .45, Nr: b.M * g * .55, caduta: null, terra: true, volo: 0, bucata: this.bucata || 0, disco: this.disco || 40, fiato: 1, scossa: 0, sc2: 0, ax: 0, ay: 0, acc: 0, scivola: 0, sterzo: 0, guida: 0, giri: this.giri || 0, urto: 0, colpo: 0, spinta: 0, tira: 0, forzaS: 0, carica: 0, mollaPrima: 0, Ffreno: 0, mTet: undefined, mNf: undefined, mNr: undefined, vzu: undefined, hf0: undefined, hr0: undefined, eventi: this.eventi || [], xf: 0, xr: 0, slitF: 0, slitR: 0, vzl: 0 });
     // sospensioni già affondate sotto il peso
     this.Lf = .62 + b.ant.T - b.raggio; this.Lr = .62 + b.post.T - b.raggio;
     this.xf = b.ant.T * b.c.affAnt / 100; this.xr = b.post.T * b.c.affPost / 100;
@@ -44,10 +46,15 @@ export class Corsa {
     const Nf = Math.min(16000, gomma(b.gAnt, hf, this.zf, this.vzf)), Nr = Math.min(16000, gomma(b.gPost, hr, this.zr, this.vzr)); this.hf0 = hf; this.hr0 = hr;
     const sx = Math.sin(this.th), xf = this.zf - (this.zb + sx * b.a) + this.Lf, xr = this.zr - (this.zb - sx * b.b) + this.Lr, vf = this.vzf - this.vzb - this.vth * b.a, vr = this.vzr - this.vzb + this.vth * b.b;
     const Ff = this.sosp(b.ant, xf, vf), Fr = this.sosp(b.post, xr, vr); this.xf = xf; this.xr = xr;
+    const pesa0 = this.terra;
     // gambe: molla attorno alla posizione d'attacco, più la spinta di chi salta. l > 0 = gambe raccolte
-    const mu = b.kgUomo, voluto = c.molla > 0 ? .16 * c.molla : 0; this.carica = lim((this.carica || 0) + (c.molla > 0 ? dt * 3 : -dt * 7), 0, 1);
+    // In curva il corpo si abbassa e si avvita entrando, guardando avanti lungo la strada; uscendo si distende. avvita: verso e quantità, da -1 a 1
+    const pr0 = Math.atan(this.v * this.v * pista.val(pista.k, this.s + 1 + this.v * .32) / g), dopo = Math.atan(this.v * this.v * pista.val(pista.k, this.s + 1 + this.v * .5) / g), vuoleA = pesa0 ? lim((.6 * this.pie + .4 * lim(pr0, -.8, .8)) / .34, -1, 1) : 0, segnoA = Math.sign(this.avvita) || 1, molla0 = Math.abs(this.avvita), esce = c.freno > .2 ? 0 : lim((Math.abs(this.pie) - lim(dopo * segnoA, 0, 1) - .04) * 7, 0, 1) * lim(molla0 * 2.5, 0, 1);
+    this.avvita += (vuoleA - this.avvita) * Math.min(1, dt * 8); this.distende += (esce - this.distende) * Math.min(1, dt * (esce > this.distende ? 9 : 4));
+    // in volo le gambe si distendono incontro al terreno, per avere tutta la corsa all'atterraggio
+    const mu = b.kgUomo, voluto = (c.molla > 0 ? .16 * c.molla : 0) + (pesa0 ? .24 * molla0 * (1 - this.distende) - .09 * this.distende : this.volo > .18 && !(this.tira > 0) ? -.10 : 0); this.carica = lim((this.carica || 0) + (c.molla > 0 ? dt * 3 : -dt * 7), 0, 1);
     if (this.mollaPrima > 0 && !c.molla && this.terra) { this.spinta = .16; this.forzaS = .45 + 1.05 * this.carica; } this.mollaPrima = c.molla; if (this.spinta > 0 && (this.spinta -= dt) <= 0) this.tira = .24; else if (this.tira > 0) this.tira -= dt;
-    let Fg = mu * g + 4300 * (this.l - voluto) + (this.vl > 0 ? 720 : 520) * this.vl; if (this.spinta > 0) Fg += 1700 * this.forzaS * Math.min(1, this.spinta / .05); if (this.l > .36) Fg += (this.l - .36) * 60000; if (this.l < -.1) Fg += (this.l + .1) * 9000; Fg = Math.max(-500, Fg); if (this.tira > 0 && this.vzb < this.vzu + .3) Fg = -880 * this.forzaS; // braccia e piedi si portano su la bici: il corpo sta già salendo
+    const dl = this.l - voluto; let Fg = mu * g + GAMBE.k * dl + GAMBE.duro * Math.max(0, dl - .14) ** 2 + (this.vl > 0 ? GAMBE.giu * (this.vl > .7 ? .7 + (this.vl - .7) * .45 : this.vl) : GAMBE.su * this.vl); if (this.spinta > 0) Fg += 1700 * this.forzaS * Math.min(1, this.spinta / .05); if (this.l > .40) Fg += (this.l - .40) * 60000; if (this.l < -.12) Fg += (this.l + .12) * 9000; Fg = Math.max(-500, Fg); if (this.tira > 0 && this.vzb < this.vzu + .3) Fg = -880 * this.forzaS; // braccia e piedi si portano su la bici: il corpo sta già salendo
     // baricentro: in discesa e in frenata il ciclista arretra, ma solo fino a dove arriva
     const pesa = Nf + Nr > 80, frena = -this.ax, avanti = lim(-sx * b.alto + frena / g * 0, -.6, .6), arretra = lim(avanti * .95 + Math.max(0, frena) * .024 - c.avanti * .1, -.14, .32), xu = avanti - arretra;
     const mb = b.mTel, Iy = 7.5 * b.stabile; let azb = (Ff + Fr - Fg) / mb - g, M = Ff * b.a - Fr * b.b - Fg * xu - this.vth * (pesa ? 95 : 40);
@@ -77,7 +84,10 @@ export class Corsa {
     const Fr0 = (Nf * fondoF.crr * b.gAnt.crr * (buca === 1 ? 5 : 1) + Nr * fr.crr * b.gPost.crr * (buca === 2 ? 5 : 1)) * lim(this.v, 0, 1);
     let Fx = Ft - Bf - Br - Fr0 - .6 * CdA * this.v * this.v - Nf * pf - Nr * pr;
     // pompare: distendere le gambe quando la strada preme verso l'alto trasforma il lavoro muscolare in velocità
-    if (terra && this.vl < 0 && Fg > mu * g) Fx += Math.min(260, .5 * (Fg - mu * g) * -this.vl / Math.max(3, this.v)); const ax = Fx / b.mEq; this.ax += (ax - this.ax) * Math.min(1, dt * 14); this.v = Math.max(0, this.v + ax * dt);
+    if (terra && this.vl < 0 && Fg > mu * g) Fx += Math.min(260, .5 * (Fg - mu * g) * -this.vl / Math.max(3, this.v));
+    // uscita di curva: la distensione spinge contro il carico della piega e diventa velocità, come su una pump track
+    if (terra && this.vl < 0 && this.distende > .05) { const F = Math.min(520, SPINTA_USCITA * Math.max(0, Fg) * -this.vl * lim(Math.abs(this.pie) / .4, 0, 1) / Math.max(3, this.v)); Fx += F; S.uscita = (S.uscita || 0) + F * this.v * dt; }
+    const ax = Fx / b.mEq; this.ax += (ax - this.ax) * Math.min(1, dt * 14); this.v = Math.max(0, this.v + ax * dt);
     if (!terra) { this.volo += dt; } else { if (this.volo > .12) { const vz = Math.abs(this.vzu - (this.v * pista.val(pista.pend, this.s))); this.evento('atterra', Math.min(1, vz / 6)); S.aria += this.volo; S.salto = Math.max(S.salto, this.volo * this.v); if (Math.abs(this.th - Math.atan(pista.val(pista.pend, this.s))) > .95) this.cade('muso'); } this.volo = 0; } this.terra = terra;
     if (Math.abs(this.th - Math.atan(pista.val(pista.pend, this.s))) > 1.25) this.cade('ribaltato');
     // --- piega e curva

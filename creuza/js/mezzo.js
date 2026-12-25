@@ -105,17 +105,27 @@ export class Mezzo {
     const b = this.b, G = this.telaio; this.g.position.set(st.x, st.y, st.z); this.g.rotation.set(0, 0, 0); this.g.rotation.order = 'YXZ'; this.g.rotation.y = st.dir; this.g.rotateX(-st.pie); // piega attorno al suolo
     const alto = st.zb - st.y, R = b.raggio; G.position.set(0, alto - .62 + R - (b.ant.T * b.b + b.post.T * b.a) / b.passo, 0); G.rotation.z = st.th - Math.atan((b.ant.T - b.post.T) / b.passo);
     this.foderi.position.y = Math.max(-.01, Math.min(b.ant.T, st.xf)); this.carro.rotation.z = -Math.max(0, st.xr) / .42; this.ant.rotation.z = this.post.rotation.z = -st.giri; this.sterzo.quaternion.setFromUnitVectors(SU, this.asse).multiply(new THREE.Quaternion().setFromAxisAngle(SU, st.sterzo));
-    const ped = -st.giriP; this.guarn.rotation.z = ped; this.pedali.forEach(p => { p.rotation.z = -ped; });
-    this.g.updateMatrixWorld(true); const inv = this.g.matrixWorld.clone().invert(), loc = (o, p) => o.localToWorld(p.clone()).applyMatrix4(inv), l = st.l, c = Math.cos(st.th * .6), s = Math.sin(st.th * .6), pos = (x, y) => V(x * c - y * s, y * c + x * s, 0);
-    const base = G.position.y, su = V(0, base, 0), R0 = this.ossa, q = st.spinta || 0, k = 1 - q, est = Math.sin(st.pie - (st.dondola || 0)), dz = (st.dondola || 0);
-    // posizione d'attacco: bacino alto dietro la sella, schiena quasi parallela a terra, petto basso sul manubrio. In piedi a pedalare (q) il bacino va sopra la guarnitura.
-    // In curva la bici si piega più del corpo: bacino e spalle restano verso l'esterno.
-    const bac = pos(-.47 * k - .27 * q - st.arretra * .7, .70 * k + .765 * q - l * .80).add(su).add(V(0, 0, dz * .8 + est * .17)), collo = pos(.075 * k + .20 * q - st.arretra * .45, .885 * k + .975 * q - l * .72).add(su).add(V(0, 0, dz * 1.25 + est * .10)), mezzo = bac.clone().lerp(collo, .32).add(V(-.012, .062 * k + .035, 0)), testa = collo.clone().add(V(.135, .118, 0));
-    this.osso('anche', bac, mezzo); this.osso('busto', mezzo, collo); this.osso('testa', collo, collo.clone().add(V(.17, .19, 0))); this.nuca.position.copy(collo).lerp(testa, .35); this.casco.position.copy(testa); this.casco.rotation.set(st.pie * .62, (st.sguardo || 0), st.th * .75 - .06); 
-    ['s', 'd'].forEach((n, i) => { const lat = i ? 1 : -1, qm = this.sterzo.localToWorld(this.mani[i].clone()).applyMatrix4(inv), sp = R0['braccio' + n].a.clone().applyMatrix4(R0.busto.b.matrix), polso = V(-.098, .034, 0).applyQuaternion(this.guanti[i].quaternion).add(this.mani[i]); this.sterzo.localToWorld(polso).applyMatrix4(inv);
-      const go = this.gomito(sp, polso, .285, .275, V(-.30, .25, lat * .9)), h = go.clone().sub(sp).cross(polso.clone().sub(go)).normalize(); this.osso('braccio' + n, sp, go, h); this.osso('avam' + n, go, polso, h);
-      const pi = loc(this.guarn, this.pedali[i ? 0 : 1].position).add(V(-.055, .105, 0)), an = R0['coscia' + n].a.clone().applyMatrix4(R0.anche.b.matrix), gi = this.gomito(an, pi, .445, .44, V(1, .2, lat * .30)); this.osso('coscia' + n, an, gi); this.osso('stinco' + n, gi, pi); this.osso('piede' + n, pi, pi.clone().add(V(.07, -.035, lat * .012)));
-      const G2 = this.guanti[i]; G2.quaternion.copy(G2.userData.q).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), this.polsoAng)); G2.children[2].visible = !!prima; });
+    const q = st.spinta || 0, k = 1 - q, l = st.l, t = (st.avvita || 0) * k, tt = Math.abs(t), e = (st.distende || 0) * k, dz = st.dondola || 0;
+    // in curva il pedale esterno scende: la gamba esterna si stende, quella interna si piega
+    const ped = -(st.giriP + 1.1 * t * Math.cos(st.giriP)); this.guarn.rotation.z = ped; this.pedali.forEach(p => { p.rotation.z = -ped; });
+    this.g.updateMatrixWorld(true); const inv = this.g.matrixWorld.clone().invert(), loc = (o, p) => o.localToWorld(p.clone()).applyMatrix4(inv), su = V(0, G.position.y, 0), R0 = this.ossa, gira = (v, a) => V(v.x * Math.cos(a) - v.y * Math.sin(a), v.y * Math.cos(a) + v.x * Math.sin(a), v.z);
+    // Posizione base: gambe quasi tese, talloni bassi, busto parallelo al terreno, gomiti larghi. l > 0 raccoglie le gambe: è il primo ammortizzatore.
+    // In curva (t, positivo a sinistra) il corpo si avvita: bacino verso l'esterno, spalle verso l'interno e parallele al terreno mentre la bici si piega sotto.
+    // In uscita (e) bacino e petto vanno avanti, nel verso del moto. In piedi a pedalare (q) il bacino va sopra la guarnitura.
+    const pieghe = -(st.pie - dz) * .72, bac = gira(V(-.43 * k - .27 * q - st.arretra * .7 - l * .16 + e * .10, .925 * k + .80 * q - l * .80 - tt * .03, 0), st.th * .45).add(su).add(V(0, 0, dz * .8 + t * .25));
+    const collo = bac.clone().add(gira(V(.555 * k + .47 * q, -.035 * k + .20 * q + l * .16, 0), st.th * (k * .92 + q * .6))).add(V(e * .03, 0, 0)); collo.z = dz * 1.25 + t * .10 - Math.sin(pieghe) * .03;
+    const lato = (giro, imb) => V(-Math.sin(giro), -Math.sin(imb), Math.cos(giro) * Math.cos(imb)).normalize(), hb = lato(t * .50, pieghe * .55), hs = lato(t * .62, pieghe);
+    // il collo non si allontana dal manubrio più di quanto arrivino le braccia
+    const mani = this.sterzo.localToWorld(this.mani[0].clone().add(this.mani[1]).multiplyScalar(.5)).applyMatrix4(inv), da = collo.clone().sub(mani), lon = Math.hypot(da.x, da.y), fino = .52 + e * .03, vic = .30; if (lon > fino || lon < vic) { const f = (lon > fino ? fino : vic) / lon; collo.x = mani.x + da.x * f; collo.y = mani.y + da.y * f; }
+    collo.y = Math.max(collo.y, mani.y + .235 - Math.min(.05, Math.max(0, l - .2) * .5)); // il petto non scende sul manubrio
+    const mezzo = bac.clone().lerp(collo, .32).add(V(-.012, .050 + l * .06, 0)), testa = collo.clone().add(gira(V(.135, .128, -t * .035), st.th * .5));
+    this.osso('anche', bac, mezzo, hb); this.osso('busto', mezzo, collo, hs); this.osso('testa', collo, testa.clone().add(V(.035, .072, 0))); this.nuca.position.copy(collo).lerp(testa, .35); this.casco.position.copy(testa); this.casco.rotation.set(st.pie * .8, (st.sguardo || 0) + t * .30, st.th * .45 + .07, 'YXZ');
+    ['s', 'd'].forEach((n, i) => { const lat = i ? 1 : -1, sp = R0['braccio' + n].a.clone().applyMatrix4(R0.busto.b.matrix), polso = V(-.098, .034, 0).applyQuaternion(this.guanti[i].quaternion).add(this.mani[i]); this.sterzo.localToWorld(polso).applyMatrix4(inv);
+      const go = this.gomito(sp, polso, .285, .275, V(-.10, .42 - Math.max(0, -lat * t) * .5, lat)), h = go.clone().sub(sp).cross(polso.clone().sub(go)).normalize(); this.osso('braccio' + n, sp, go, h); this.osso('avam' + n, go, polso, h);
+      const pi = loc(this.guarn, this.pedali[i ? 0 : 1].position).add(gira(V(-.088, .068 + q * .040, 0), st.th * .5)), an = R0['coscia' + n].a.clone().applyMatrix4(R0.anche.b.matrix), dl = an.clone().sub(pi), Lg = dl.length(); if (Lg > .868) an.copy(pi).addScaledVector(dl, .868 / Lg);
+      const gi = this.gomito(an, pi, .445, .44, V(1, .2, lat * (.30 - lat * t * .28))); this.osso('coscia' + n, an, gi); this.osso('stinco' + n, gi, pi); this.osso('piede' + n, pi, pi.clone().add(gira(V(.07, .020 - q * .055, lat * .012), st.th * .5)));
+      // dagli occhi: polsi aperti perché i gomiti sono larghi e alti; in curva il braccio interno si stende e quello esterno si apre di più
+      const G2 = this.guanti[i], largo = prima ? .23 + lat * t * (lat * t > 0 ? .10 : .30) : 0; G2.quaternion.copy(G2.userData.q).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), this.polsoAng - largo * (prima === 2 ? 1.2 : .9))).multiply(new THREE.Quaternion().setFromAxisAngle(SU, lat * largo)); G2.children[2].visible = !!prima; });
     this.abito.visible = this.casco.visible = this.nuca.visible = !prima; this.gambe.visible = !!prima; this.braccia.visible = prima === 2;
     this.testa = this.g.localToWorld(testa.clone());
   }
