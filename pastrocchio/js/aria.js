@@ -1,11 +1,11 @@
 // Aria intrappolata: si allaga d'aria il volume partendo dall'alto; ciò che resta asciutto è una tasca chiusa.
 import { CIOTOLA, LATO, ALTO, CY } from './materia.js';
 let S, solido, dim = '';
-export function tasche(dens, vx, vy, vz, sogliaHalf) {
+export function tasche(dens, vx, vy, vz, sogliaHalf, piatto) {
   const k = vx > 80 ? 2 : 1, X = vx / k | 0, Y = vy / k | 0, Z = vz / k | 0, N = X * Y * Z, h = LATO / X;
-  if (dim !== N + '') {
-    dim = N + ''; S = new Uint8Array(N); solido = new Uint8Array(N);
-    for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { const a = (x + 0.5) * h - LATO / 2, b = (y + 0.5) * ALTO / Y, c = (z + 0.5) * h - LATO / 2; if (b < CIOTOLA.orlo && Math.hypot(a, b - CY, c) > CIOTOLA.R - 0.007 || b < CIOTOLA.fondo + 0.005) solido[(z * Y + y) * X + x] = 1; }
+  if (dim !== N + '/' + piatto) {
+    dim = N + '/' + piatto; S = new Uint8Array(N); solido = new Uint8Array(N);
+    for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { const a = (x + 0.5) * h - LATO / 2, b = (y + 0.5) * ALTO / Y, c = (z + 0.5) * h - LATO / 2; if (!piatto && b < CIOTOLA.orlo && Math.hypot(a, b - CY, c) > CIOTOLA.R - 0.007 || b < CIOTOLA.fondo + 0.005) solido[(z * Y + y) * X + x] = 1; }
   }
   // 1 aria non ancora raggiunta, 0 il resto
   for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { const n = (z * Y + y) * X + x; S[n] = solido[n] ? 0 : dens[(z * k * vy + y * k) * vx + x * k] < sogliaHalf ? 1 : 0; }

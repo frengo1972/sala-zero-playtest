@@ -1,5 +1,5 @@
 // Riserva senza WebGPU: lo stesso metodo di sim-gpu.js su processore, con meno particelle e perline. Gira in un Worker.
-import { CIOTOLA, LATO, ALTO, CY, DITA, BOLLE, VOLUME_MAX, LIVELLI, legge } from './materia.js';
+import { CIOTOLA, LATO, ALTO, CY, DITA, BOLLE, PIANO, PALA, MAX_BRILLI, VOLUME_MAX, LIVELLI, legge } from './materia.js';
 
 const L = LIVELLI.cpu, NX = L.nx, NY = L.ny, NZ = L.nx, DX = LATO / NX, INV = 1 / DX, M = LATO / 2, PIENO = (DX / L.passo) ** 3;
 const VX = L.vx, VY = L.vy, VZ = L.vx, VINV = VX / LATO, VPIENO = (1 / VINV / L.passo) ** 3, CELLE = VX * VY * VZ;
@@ -8,22 +8,37 @@ const mezzo = (() => { const f = new Float32Array(1), i = new Int32Array(f.buffe
 
 const norma = (a, b, c) => Math.sqrt(a * a + b * b + c * c);
 
+// Sotto la spatola e tra le dita la pasta cede: resta dove la si porta.
+const cede = (dita, x, y, z) => {
+  let c = 0;
+  for (const d of dita) {
+    if (!d || d.modo < 1.1 || d.modo > 1.5 && d.modo < 4) continue;
+    let X = x - d.x, Y = y - d.y, Z = z - d.z; const pala = d.modo >= 4;
+    if (pala) { const an = (d.modo - 4) * 6.4, ca = Math.cos(an), sa = Math.sin(an), a = Math.min(PALA.mezza, Math.max(-PALA.mezza, X * ca + Z * sa)); X -= a * ca; Z -= a * sa; Y -= Math.min(PALA.alta, Math.max(0, Y)); }
+    const t = Math.min(1, Math.max(0, (Math.hypot(X, Y, Z) - d.r) / (pala ? 0.012 : 0.010))); c = Math.max(c, (pala ? 90 : 30) * (1 - t * t * (3 - 2 * t)));
+  }
+  return c;
+};
+
 export class SimCPU {
   constructor() {
     this.x = new Float32Array(MAX * 3); this.v = new Float32Array(MAX * 3); this.C = new Float32Array(MAX * 9); this.b = new Float32Array(MAX * 6);
     this.chim = new Float32Array(MAX); this.danno = new Float32Array(MAX); this.ro = new Float32Array(MAX); this.preso = new Float32Array(MAX); this.J = new Float32Array(MAX); this.col = new Float32Array(MAX * 4);
     this.g = new Float32Array(NX * NY * NZ * 4); this.e = new Float32Array(MAXC * 8);
-    this.vol = new Float32Array(CELLE * 6); this.tmp = new Float32Array(CELLE * 6);
-    // Nodi vicini o dentro il vetro: si calcolano una volta sola.
-    this.vetro = new Float32Array(NX * NY * NZ * 4);
+    this.tipo = new Uint8Array(MAX); this.brilla = false; this.vol = new Float32Array(CELLE * 6); this.tmp = new Float32Array(CELLE * 6);
+    this.base(0); this.vuota();
+  }
+  // Nodi vicini o dentro la superficie: si calcolano solo quando cambia.
+  base(piatto) {
+    this.piatto = piatto; this.vetro = new Float32Array(NX * NY * NZ * 4);
     for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++) {
       const n = ((i * NY + j) * NZ + k) * 4, X = i * DX - M, Y = j * DX, Z = k * DX - M, l = Math.hypot(X, Y - CY, Z), r = Math.hypot(X, Z), w = this.vetro;
-      if (Y < CIOTOLA.orlo && l > CIOTOLA.R) { w[n] = -X / l; w[n + 1] = -(Y - CY) / l; w[n + 2] = -Z / l; w[n + 3] = 1; }
+      if (piatto) { if (Y <= PIANO.y) { w[n + 1] = 1; w[n + 3] = 1; } else if (r > PIANO.r - 0.002) { w[n] = -X / r; w[n + 2] = -Z / r; w[n + 3] = 3; } }
+      else if (Y < CIOTOLA.orlo && l > CIOTOLA.R) { w[n] = -X / l; w[n + 1] = -(Y - CY) / l; w[n + 2] = -Z / l; w[n + 3] = 1; }
       else if (Y >= CIOTOLA.orlo && r > 0.0835) { w[n] = -X / r; w[n + 2] = -Z / r; w[n + 3] = 2; }
     }
-    this.vuota();
   }
-  vuota() { this.n = 0; this.m = BOLLE; this.e.fill(0); this.g.fill(0); }
+  vuota() { this.brilla = false; this.tipo.fill(0); this.n = 0; this.m = BOLLE; this.e.fill(0); this.g.fill(0); }
   aggiungi(lista) {
     const k = Math.min(lista.length, MAX - this.n);
     for (let i = 0; i < k; i++) {
@@ -34,6 +49,8 @@ export class SimCPU {
   }
   perlina(x, y, z, r) { if (this.m < MAXC) this.e.set([x, y, z, r, 0, -0.3, 0, 0], this.m++ * 8); }
   bolla(k, x, y, z, r) { this.e.set([x, y, z, r, 0, 0, 0, 1], k * 8); }
+  brillantini(x, y, z, r, tipo, quota) { this.brilla = true; for (let i = 0; i < this.n; i++) { const l2 = ((this.x[i * 3] - x) ** 2 + (2.6 * (this.x[i * 3 + 1] - y)) ** 2 + (this.x[i * 3 + 2] - z) ** 2) / (r * r); if (l2 < 1 && !this.tipo[i] && Math.random() < quota * (1 - l2)) this.tipo[i] = tipo; } }
+  elencaBrilli() { if (!this.brilla) return null; const o = []; for (let i = 0; i < this.n && o.length < MAX_BRILLI * 4; i++) if (this.tipo[i]) o.push(this.x[i * 3], this.x[i * 3 + 1], this.x[i * 3 + 2], i * 8 + this.tipo[i]); return new Float32Array(o); }
   goccia(x, y, z, r, chim, col, forza = 1) {
     r = Math.max(r, 0.008);
     for (let i = 0; i < this.n; i++) {
@@ -88,10 +105,13 @@ export class SimCPU {
         if (d.modo < 1.5) {
           const a = Math.min(0.09, Math.max(0, qy * ay + qz * az)), dx = qx, dy = qy - ay * a, dz = qz - az * a, l = norma(dx, dy, dz);
           if (l < d.r) { const nx = l > 1e-5 ? dx / l : 0, ny = l > 1e-5 ? dy / l : -1, nz = l > 1e-5 ? dz / l : 0; let rx = vx - d.vx, ry = vy - d.vy, rz = vz - d.vz; const vn = rx * nx + ry * ny + rz * nz; const vt = Math.max(0, vn); rx = (rx - nx * vn) * (1 - attD) + nx * vt; ry = (ry - ny * vn) * (1 - attD) + ny * vt; rz = (rz - nz * vn) * (1 - attD) + nz * vt; vx = rx + d.vx; vy = ry + d.vy; vz = rz + d.vz; this.fd[f] += norma(vx - ox, vy - oy, vz - oz) * m; }
+        } else if (d.modo >= 4) {
+          const an = (d.modo - 4) * 6.4, ca = Math.cos(an), sa = Math.sin(an), a = Math.min(PALA.mezza, Math.max(-PALA.mezza, qx * ca + qz * sa)), dx = qx - ca * a, dy = qy - Math.min(PALA.alta, Math.max(0, qy)), dz = qz - sa * a, l = norma(dx, dy, dz);
+          if (l < d.r) { const nx = l > 1e-5 ? dx / l : 0, ny = l > 1e-5 ? dy / l : -1, nz = l > 1e-5 ? dz / l : 0, z = 1 - Math.min(1, h * 45); const rx = vx - d.vx, ry = vy - d.vy, rz = vz - d.vz, vn = rx * nx + ry * ny + rz * nz, vt = Math.max(0, vn); vx = (rx - nx * vn) * z + nx * vt + d.vx; vy = (ry - ny * vn) * z + ny * vt + d.vy; vz = (rz - nz * vn) * z + nz * vt + d.vz; this.fd[f] += norma(vx - ox, vy - oy, vz - oz) * m; }
         } else { const l2 = (qx * qx + qy * qy + qz * qz) / (d.r * d.r); if (l2 < 1) { const w = Math.min(1, (1 - l2) * h * 900); vx += (d.vx - vx) * w; vy += (d.vy - vy) * w; vz += (d.vz - vz) * w; this.fd[f] += norma(vx - ox, vy - oy, vz - oz) * m; } }
       }
       const tipo = vetro[n + 3];
-      if (tipo) { const a = vetro[n], b = vetro[n + 1], c = vetro[n + 2], vn = vx * a + vy * b + vz * c; if (tipo === 1) { const q = 1 - attrito, vv = Math.max(0, vn); vx = (vx - a * vn) * q + a * vv; vy = (vy - b * vn) * q + b * vv; vz = (vz - c * vn) * q + c * vv; } else if (vn < 0.02) { vx += a * (0.02 - vn); vz += c * (0.02 - vn); } }
+      if (tipo) { const a = vetro[n], b = vetro[n + 1], c = vetro[n + 2], vn = vx * a + vy * b + vz * c; if (tipo === 1) { const q = 1 - attrito, vv = Math.max(0, vn); vx = (vx - a * vn) * q + a * vv; vy = (vy - b * vn) * q + b * vv; vz = (vz - c * vn) * q + c * vv; } else if (tipo === 3) { if (vn < 0) { vx -= a * vn; vz -= c * vn; } } else if (vn < 0.02) { vx += a * (0.02 - vn); vz += c * (0.02 - vn); } }
       if (j < 2 && vy < 0) vy = 0; if (j > NY - 3 && vy > 0) vy = 0;
       const l = norma(vx, vy, vz); if (l > vm) { vx *= vm / l; vy *= vm / l; vz *= vm / l; }
       g[n] = vx; g[n + 1] = vy; g[n + 2] = vz;
@@ -107,15 +127,15 @@ export class SimCPU {
         r += g[n + 3] * pe; vx += X; vy += Y; vz += Z; a0 += X * dx; a1 += Y * dx; a2 += Z * dx; b0 += X * dy; b1 += Y * dy; b2 += Z * dy; c0 += X * dz; c1 += Y * dz; c2 += Z * dz;
       } }
       C[c] = a0 *= H; C[c + 1] = a1 *= H; C[c + 2] = a2 *= H; C[c + 3] = b0 *= H; C[c + 4] = b1 *= H; C[c + 5] = b2 *= H; C[c + 6] = c0 *= H; C[c + 7] = c1 *= H; C[c + 8] = c2 *= H;
-      for (let f = 0; f < dita.length; f++) { const q = dita[f]; if (q.modo > 2.5 && this.preso[p] < 1) { const l2 = ((x[o] - q.x - q.vx * tempo) ** 2 + (x[o + 1] - q.y - q.vy * tempo) ** 2 + (x[o + 2] - q.z - q.vz * tempo) ** 2) / (q.r * q.r); if (l2 < 1) this.preso[p] = f + 1 + 0.98 * (1 - l2); } }
-      if (this.preso[p] >= 1) { const f = Math.floor(this.preso[p]) - 1, q = dita[f]; if (!q || q.modo < 1.5) this.preso[p] = 0; else { const w = Math.min(1, 3 * (this.preso[p] % 1)) * Math.min(1, h * 600); vx += (q.vx - vx) * w; vy += (q.vy - vy) * w; vz += (q.vz - vz) * w; } }
+      for (let f = 0; f < dita.length; f++) { const q = dita[f]; if (q.modo > 2.5 && q.modo < 3.5 && this.preso[p] < 1) { const l2 = ((x[o] - q.x - q.vx * tempo) ** 2 + (x[o + 1] - q.y - q.vy * tempo) ** 2 + (x[o + 2] - q.z - q.vz * tempo) ** 2) / (q.r * q.r); if (l2 < 1) this.preso[p] = f + 1 + 0.98 * (1 - l2); } }
+      if (this.preso[p] >= 1) { const f = Math.floor(this.preso[p]) - 1, q = dita[f]; if (!q || q.modo < 1.5 || q.modo >= 4) this.preso[p] = 0; else { const w = Math.min(1, 3 * (this.preso[p] % 1)) * Math.min(1, h * 600); vx += (q.vx - vx) * w; vy += (q.vy - vy) * w; vz += (q.vz - vz) * w; } }
       v[o] = vx; v[o + 1] = vy; v[o + 2] = vz; ro[p] = r;
       x[o] = Math.min(M - lo, Math.max(lo - M, x[o] + vx * h)); x[o + 1] = Math.min(ALTO - lo, Math.max(lo, x[o + 1] + vy * h)); x[o + 2] = Math.min(M - lo, Math.max(lo - M, x[o + 2] + vz * h));
       const tr = (a0 + b1 + c2) / 3, gr = Math.sqrt(a0 * a0 + a1 * a1 + a2 * a2 + b0 * b0 + b1 * b1 + b2 * b2 + c0 * c0 + c1 * c1 + c2 * c2) * h, z = (gr > 0.25 ? 0.25 / gr : 1) * h;
       this.J[p] = Math.min(0.5, Math.max(0, (this.J[p] + (1 + this.J[p]) * tr * 3 * h) * Math.exp(-h / 0.3)));
       // righe della matrice L
       const l00 = (a0 - tr) * z, l10 = a1 * z, l20 = a2 * z, l01 = b0 * z, l11 = (b1 - tr) * z, l21 = b2 * z, l02 = c0 * z, l12 = c1 * z, l22 = (c2 - tr) * z;
-      const X = b[d], Y = b[d + 1], Z = b[d + 2], xy = b[d + 3], xz = b[d + 4], yz = b[d + 5], l = legge(chim[p]), q = Math.exp(-h / l.tau);
+      const X = b[d], Y = b[d + 1], Z = b[d + 2], xy = b[d + 3], xz = b[d + 4], yz = b[d + 5], l = legge(chim[p]), q = Math.exp(-h * (1 / l.tau + cede(dita, x[o], x[o + 1], x[o + 2])));
       let bx = 1 + (X + 2 * (l00 * X + l01 * xy + l02 * xz) - 1) * q, by = 1 + (Y + 2 * (l10 * xy + l11 * Y + l12 * yz) - 1) * q, bz = 1 + (Z + 2 * (l20 * xz + l21 * yz + l22 * Z) - 1) * q;
       let bxy = (xy + l00 * xy + l01 * Y + l02 * yz + l10 * X + l11 * xy + l12 * xz) * q, bxz = (xz + l00 * xz + l01 * yz + l02 * Z + l20 * X + l21 * xy + l22 * xz) * q, byz = (yz + l10 * xz + l11 * yz + l12 * Z + l20 * xy + l21 * Y + l22 * yz) * q;
       const det = bx * (by * bz - byz * byz) - bxy * (bxy * bz - byz * bxz) + bxz * (bxy * byz - by * bxz);
@@ -134,7 +154,7 @@ export class SimCPU {
       for (let a = 0; a < 3; a++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) { const n = base + ((a * NY + j) * NZ + k) * 4, pe = w[a] * w[3 + j] * w[6 + k]; vx += g[n] * pe; vy += g[n + 1] * pe; vz += g[n + 2] * pe; ro += g[n + 3] * pe; }
       if (i < BOLLE) { vy += Math.min(0.05, 2.2 * r * r * 9810 / (9 * Math.max(0.3, 1000 * u.spinta))); e[o + 7] = ro / PIENO; }
       e[o + 4] = vx; e[o + 5] = vy; e[o + 6] = vz; e[o] += vx * h; e[o + 1] += vy * h; e[o + 2] += vz * h;
-      const l = norma(e[o], e[o + 1] - CY, e[o + 2]); if (e[o + 1] < CIOTOLA.orlo && l > CIOTOLA.R - r) { const f = (CIOTOLA.R - r) / l; e[o] *= f; e[o + 1] = CY + (e[o + 1] - CY) * f; e[o + 2] *= f; }
+      const l = norma(e[o], e[o + 1] - CY, e[o + 2]); if (this.piatto) { e[o + 1] = Math.max(e[o + 1], PIANO.y + r); const z = Math.hypot(e[o], e[o + 2]), R = PIANO.r - r; if (z > R) { e[o] *= R / z; e[o + 2] *= R / z; } } else if (e[o + 1] < CIOTOLA.orlo && l > CIOTOLA.R - r) { const f = (CIOTOLA.R - r) / l; e[o] *= f; e[o + 1] = CY + (e[o + 1] - CY) * f; e[o + 2] *= f; }
       for (let k = 0; k < 3; k++) e[o + k] = Math.min((k === 1 ? ALTO : M) - lo, Math.max(k === 1 ? lo : lo - M, e[o + k]));
     }
     g.fill(0);
@@ -178,6 +198,8 @@ export class SimCPUPagina {
   aggiungi(l) { const k = Math.min(l.length, this.max - this.n); if (k > 0) { this.n += k; this.manda('aggiungi', l.slice(0, k)); } return Math.max(0, k); }
   perlina(x, y, z, r) { if (this.m >= this.maxCorpi) return -1; this.manda('perlina', x, y, z, r); return this.m++; }
   bolla(...a) { this.manda('bolla', ...a); }
+  brillantini(...a) { this.manda('brillantini', ...a); }
+  set piatto(v) { this.manda('base', v); }
   goccia(...a) { this.manda('goccia', ...a); }
   passo(dt, dita, ricevi) { if (this.occupato) return false; this.occupato = true; this.ricevi = ricevi; this.manda('passo', dt, dita, { carica: this.carica, colla: this.colla ?? 1, scambio: this.scambio ?? 0.03, spinta: this.spinta ?? 0.4 }, this.epoca); return true; }
   distruggi() { this.w.terminate(); }

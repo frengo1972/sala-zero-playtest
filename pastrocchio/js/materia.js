@@ -4,6 +4,9 @@ export const LATO = 0.192, ALTO = 0.144;
 export const CY = CIOTOLA.fondo + CIOTOLA.R;
 export const DITA = 4, BOLLE = 32;                  // le prime BOLLE voci dell'elenco dei corpi sono bolle d'aria, poi le perline
 export const RAGGIO_PERLINA = 0.0024;
+export const PIANO = { y: 0.009, r: 0.0885 };          // superficie piana: quota e raggio utile
+export const PALA = { mezza: 0.031, r: 0.006, alta: 0.03 }; // spatola: mezza larghezza, raggio del bordo, altezza
+export const MAX_BRILLI = 4096;                     // brillantini e pagliuzze disegnati
 export const VOLUME_MAX = 330e-6;                   // slime, in metri cubi
 
 const liscio = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };

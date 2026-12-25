@@ -1,8 +1,8 @@
 import { creaGL, programma, VS_PIENO, seContestoPerso } from './motore/gl.js';
 import { Luce } from './motore/luce.js';
 import { Qualita } from './motore/qualita.js';
-import { SFERE_V, SFERE_F, SCENA_F, FINALE, mappaStudio, LATO_STUDIO, STRATI_STUDIO } from './shader.js';
-import { CIOTOLA, LATO, ALTO } from './materia.js';
+import { LAMINE_V, LAMINE_F, SFERE_V, SFERE_F, SCENA_F, FINALE, mappaStudio, LATO_STUDIO, STRATI_STUDIO } from './shader.js';
+import { CIOTOLA, LATO, ALTO, MAX_BRILLI } from './materia.js';
 import { MAX_FILI } from './fili.js';
 
 const norma = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, croce = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], punto = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -13,13 +13,13 @@ export class Scena {
     this.tela = tela; const c = creaGL(tela); if (!c) throw new Error('WebGL2 assente');
     this.gl = c.gl; this.c = c; this.q = new Qualita(c.gl, { min: 0.4, max: Math.min(1.5, devicePixelRatio || 1), inizio: Math.min(1, devicePixelRatio || 1) });
     this.iso = 0.34; this.cima = 0.05; this.tinte = new Uint8Array(4 * 4096); this.nCorpi = 0; this.zoom = 1;
-    this.A = new Float32Array(MAX_FILI * 4); this.B = new Float32Array(MAX_FILI * 4); this.nFili = 0; this.goccia = [0, 0, 0, 0]; this.gocciaT = [1, 1, 1, 1];
+    this.A = new Float32Array(MAX_FILI * 4); this.B = new Float32Array(MAX_FILI * 4); this.nFili = 0; this.goccia = [0, 0, 0, 0]; this.gocciaT = [1, 1, 1, 1]; this.piatto = false; this.pala = [0, 0, 0, 0]; this.palaOn = 0; this.nBrilli = 0;
     this.prepara();
     seContestoPerso(tela, () => { this.persa = true; }, () => { this.persa = false; this.vol = null; this.prepara(); this.q = new Qualita(this.gl, { min: 0.4, max: this.q.max }); if (this.ultimo) this.carica(this.ultimo); });
   }
   prepara() {
     const { gl } = this;
-    this.pS = programma(gl, SFERE_V, SFERE_F, 'sfere'); this.pC = programma(gl, VS_PIENO, SCENA_F, 'scena'); this.luce = new Luce(this.c, { finale: FINALE, liscio: true, livelli: 5 });
+    this.pS = programma(gl, SFERE_V, SFERE_F, 'sfere'); this.pL = programma(gl, LAMINE_V, LAMINE_F, 'lamine'); this.pC = programma(gl, VS_PIENO, SCENA_F, 'scena'); this.luce = new Luce(this.c, { finale: FINALE, liscio: true, livelli: 5 });
     this.studio = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, this.studio); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.R11F_G11F_B10F, LATO_STUDIO, LATO_STUDIO, STRATI_STUDIO, 0, gl.RGB, gl.FLOAT, this.mappa ||= mappaStudio());
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
@@ -27,9 +27,10 @@ export class Scena {
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bC); gl.bufferData(gl.ARRAY_BUFFER, 4096 * 32, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(0, 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bT); gl.bufferData(gl.ARRAY_BUFFER, this.tinte, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.vertexAttribDivisor(1, 1);
+    this.vaoL = gl.createVertexArray(); this.bL = gl.createBuffer(); gl.bindVertexArray(this.vaoL); gl.bindBuffer(gl.ARRAY_BUFFER, this.bL); gl.bufferData(gl.ARRAY_BUFFER, MAX_BRILLI * 16, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(0, 1);
     gl.bindVertexArray(null); this.sf = null;
   }
-  tinta(i, r, g, b, tipo) { this.tinte.set([r * 255, g * 255, b * 255, tipo ? 255 : 0], i * 4); this.tinteNuove = true; }
+  tinta(i, r, g, b, tipo) { this.tinte.set([r * 255, g * 255, b * 255, tipo * 255], i * 4); this.tinteNuove = true; }
   // Riceve il volume della simulazione. Gli array valgono solo durante la chiamata: ciò che serve dopo si copia.
   carica(r) {
     const { gl } = this; if (this.persa) return;
@@ -44,6 +45,7 @@ export class Scena {
     if (this.campiona) { const p = this.campiona, i = ((Math.floor((p.z / LATO + 0.5) * r.vz) * r.vy + Math.floor(p.y / ALTO * r.vy)) * r.vx + Math.floor((p.x / LATO + 0.5) * r.vx)) * 4; this.coloreFili = [...r.colore.subarray(i, i + 4)].map(v => v / 255); this.campiona = null; }
     this.dens.set(r.densita); this.nCorpi = r.m; this.corpi = r.corpi.slice(0, r.m * 8); this.n = r.n; this.cima = Math.min(ALTO - 0.002, (r.stat.cima || 0.05) + 0.012);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bC); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.corpi);
+    this.nBrilli = r.brilli ? r.brilli.length / 4 : 0; if (this.nBrilli) { gl.bindBuffer(gl.ARRAY_BUFFER, this.bL); gl.bufferSubData(gl.ARRAY_BUFFER, 0, r.brilli); }
   }
   // Densità sul processore, per sapere dove il dito tocca lo slime.
   densita(x, y, z) {
@@ -53,8 +55,9 @@ export class Scena {
   }
   camera(w, h) {
     // La ciotola occupa sempre la larghezza o l'altezza disponibile; in verticale resta spazio per tirare verso l'alto.
-    const asp = w / h, alt = asp < 1 ? 1.02 : 0.93, tan = Math.tan(0.27), mira = [0, asp < 1 ? 0.036 : 0.038, 0], dir = norma([0, alt, 0.92]);
-    const dist = Math.max(0.093 / (tan * asp) + 0.05, 0.088 / tan) / this.zoom;
+    const asp = w / h, alt = asp < 1 ? 2.0 : 0.93, // in verticale si guarda più dall'alto: la ciotola riempie lo schermo
+      tan = Math.tan(0.27), mira = [0, asp < 1 ? 0.036 : 0.038, asp < 1 ? 0.012 : 0], dir = norma([0, alt, 0.92]);
+    const dist = Math.max((asp < 1 ? 0.083 : 0.093) / (tan * asp) + 0.05, 0.088 / tan) / this.zoom;
     const o = mira.map((m, i) => m + dir[i] * dist), av = dir.map(x => -x), dx = norma(croce(av, [0, 1, 0])), su = croce(dx, av), n = 0.05, f = 3;
     const P = [1 / (tan * asp), 0, 0, 0, 0, 1 / tan, 0, 0, 0, 0, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0];
     const V = [dx[0], su[0], -av[0], 0, dx[1], su[1], -av[1], 0, dx[2], su[2], -av[2], 0, -punto(dx, o), -punto(su, o), punto(av, o), 1], M = new Float32Array(16);
@@ -84,8 +87,9 @@ export class Scena {
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sf.fb); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (this.nCorpi) { gl.bindVertexArray(this.vao); if (this.tinteNuove) { gl.bindBuffer(gl.ARRAY_BUFFER, this.bT); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.tinte); this.tinteNuove = false; } this.pS.usa({ uVP: c.VP, uDx: c.dx, uSu: c.su, uAv: c.av, uOcchio: c.o }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nCorpi); }
+    if (this.nBrilli) { gl.bindVertexArray(this.vaoL); this.pL.usa({ uVP: c.VP, uOcchio: c.o, uMin: c.campo[1] * 1.5 / h }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nBrilli); }
     gl.disable(gl.DEPTH_TEST); this.luce.scena(w, h); gl.bindVertexArray(this.vuoto); const v = this.vol;
-    this.pC.usa({ uOcchio: c.o, uDx: c.dx, uSu: c.su, uAv: c.av, uCampo: c.campo, uPx: [1 / w, 1 / h], uTempo: tempo, uIso: this.iso, uPassi: 62, uCima: this.cima, uPieno: this.n ? 1 : 0, uCella: [LATO / v.vx, ALTO / v.vy, LATO / v.vz], uDens: { tex: v.d }, uCol: { tex: v.c }, uSf0: { tex: this.sf.a }, uSf1: { tex: this.sf.b }, uFA: this.A, uFB: this.B, uNF: this.nFili, uUno: 1, uStudio: { tex: this.studio }, uFm: Math.hypot(...c.o) * c.campo[1] * 1.3 / h, uFCol: this.coloreFili || [0, 0, 0, 0], uGoccia: this.goccia, uGocciaT: this.gocciaT });
+    this.pC.usa({ uOcchio: c.o, uDx: c.dx, uSu: c.su, uAv: c.av, uCampo: c.campo, uPx: [1 / w, 1 / h], uTempo: tempo, uIso: this.iso, uPassi: 62, uCima: this.cima, uPieno: this.n ? 1 : 0, uCella: [LATO / v.vx, ALTO / v.vy, LATO / v.vz], uDens: { tex: v.d }, uCol: { tex: v.c }, uSf0: { tex: this.sf.a }, uSf1: { tex: this.sf.b }, uFA: this.A, uFB: this.B, uNF: this.nFili, uUno: 1, uPiatto: this.piatto ? 1 : 0, uPala: this.pala, uPalaOn: this.palaOn, uStudio: { tex: this.studio }, uFm: Math.hypot(...c.o) * c.campo[1] * 1.3 / h, uFCol: this.coloreFili || [0, 0, 0, 0], uGoccia: this.goccia, uGocciaT: this.gocciaT });
     this.luce.pieno(); this.luce.mostra(W, H, { forza: 0.10, soglia: 1.1, grana: Math.floor(tempo * 60) }, { uVign: 0.5 }); this.q.fine();
   }
 }
