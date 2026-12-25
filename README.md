@@ -254,6 +254,12 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
 
+### Vulcani 3.0.0 · 25 dicembre 2026
+
+[Prova Vulcani](https://frengo1972.github.io/sala-zero-playtest/vulcani/?v=3.0.0) · origine 0470b67, candidata b11618a. Terreno da satellite, nube e lava calcolate, bocche e argini, tre sfide, posa lunga, notte con le città accese. Salvataggio `vulcani-v3-playtest`; le versioni precedenti non salvavano dati. Provare soprattutto la fluidità su telefono, il suono e la difficoltà delle sfide.
+
+**Prova automatica superata** · Chromium con WebGL2 via software, sugli stessi file della candidata. Avvio dal catalogo di prova e cambio vulcano a 390×844, 844×390 e 1280×720 con touch emulato, senza errori in console. Provate le 18 combinazioni di vulcano ed eruzione, le tre sfide vinte e perse, i tocchi, il ripristino della scheda grafica, il pulsante dei comandi sui tre formati. Della pagina pubblicata è stato controllato il testo. **Non verificati:** fluidità su schede grafiche e telefoni veri, audio a orecchio, iOS.
+
 ### Vulcani 2.0.0 · 25 dicembre 2026
 
 [Prova Vulcani 3D](https://frengo1972.github.io/sala-zero-playtest/vulcani/?v=2.0.0) · origine 407ce53, candidata f81603a. Provare cambio vulcano, camera a 360°, impatti, vista Bomba e Fronte, variazioni del vento e pausa.
