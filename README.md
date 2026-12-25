@@ -4,9 +4,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Creuza · 0.4.0
+### Creuza · 0.5.0
 
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.4.0) del 25 dicembre 2026, origine `c390432`, gioco `da607d1`. Sostituisce la 0.3.0. Discesa in bici a Genova, 2,1 km su strade reali ricostruite da dati aperti, con bici da montare. Nuova posizione in bici, casco integrale con maschera a specchio, respiro molto più basso e terreno più presente, pedalata di almeno 100 al minuto che smette di spingere fra 35 e 40 km/h. Provare posizione nelle visuali esterne, equilibrio fra respiro e terreno, pedalata, comandi e fluidità su telefono fisico. Serve WebGL2. Salvataggi compatibili.
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.5.0) del 25 dicembre 2026, origine `0596160`, gioco `f2a4ea2`. Sostituisce la 0.4.0. Due piste nuove nel bosco del Colle della Maddalena, a Torino: [Chiesetta](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.5.0&pista=chiesetta), 800 m con salti, e [11](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.5.0&pista=undici), 1,2 km di sentiero stretto. La pista si sceglie dal menu, con record separati. Provare somiglianza dei sentieri, aderenza su terra e foglie, salti, leggibilità del sentiero in velocità, comandi e fluidità su telefono fisico. Serve WebGL2. Salvataggi compatibili: il record precedente resta a Genova.
 
 Prova automatica: le tre bici completano la discesa senza cadute in 186–188 secondi; lasciando lo sterzo la piega contraria resta sotto 4 gradi; le sette paraboliche stanno all'esterno; il percorso dei menu è riprovato in formato 844×390 e i comandi nascosti in 390×844, 844×390 e 1280×720. La pagina pubblicata si avvia senza errori. Su scheda grafica Intel integrata, a 1920×1080, le misure di un fotogramma vanno da 15 a 56 millisecondi e non sono ancora stabili: la fluidità va controllata giocando. L'audio non è stato ascoltato.
 
