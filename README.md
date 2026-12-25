@@ -4,11 +4,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Vulcani 1.0.0 · 25 dicembre 2026
-
-[Prova Vulcani](https://frengo1972.github.io/sala-zero-playtest/vulcani/?v=1.0.0) · lab 6b435e8, candidata 82c7e35. Verificare cinque panorami, fenomeni, pausa, zoom e comandi nascosti. Nessun salvataggio.
-
-**Prova superata** · Chromium, desktop 1440×900 e touch emulato 390×844 e 844×390. Avvio dal catalogo di prova e diretto, cinque panorami, cambi di fenomeno, ripartenza, pausa, comandi nascosti e ripristinati, velocità e zoom. Nessun errore applicativo osservato. Sessione libera senza fine, classifica o dati salvati. Fonti e licenze in Fisica e CREDITI.md. Confrontati i nove file della candidata. Prestazioni su telefono fisico da confermare.
 
 ### Buco nero condiviso · 24 dicembre 2026
 
@@ -258,6 +253,14 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Partita nuova, salvataggio, ripresa e compatibilità dichiarata con la versione precedente.
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
+
+### Vulcani 1.0.0 · 25 dicembre 2026
+
+[Prova Vulcani](https://frengo1972.github.io/sala-zero-playtest/vulcani/?v=1.0.0) · lab 6b435e8, candidata 82c7e35. Verificare cinque panorami, fenomeni, pausa, zoom e comandi nascosti. Nessun salvataggio.
+
+**Prova superata** · Chromium, desktop 1440×900 e touch emulato 390×844 e 844×390. Avvio dal catalogo di prova e diretto, cinque panorami, cambi di fenomeno, ripartenza, pausa, comandi nascosti e ripristinati, velocità e zoom. Nessun errore applicativo osservato. Sessione libera senza fine, classifica o dati salvati. Fonti e licenze in Fisica e CREDITI.md. Confrontati i nove file della candidata. Prestazioni su telefono fisico da confermare.
+
+[Rilasciata su Sala Zero](https://frengo1972.github.io/sala-zero/vulcani/?v=1.0.0) il 25 dicembre 2026 con commit 23c55d8.
 
 ### Atlante cosmico 0.1.10 · rilasciata (15 dicembre 2026)
 
