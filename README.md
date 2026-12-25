@@ -4,9 +4,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Creuza · 0.5.0
+### Creuza · 0.6.0
 
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.5.0) del 25 dicembre 2026, origine `916e031`, gioco `c09d93f`. Sostituisce la 0.4.0. Due piste nuove nel bosco del Colle della Maddalena, a Torino: [Chiesetta](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.5.0&pista=chiesetta), 800 m con salti, e [11](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.5.0&pista=undici), 1,2 km di sentiero stretto. La pista si sceglie dal menu, con record separati. Provare somiglianza dei sentieri, aderenza su terra e foglie, salti, leggibilità del sentiero in velocità, comandi e fluidità su telefono fisico. Serve WebGL2. Salvataggi compatibili: il record precedente resta a Genova.
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.6.0) del 25 dicembre 2026, origine `4f0db4b`, gioco `0d30c36`. Sostituisce la 0.5.0. Nuova posizione in sella: gambe quasi tese, talloni bassi, busto parallelo al terreno, gomiti larghi. In curva il corpo si abbassa e si avvita, in uscita si distende e spinge la bici; gambe e braccia assorbono i colpi prima delle sospensioni. Piste: Genova, [Chiesetta](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.6.0&pista=chiesetta) e [11](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.6.0&pista=undici). Provare postura nelle viste da dietro e da bordo strada, spinta in uscita di curva, salti, aderenza su terra e foglie, comandi e fluidità su telefono fisico. Serve WebGL2. Salvataggi compatibili; i record precedenti sono stati fatti senza la spinta in uscita.
 
 Prova automatica: le tre bici completano la discesa senza cadute in 186–188 secondi; lasciando lo sterzo la piega contraria resta sotto 4 gradi; le sette paraboliche stanno all'esterno; il percorso dei menu è riprovato in formato 844×390 e i comandi nascosti in 390×844, 844×390 e 1280×720. La pagina pubblicata si avvia senza errori. Su scheda grafica Intel integrata, a 1920×1080, le misure di un fotogramma vanno da 15 a 56 millisecondi e non sono ancora stabili: la fluidità va controllata giocando. L'audio non è stato ascoltato.
 
