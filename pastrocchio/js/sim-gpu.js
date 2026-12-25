@@ -1,0 +1,301 @@
+// Slime viscoelastico in 3D sulla scheda grafica: MLS-MPM con particelle che ricordano la deformazione elastica (Maxwell).
+// Ogni particella: posizione e dose di attivatore, velocità e danno, matrice affine, deformazione b, pigmenti.
+// Il risultato è un volume di densità e colore, uguale a quello della riserva su processore.
+import { CIOTOLA, LATO, ALTO, CY, DITA, BOLLE, RAGGIO_PERLINA, VOLUME_MAX, LEGGE_WGSL, LIVELLI } from './materia.js';
+
+const f = x => { const s = String(x); return /[.e]/.test(s) ? s : s + '.'; };
+const COMUNE = L => `
+struct P{x:vec3f,chim:f32,v:vec3f,danno:f32,c0:vec3f,ro:f32,c1:vec3f,i0:f32,c2:vec3f,i1:f32,bd:vec3f,i2:f32,bo:vec3f,i3:f32,col:vec4f}
+struct E{x:vec3f,r:f32,v:vec3f,urto:f32}
+struct Dito{p:vec3f,r:f32,v:vec3f,modo:f32}
+struct U{n:u32,m:u32,dt:f32,carica:f32,colla:f32,tempo:f32,scambio:f32,spinta:f32,dita:array<Dito,${DITA}>}
+const NX=${L.nx};const NY=${L.ny};const NZ=${L.nx};const DX=${f(LATO / L.nx)};const INV=${f(L.nx / LATO)};
+const VX=${L.vx};const VY=${L.vy};const VZ=${L.vx};const VINV=${f(L.vx / LATO)};
+const PIENO=${f((LATO / L.nx / L.passo) ** 3)};const VPIENO=${f((LATO / L.vx / L.passo) ** 3)};const PASSO=${f(L.passo)};
+const KP=${f(L.k ?? 2.2)};const COES=${f(L.coes ?? 0.8)};const KT=${f(L.kt ?? 1.8)};const TJ=${f(L.tj ?? 0.3)};const IND=${f(L.ind ?? 0.12)};const FIS=1048576.;const MEZZO=${f(LATO / 2)};const ALTO=${f(ALTO)};
+fn nodo(i:vec3i)->u32{return u32((i.x*NY+i.y)*NZ+i.z);}
+fn cella(i:vec3i)->u32{return u32((i.z*VY+i.y)*VX+i.x);}
+fn pesi(fx:vec3f)->array<vec3f,3>{return array<vec3f,3>(.5*(1.5-fx)*(1.5-fx),.75-(fx-1.)*(fx-1.),.5*(fx-.5)*(fx-.5));}
+fn dentro(x:vec3f)->vec3f{return clamp(x,vec3f(DX*2.1-MEZZO,DX*2.1,DX*2.1-MEZZO),vec3f(MEZZO-DX*2.1,ALTO-DX*2.1,MEZZO-DX*2.1));}
+@group(0) @binding(0) var<uniform> u:U;
+`;
+const P2G = L => COMUNE(L) + LEGGE_WGSL + `
+@group(0) @binding(1) var<storage,read> p:array<P>;
+@group(0) @binding(2) var<storage,read_write> g:array<atomic<i32>>;
+@group(0) @binding(3) var<storage,read> e:array<E>;
+fn versa(x:vec3f,m:f32,mv:vec3f,A:mat3x3f){
+ let q=(x+vec3f(MEZZO,0.,MEZZO))*INV;let b=vec3i(floor(q-.5));let w=pesi(q-vec3f(b));
+ for(var i=0;i<3;i++){for(var j=0;j<3;j++){for(var k=0;k<3;k++){
+  let d=vec3i(i,j,k);let pe=w[i].x*w[j].y*w[k].z;let dp=(vec3f(b+d)-q)*DX;let a=nodo(b+d)*4u;
+  let mo=(mv+A*dp)*pe;
+  atomicAdd(&g[a],i32(mo.x*FIS));atomicAdd(&g[a+1u],i32(mo.y*FIS));atomicAdd(&g[a+2u],i32(mo.z*FIS));atomicAdd(&g[a+3u],i32(pe*m*FIS));
+ }}}}
+// Sotto la densità piena c'è coesione: tiene uniti i fili e arrotonda la superficie.
+fn press(ro:f32,x:f32)->f32{let r=ro/PIENO;if(r<1.){return -COES*(.12+.88*smoothstep(0.,.7,x))*(1.-r)*r*r;}return KP*min(r-1.,.6);}
+@compute @workgroup_size(64) fn slime(@builtin(global_invocation_id) id:vec3u){
+ if(id.x>=u.n){return;}
+ let a=p[id.x];let l=legge(a.chim);
+ let G=l.x*(1.+2.5*u.carica+6.*u.carica*u.carica)*(1.-.85*a.danno)*(1.+IND*max(0.,a.bd.x+a.bd.y+a.bd.z-3.));
+ let t=(a.bd.x+a.bd.y+a.bd.z)/3.;let pr=press(a.ro,a.chim)-KT*a.i1*(1.-.8*a.danno);
+ let S=mat3x3f(vec3f(a.bd.x-t,a.bo.x,a.bo.y)*G-vec3f(pr,0.,0.),vec3f(a.bo.x,a.bd.y-t,a.bo.z)*G-vec3f(0.,pr,0.),vec3f(a.bo.y,a.bo.z,a.bd.z-t)*G-vec3f(0.,0.,pr));
+ versa(a.x,1.,a.v,mat3x3f(a.c0,a.c1,a.c2)-S*(u.dt*4.*INV*INV));
+}
+@compute @workgroup_size(64) fn corpi(@builtin(global_invocation_id) id:vec3u){
+ if(id.x>=u.m){return;}
+ let a=e[id.x];if(a.r<=0.){return;}
+ // Una perlina o una bolla occupa il volume di molte particelle: lo sposta, e sente la stessa pressione.
+ let m=min(26.,4.18879*a.r*a.r*a.r/(PASSO*PASSO*PASSO));
+ versa(a.x,m,a.v*m,mat3x3f(vec3f(0.),vec3f(0.),vec3f(0.)));
+}`;
+const GRIGLIA = L => COMUNE(L) + `
+@group(0) @binding(1) var<storage,read_write> g:array<atomic<i32>>;
+@group(0) @binding(2) var<storage,read_write> gv:array<vec4f>;
+@group(0) @binding(3) var<storage,read_write> s:array<atomic<i32>>;
+@group(0) @binding(4) var<storage,read> e:array<E>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3u){
+ let n=id.x+id.y*65535u*64u;if(n>=u32(NX*NY*NZ)){return;}
+ let m=f32(atomicExchange(&g[n*4u+3u],0))/FIS;
+ let mo=vec3f(f32(atomicExchange(&g[n*4u],0)),f32(atomicExchange(&g[n*4u+1u],0)),f32(atomicExchange(&g[n*4u+2u],0)))/FIS;
+ if(m<=1e-5){gv[n]=vec4f(0.);return;}
+ var v=mo/m;v.y-=9.81*u.dt;
+ let i=vec3i(i32(n)/(NY*NZ),(i32(n)/NZ)%NY,i32(n)%NZ);let x=vec3f(i)*DX-vec3f(MEZZO,0.,MEZZO);
+ for(var k=0u;k<${BOLLE}u;k++){ // l'aria chiusa non si comprime: spinge via lo slime
+  let b=e[k];let d=x-b.x;let l=length(d);
+  if(b.r>.0025&&l<b.r+DX*.3&&l>1e-6){let q=d/l;let vn=dot(v-b.v,q);let fuori=.12*(1.-l/(b.r+DX*.3));if(vn<fuori){v+=q*(fuori-vn);}}
+ }
+ for(var k=0u;k<${DITA}u;k++){
+  let d=u.dita[k];if(d.modo<.5){continue;}
+  let c=d.p+d.v*u.tempo;
+  if(d.modo<1.5){ // dito che preme: una capsula inclinata verso chi guarda
+   let asse=normalize(vec3f(0.,.9,.42));let q=x-c;let h=clamp(dot(q,asse),0.,.09);let z=q-asse*h;let l=length(z);
+   if(l<d.r){let nn=select(vec3f(0.,-1.,0.),z/l,l>1e-5);var r=v-d.v;let vn=dot(r,nn);let prima=v;
+    if(vn<0.){r-=nn*vn;}
+    r-=(r-nn*dot(r,nn))*min(1.,u.dt*(30.+500.*u.colla));
+    v=r+d.v;atomicAdd(&s[8u+k],i32(length(v-prima)*m*4096.));}
+  }else{let l=length(x-c)/d.r;if(l<1.){let w=min(1.,(1.-l*l)*u.dt*900.);let prima=v;v=mix(v,d.v,w);atomicAdd(&s[8u+k],i32(length(v-prima)*m*4096.));}}
+ }
+ // Vetro: sfera sotto l'orlo, cilindro invisibile sopra per non versare fuori.
+ let q=x-vec3f(0.,${f(CY)},0.);let l=length(q);let rr=length(x.xz);
+ if(x.y<${f(CIOTOLA.orlo)}&&l>${f(CIOTOLA.R)}){
+  let nn=-q/l;let vn=dot(v,nn);if(vn<0.){v-=nn*vn;}
+  let vt=v-nn*dot(v,nn);v-=vt*min(1.,u.dt*(12.+2200.*u.colla*u.colla));
+ }else if(x.y>=${f(CIOTOLA.orlo)}&&rr>.0835){let nn=vec3f(-x.x,0.,-x.z)/rr;let vn=dot(v,nn);if(vn<0.02){v+=nn*(.02-vn);}}
+ if(i.y<2&&v.y<0.){v.y=0.;}if(i.y>NY-3&&v.y>0.){v.y=0.;}
+ let lv=length(v);let vm=.45*DX/u.dt;if(lv>vm){v*=vm/lv;}
+ gv[n]=vec4f(v,m);
+}`;
+const G2P = L => COMUNE(L) + LEGGE_WGSL + `
+@group(0) @binding(1) var<storage,read_write> p:array<P>;
+@group(0) @binding(2) var<storage,read> gv:array<vec4f>;
+@group(0) @binding(3) var<storage,read_write> s:array<atomic<i32>>;
+@group(0) @binding(4) var<storage,read_write> e:array<E>;
+// Presa: chi si trova tra le dita all'inizio resta in mano finché non si lascia. i0 = dito + 1 + forza della presa.
+fn presa(a:ptr<function,P>)->f32{
+ for(var k=0u;k<4u;k++){if(u.dita[k].modo>2.5&&(*a).i0<1.){let q=((*a).x-u.dita[k].p-u.dita[k].v*u.tempo)/u.dita[k].r;let l=length(q*vec3f(.85,1.25,1.))*(1.+.22*sin(q.x*3.1+f32(k)*2.)*sin(q.z*2.7+1.)+.15*sin(q.x*5.+q.y*4.));if(l<1.){(*a).i0=f32(k)+1.+.98*(1.-l*l);}}}
+ if((*a).i0<1.){return 0.;}
+ let k=u32((*a).i0)-1u;if(k>3u||u.dita[k].modo<1.5){(*a).i0=0.;return 0.;}
+ return min(1.,3.*fract((*a).i0))*min(1.,u.dt*4000.);
+}
+@compute @workgroup_size(64) fn slime(@builtin(global_invocation_id) id:vec3u){
+ if(id.x>=u.n){return;}
+ var a=p[id.x];let q=(a.x+vec3f(MEZZO,0.,MEZZO))*INV;let b=vec3i(floor(q-.5));let w=pesi(q-vec3f(b));
+ var v=vec3f(0.);var c0=vec3f(0.);var c1=vec3f(0.);var c2=vec3f(0.);var ro=0.;
+ let preso=presa(&a);
+ for(var i=0;i<3;i++){for(var j=0;j<3;j++){for(var k=0;k<3;k++){
+  let d=vec3i(i,j,k);let g=gv[nodo(b+d)];let pe=w[i].x*w[j].y*w[k].z;let dp=vec3f(b+d)-q;
+  v+=g.xyz*pe;ro+=g.w*pe;let z=g.xyz*pe;c0+=z*dp.x;c1+=z*dp.y;c2+=z*dp.z;
+ }}}
+ let h=4.*INV;c0*=h;c1*=h;c2*=h;
+ if(preso>0.){let k=u32(a.i0)-1u;v=mix(v,u.dita[k].v,preso);c0*=1.-preso;c1*=1.-preso;c2*=1.-preso;}
+ a.v=v;a.x=dentro(a.x+v*u.dt);a.ro=ro;a.c0=c0;a.c1=c1;a.c2=c2;
+ // Deformazione elastica: segue il moto e si rilassa verso il riposo con il tempo tau.
+ let tr=(c0.x+c1.y+c2.z)/3.;var lm=mat3x3f(c0-vec3f(tr,0.,0.),c1-vec3f(0.,tr,0.),c2-vec3f(0.,0.,tr));
+ let gr=max(max(length(lm[0]),length(lm[1])),length(lm[2]))*u.dt;if(gr>.25){lm*=.25/gr;}
+ var B=mat3x3f(vec3f(a.bd.x,a.bo.x,a.bo.y),vec3f(a.bo.x,a.bd.y,a.bo.z),vec3f(a.bo.y,a.bo.z,a.bd.z));
+ let LB=lm*B;B=B+(LB+transpose(LB))*u.dt;
+ let l=legge(a.chim);let r=exp(-u.dt/l.y);
+ a.bd=vec3f(1.)+(vec3f(B[0].x,B[1].y,B[2].z)-1.)*r;a.bo=vec3f(B[1].x,B[2].x,B[2].y)*r;
+ // Volume: chi si dilata tira a sé i vicini. La memoria svanisce in fretta, così non si accumulano errori.
+ a.i1=clamp((a.i1+(1.+a.i1)*tr*3.*u.dt)*exp(-u.dt/TJ),0.,.5);
+ let det=a.bd.x*(a.bd.y*a.bd.z-a.bo.z*a.bo.z)-a.bo.x*(a.bo.x*a.bd.z-a.bo.z*a.bo.y)+a.bo.y*(a.bo.x*a.bo.z-a.bd.y*a.bo.y);
+ if(det>.05){let z=pow(det,-1./3.);a.bd*=z;a.bo*=z;}else{a.bd=vec3f(1.);a.bo=vec3f(0.);}
+ let t=a.bd.x+a.bd.y+a.bd.z;let lim=l.z*(1.-min(.86,2.1*u.carica));
+ a.danno*=exp(-u.dt*2.2);
+ if(t>3.+lim){ // legami rotti tutti insieme: strappo
+  a.bd=vec3f(1.);a.bo=vec3f(0.);if(a.danno<.3){atomicAdd(&s[0],1);atomicAdd(&s[1],i32(a.x.x*10000.));}a.danno=1.;}
+ if((id.x&15u)==0u){let sf=l.x*(t-3.);atomicAdd(&s[2],i32(min(sf,50.)*256.));atomicAdd(&s[3],i32(min(length(lm[0])+length(lm[1])+length(lm[2]),400.)*16.));atomicAdd(&s[4],i32(a.chim*1024.));atomicMax(&s[5],i32(a.x.y*1e5));}
+ p[id.x]=a;
+}
+@compute @workgroup_size(64) fn corpi(@builtin(global_invocation_id) id:vec3u){
+ if(id.x>=u.m){return;}
+ var a=e[id.x];if(a.r<=0.){return;}
+ let q=(a.x+vec3f(MEZZO,0.,MEZZO))*INV;let b=vec3i(floor(q-.5));let w=pesi(q-vec3f(b));
+ var v=vec3f(0.);var gr=vec3f(0.);var ro=0.;
+ for(var i=0;i<3;i++){for(var j=0;j<3;j++){for(var k=0;k<3;k++){let d=vec3i(i,j,k);let g=gv[nodo(b+d)];let pe=w[i].x*w[j].y*w[k].z;v+=g.xyz*pe;ro+=g.w*pe;gr+=(vec3f(b+d)-q)*g.w*pe;}}}
+ let bolla=id.x<${BOLLE}u;
+ if(bolla){ // l'aria sale: piano nello slime, in fretta nella colla (Stokes)
+  v.y+=min(.05,2.2*a.r*a.r*1000.*9.81/(9.*max(.3,1000.*u.spinta)));
+  a.v=v;
+ }else{a.v=v;}
+ a.x+=a.v*u.dt;
+ let c=a.x-vec3f(0.,${f(CY)},0.);let l=length(c);if(a.x.y<${f(CIOTOLA.orlo)}&&l>${f(CIOTOLA.R)}-a.r){a.x-=c/l*(l-${f(CIOTOLA.R)}+a.r);}
+ a.x=dentro(a.x);if(bolla){a.urto=ro/PIENO;}
+ e[id.x]=a;
+}`;
+// Urti tra perline, una volta per fotogramma: correzione delle posizioni e conteggio dei colpi per il suono.
+const URTI = L => COMUNE(L) + `
+@group(0) @binding(1) var<storage,read_write> e:array<E>;
+@group(0) @binding(2) var<storage,read_write> d:array<vec4f>;
+@group(0) @binding(3) var<storage,read_write> s:array<atomic<i32>>;
+@compute @workgroup_size(64) fn trova(@builtin(global_invocation_id) id:vec3u){
+ if(id.x>=u.m){return;}let a=e[id.x];var z=vec3f(0.);var n=0.;
+ if(a.r>0.){for(var i=0u;i<u.m;i++){let b=e[i];let q=a.x-b.x;let R=a.r+b.r;let l2=dot(q,q);
+  if(i!=id.x&&b.r>0.&&l2<R*R&&l2>1e-12){let l=sqrt(l2);z+=q/l*(R-l)*.5;n+=1.;
+   if(i>id.x&&id.x>=${BOLLE}u){let vn=length(a.v-b.v);if(vn>.012){atomicAdd(&s[6],1);atomicAdd(&s[7],i32(min(vn,1.)*1024.));atomicAdd(&s[12],i32(a.x.x*10000.));}}}}}
+ d[id.x]=vec4f(z,n);
+}
+@compute @workgroup_size(64) fn applica(@builtin(global_invocation_id) id:vec3u){
+ if(id.x>=u.m){return;}var a=e[id.x];let z=d[id.x];if(a.r<=0.||z.w<.5){return;}
+ a.x=dentro(a.x+z.xyz*min(1.,1.6/z.w));e[id.x]=a;
+}`;
+const VOLUME = L => COMUNE(L) + `
+@group(0) @binding(1) var<storage,read_write> p:array<P>;
+@group(0) @binding(2) var<storage,read_write> g:array<atomic<i32>>;
+@group(0) @binding(3) var<storage,read_write> a:array<vec4f>;
+@group(0) @binding(4) var<storage,read_write> b:array<vec4f>;
+@group(0) @binding(5) var<storage,read_write> o:array<u32>;
+const N=${L.vx * L.vy * L.vx}u;const F=8192.;
+@compute @workgroup_size(64) fn versa(@builtin(global_invocation_id) id:vec3u){
+ if(id.x>=u.n){return;}let z=p[id.x];let q=(z.x+vec3f(MEZZO,0.,MEZZO))*VINV-.5;let c=vec3i(floor(q-.5));let w=pesi(q-vec3f(c));
+ for(var i=0;i<3;i++){for(var j=0;j<3;j++){for(var k=0;k<3;k++){
+  let d=c+vec3i(i,j,k);if(any(d<vec3i(0))||any(d>=vec3i(VX,VY,VZ))){continue;}
+  let pe=w[i].x*w[j].y*w[k].z*F;let n=cella(d)*6u;
+  atomicAdd(&g[n],i32(pe));atomicAdd(&g[n+1u],i32(pe*z.col.x));atomicAdd(&g[n+2u],i32(pe*z.col.y));atomicAdd(&g[n+3u],i32(pe*z.col.z));atomicAdd(&g[n+4u],i32(pe*z.col.w));atomicAdd(&g[n+5u],i32(pe*z.chim));
+ }}}}
+fn cel(id:vec3u)->u32{return id.x+id.y*65535u*64u;}
+@compute @workgroup_size(64) fn legge_(@builtin(global_invocation_id) id:vec3u){
+ let n=cel(id);if(n>=N){return;}var r:array<f32,6>;for(var k=0u;k<6u;k++){r[k]=f32(atomicExchange(&g[n*6u+k],0))/F;}
+ a[n*2u]=vec4f(r[1],r[2],r[3],r[4]);a[n*2u+1u]=vec4f(r[0]/VPIENO,r[5],0.,0.);
+}
+fn posto(n:u32)->vec3i{return vec3i(i32(n)%VX,(i32(n)/VX)%VY,i32(n)/(VX*VY));}
+fn vic(i:vec3i)->u32{return cella(clamp(i,vec3i(0),vec3i(VX-1,VY-1,VZ-1)));}
+@compute @workgroup_size(64) fn sfumaX(@builtin(global_invocation_id) id:vec3u){let n=cel(id);if(n>=N){return;}let i=posto(n);let l=vic(i-vec3i(1,0,0));let r=vic(i+vec3i(1,0,0));
+ b[n*2u]=.5*a[n*2u]+.25*(a[l*2u]+a[r*2u]);b[n*2u+1u]=.5*a[n*2u+1u]+.25*(a[l*2u+1u]+a[r*2u+1u]);}
+@compute @workgroup_size(64) fn sfumaY(@builtin(global_invocation_id) id:vec3u){let n=cel(id);if(n>=N){return;}let i=posto(n);let l=vic(i-vec3i(0,1,0));let r=vic(i+vec3i(0,1,0));
+ a[n*2u]=.5*b[n*2u]+.25*(b[l*2u]+b[r*2u]);a[n*2u+1u]=.5*b[n*2u+1u]+.25*(b[l*2u+1u]+b[r*2u+1u]);}
+@compute @workgroup_size(64) fn sfumaZ(@builtin(global_invocation_id) id:vec3u){let n=cel(id);if(n>=N){return;}let i=posto(n);let l=vic(i-vec3i(0,0,1));let r=vic(i+vec3i(0,0,1));
+ b[n*2u]=.5*a[n*2u]+.25*(a[l*2u]+a[r*2u]);b[n*2u+1u]=.5*a[n*2u+1u]+.25*(a[l*2u+1u]+a[r*2u+1u]);}
+@compute @workgroup_size(64) fn impacca(@builtin(global_invocation_id) id:vec3u){let n=cel(id);if(n>=N){return;}
+ if((n&1u)==0u){o[N+n/2u]=pack2x16float(vec2f(b[n*2u+1u].x,b[n*2u+3u].x));}
+ let m=b[n*2u+1u].x*VPIENO;o[n]=pack4x8unorm(select(vec4f(0.),b[n*2u]/max(m,1e-5),m>1e-4));}
+@compute @workgroup_size(64) fn riporta(@builtin(global_invocation_id) id:vec3u){let n=cel(id);if(n>=N){return;}a[n*2u]=b[n*2u];a[n*2u+1u]=b[n*2u+1u];}
+// L'attivatore passa alle particelle vicine: solo dove si impasta arriva dappertutto.
+@compute @workgroup_size(64) fn sciogli(@builtin(global_invocation_id) id:vec3u){
+ if(id.x>=u.n){return;}let q=vec3i(floor((p[id.x].x+vec3f(MEZZO,0.,MEZZO))*VINV));let n=vic(q);let m=b[n*2u+1u].x*VPIENO;
+ if(m>.05){p[id.x].chim=mix(p[id.x].chim,b[n*2u+1u].y/m,u.scambio);p[id.x].col=mix(p[id.x].col,b[n*2u]/m,u.scambio*.06);}
+}`;
+
+export class SimGPU {
+  static async crea(livello = 'alto', prove = {}) {
+    const ad = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+    if (!ad || ad.limits.maxStorageBuffersPerShaderStage < 6) return null;
+    const dev = await ad.requestDevice(), s = new SimGPU();
+    s.dev = dev; s.nome = 'WebGPU'; s.livello = livello; s.L = { ...LIVELLI[livello], ...prove };
+    dev.pushErrorScope('validation');
+    await s.prepara();
+    const err = await dev.popErrorScope();
+    if (err) throw new Error(err.message);
+    dev.addEventListener('uncapturederror', e => console.error('WebGPU: ' + e.error.message));
+    dev.lost.then(i => { if (i.reason !== 'destroyed') { s.persa = true; s.alPerso?.(i); } });
+    return s;
+  }
+  async prepara() {
+    const { dev, L } = this, B = GPUBufferUsage, celle = L.vx * L.vy * L.vx, nodi = L.nx * L.ny * L.nx;
+    this.celle = celle; this.nodi = nodi;
+    this.max = Math.round(VOLUME_MAX * 1.02 / L.passo ** 3); this.maxCorpi = BOLLE + L.perline;
+    this.n = 0; this.m = BOLLE; this.carica = 0; this.dose = 0;
+    const buf = (size, usage = B.STORAGE | B.COPY_DST | B.COPY_SRC) => dev.createBuffer({ size, usage });
+    this.bP = buf(this.max * 128); this.bG = buf(nodi * 16); this.bV = buf(nodi * 16); this.bE = buf(this.maxCorpi * 32); this.bD = buf(this.maxCorpi * 16);
+    this.bS = buf(64); this.bVg = buf(celle * 24); this.bA = buf(celle * 32); this.bB = buf(celle * 32); this.bO = buf(celle * 6);
+    this.PASSI = 64; this.bU = buf(256 * this.PASSI, B.UNIFORM | B.COPY_DST);
+    this.dimLettura = celle * 6 + this.maxCorpi * 32 + 64;
+    this.letture = Array.from({ length: 3 }, () => ({ b: buf(this.dimLettura, B.MAP_READ | B.COPY_DST), libera: true }));
+    const mod = (code, label) => dev.createShaderModule({ code, label });
+    const m1 = mod(P2G(L), 'p2g'), m2 = mod(GRIGLIA(L), 'griglia'), m3 = mod(G2P(L), 'g2p'), m4 = mod(URTI(L), 'urti'), m5 = mod(VOLUME(L), 'volume');
+    const strati = (...tipi) => dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: 4, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: 32 + DITA * 32 } }, ...tipi.map((t, i) => ({ binding: i + 1, visibility: 4, buffer: { type: t ? 'storage' : 'read-only-storage' } }))] });
+    const gruppo = (l, ...b) => dev.createBindGroup({ layout: l, entries: [{ binding: 0, resource: { buffer: this.bU, size: 256 } }, ...b.map((buffer, i) => ({ binding: i + 1, resource: { buffer } }))] });
+    const l1 = strati(0, 1, 0), l2 = strati(1, 1, 1, 0), l3 = strati(1, 0, 1, 1), l4 = strati(1, 1, 1), l5 = strati(1, 1, 1, 1, 1);
+    this.g1 = gruppo(l1, this.bP, this.bG, this.bE); this.g2 = gruppo(l2, this.bG, this.bV, this.bS, this.bE); this.g3 = gruppo(l3, this.bP, this.bV, this.bS, this.bE);
+    this.g4 = gruppo(l4, this.bE, this.bD, this.bS); this.g5 = gruppo(l5, this.bP, this.bVg, this.bA, this.bB, this.bO);
+    const pipe = (l, module, entryPoint) => dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [l] }), compute: { module, entryPoint } });
+    [this.k1, this.k1e, this.k2, this.k3, this.k3e, this.k4, this.k4a, ...this.k5] = await Promise.all([pipe(l1, m1, 'slime'), pipe(l1, m1, 'corpi'), pipe(l2, m2, 'main'), pipe(l3, m3, 'slime'), pipe(l3, m3, 'corpi'), pipe(l4, m4, 'trova'), pipe(l4, m4, 'applica'),
+      ...['versa', 'legge_', 'sfumaX', 'sfumaY', 'sfumaZ', 'impacca', 'sciogli', 'riporta'].map(e => pipe(l5, m5, e))]);
+  }
+  vuota() { this.n = 0; this.m = BOLLE; this.carica = 0; this.dev.queue.writeBuffer(this.bE, 0, new Float32Array(this.maxCorpi * 8)); this.dev.queue.writeBuffer(this.bG, 0, new Float32Array(this.nodi * 4)); this.epoca = (this.epoca || 0) + 1; }
+  // lista: [{x,y,z,vx,vy,vz,chim,col:[r,g,b,bianco]}]. Restituisce quante sono entrate.
+  aggiungi(lista) {
+    const k = Math.min(lista.length, this.max - this.n); if (k <= 0) return 0;
+    const d = new Float32Array(k * 32);
+    for (let i = 0; i < k; i++) { const q = lista[i], o = i * 32; d.set([q.x, q.y, q.z, q.chim || 0, q.vx || 0, q.vy || 0, q.vz || 0, 0], o); d[o + 11] = 1; d.set([1, 1, 1], o + 20); d.set(q.col, o + 28); }
+    this.dev.queue.writeBuffer(this.bP, this.n * 128, d); this.n += k; return k;
+  }
+  perlina(x, y, z, r = RAGGIO_PERLINA) { if (this.m >= this.maxCorpi) return -1; this.dev.queue.writeBuffer(this.bE, this.m * 32, new Float32Array([x, y, z, r, 0, -0.3, 0, 0])); return this.m++; }
+  bolla(k, x, y, z, r) { this.dev.queue.writeBuffer(this.bE, k * 32, new Float32Array([x, y, z, r, 0, 0, 0, 1])); }
+  // Goccia di attivatore o pigmento: tocca le particelle entro r. Il lavoro si accoda alla prossima esecuzione.
+  goccia(x, y, z, r, chim, col, forza = 1) {
+    if (!this.kGoccia) {
+      const code = COMUNE(this.L).replace('@group(0) @binding(0) var<uniform> u:U;', '') + `
+struct G{c:vec3f,r:f32,col:vec4f,chim:f32,n:f32,forza:f32,z:f32}
+@group(0) @binding(0) var<uniform> q:G;@group(0) @binding(1) var<storage,read_write> p:array<P>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)>=q.n){return;}let l=length(p[id.x].x-q.c)/q.r;if(l<1.){let w=(1.-l*l)*(1.-l*l);p[id.x].chim=min(3.,p[id.x].chim+q.chim*w);p[id.x].col=mix(p[id.x].col,vec4f(q.col.rgb,max(p[id.x].col.w,q.col.w)),min(1.,w*q.forza));}}`;
+      this.kGoccia = this.dev.createComputePipeline({ layout: 'auto', compute: { module: this.dev.createShaderModule({ code }), entryPoint: 'main' } });
+    }
+    const b = this.dev.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.dev.queue.writeBuffer(b, 0, new Float32Array([x, y, z, r, ...col, chim, this.n, forza, 0]));
+    const enc = this.dev.createCommandEncoder(), c = enc.beginComputePass();
+    c.setPipeline(this.kGoccia); c.setBindGroup(0, this.dev.createBindGroup({ layout: this.kGoccia.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: b } }, { binding: 1, resource: { buffer: this.bP } }] }));
+    c.dispatchWorkgroups(Math.ceil(this.n / 64)); c.end(); this.dev.queue.submit([enc.finish()]);
+  }
+  // Un fotogramma. dita: [{x,y,z,r,vx,vy,vz,modo}] con posizione all'inizio del fotogramma. Quando i dati sono pronti chiama ricevi().
+  passo(dt, dita, ricevi) {
+    const let_ = this.letture.find(l => l.libera); if (!let_ || this.persa) return false;
+    const { dev, L } = this, k = Math.max(1, Math.min(this.PASSI, Math.round(dt / L.dt))), h = dt / k;
+    const u = new ArrayBuffer(256 * k), F = new Float32Array(u), I = new Uint32Array(u);
+    for (let i = 0; i < k; i++) {
+      const o = i * 64; I[o] = this.n; I[o + 1] = this.m;
+      F.set([h, this.carica, this.colla ?? 1, i * h, this.scambio ?? 0.03, this.spinta ?? 0.4], o + 2);
+      dita.slice(0, DITA).forEach((d, j) => F.set([d.x, d.y, d.z, d.r, d.vx, d.vy, d.vz, d.modo], o + 8 + j * 8));
+    }
+    dev.queue.writeBuffer(this.bU, 0, u);
+    const enc = dev.createCommandEncoder(); enc.clearBuffer(this.bS);
+    const c = enc.beginComputePass(), wp = Math.ceil(this.n / 64), we = Math.ceil(this.m / 64), lancia = (p, g, o, x, y = 1) => { c.setPipeline(p); c.setBindGroup(0, g, [o]); c.dispatchWorkgroups(x, y); };
+    const tanti = n => { const w = Math.ceil(n / 64); return w <= 65535 ? [w, 1] : [65535, Math.ceil(w / 65535)]; };
+    for (let i = 0; i < k; i++) {
+      const o = i * 256;
+      if (wp) lancia(this.k1, this.g1, o, wp); lancia(this.k1e, this.g1, o, we); lancia(this.k2, this.g2, o, ...tanti(this.nodi));
+      if (wp) lancia(this.k3, this.g3, o, wp); lancia(this.k3e, this.g3, o, we);
+      if (this.m > BOLLE + 1 && (i === k - 1 || i === k >> 1)) { lancia(this.k4, this.g4, o, we); lancia(this.k4a, this.g4, o, we); }
+    }
+    const [versa, legge, sx, sy, sz, imp, sci, ripo] = this.k5, w = tanti(this.celle);
+    if (wp) lancia(versa, this.g5, 0, wp);
+    for (const q of [legge, sx, sy, sz, ripo, sx, sy, sz, imp]) lancia(q, this.g5, 0, ...w);
+    if (wp) lancia(sci, this.g5, 0, wp);
+    c.end();
+    const cel = this.celle, { b } = let_, nc = this.m;
+    enc.copyBufferToBuffer(this.bO, 0, b, 0, cel * 6); enc.copyBufferToBuffer(this.bE, 0, b, cel * 6, this.maxCorpi * 32); enc.copyBufferToBuffer(this.bS, 0, b, cel * 6 + this.maxCorpi * 32, 64);
+    dev.queue.submit([enc.finish()]);
+    let_.libera = false; const t0 = performance.now(), ep = this.epoca, n = this.n;
+    b.mapAsync(GPUMapMode.READ).then(() => {
+      const r = b.getMappedRange(); this.ms = performance.now() - t0;
+      if (ep === this.epoca) ricevi({ vx: L.vx, vy: L.vy, vz: L.vx, colore: new Uint8Array(r, 0, cel * 4), densita: new Uint16Array(r, cel * 4, cel), corpi: new Float32Array(r, cel * 6, this.maxCorpi * 8), m: nc, n, stat: leggiStat(new Int32Array(r, cel * 6 + this.maxCorpi * 32, 16), k, n), dt });
+      b.unmap(); let_.libera = true;
+    }).catch(() => { let_.libera = true; });
+    return true;
+  }
+  distruggi() { this.dev.destroy(); }
+}
+// Dai contatori interi alle grandezze usate dal suono.
+export function leggiStat(s, k, n) {
+  const campione = Math.max(1, n / 16) * k;
+  return { strappi: s[0], xStrappo: s[0] ? s[1] / s[0] / 1e4 : 0, tensione: s[2] / 256 / campione, moto: s[3] / 16 / campione, dose: s[4] / 1024 / campione, cima: s[5] / 1e5, urti: s[6], forzaUrti: s[6] ? s[7] / s[6] / 1024 : 0, xUrti: s[6] ? s[12] / s[6] / 1e4 : 0, dita: [0, 1, 2, 3].map(i => s[8 + i] / 4096 / k) };
+}

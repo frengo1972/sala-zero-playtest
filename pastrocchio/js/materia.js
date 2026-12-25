@@ -1,0 +1,26 @@
+// Misure della ciotola e legge del materiale, comuni alle due simulazioni e al disegno. Metri, secondi, pascal.
+export const CIOTOLA = { R: 0.09, fondo: 0.009, orlo: 0.065, spessore: 0.0034 };   // sfera interna tagliata all'orlo
+export const LATO = 0.192, ALTO = 0.144;
+export const CY = CIOTOLA.fondo + CIOTOLA.R;
+export const DITA = 4, BOLLE = 32;                  // le prime BOLLE voci dell'elenco dei corpi sono bolle d'aria, poi le perline
+export const RAGGIO_PERLINA = 0.0024;
+export const VOLUME_MAX = 330e-6;                   // slime, in metri cubi
+
+const liscio = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+// x = dose locale di attivatore: 0 colla, 1 slime (PVA e borace, arXiv 2402.19357), 2 duro e fragile.
+// G è diviso per la densità (m²/s²); tau in secondi; limite è quanto può allungarsi (traccia di b) prima di strapparsi.
+export function legge(x) {
+  const s = liscio(x), d = Math.max(0, x - 1);
+  return { G: 0.012 + 0.888 * s + 1.1 * d, tau: 0.02 + 0.38 * s + 0.9 * d, limite: 60 - 38 * s - 17 * Math.min(1, d) };
+}
+export const LEGGE_WGSL = `
+fn legge(x:f32)->vec3f{let s=smoothstep(0.,1.,x);let d=max(0.,x-1.);return vec3f(.012+.888*s+1.1*d,.02+.38*s+.9*d,60.-38.*s-17.*min(1.,d));}`;
+
+export const LIVELLI = {
+  // peso: con meno perline disponibili ognuna carica di più, così lo slime si sbriciola in ogni dettaglio
+  // maglia della simulazione, distanza tra le particelle, passo di tempo, maglia del disegno
+  alto:  { nx: 64, ny: 48, passo: 0.00173, dt: 4.3e-4, vx: 96, vy: 72, perline: 2200, peso: 1 },
+  medio: { nx: 48, ny: 36, passo: 0.0023, dt: 5.8e-4, vx: 72, vy: 54, perline: 1300, peso: 1.5 },
+  basso: { nx: 36, ny: 27, passo: 0.0031, dt: 7.7e-4, vx: 56, vy: 42, perline: 700, peso: 2.5 },
+  cpu:   { nx: 32, ny: 24, passo: 0.004, dt: 1.35e-3, vx: 48, vy: 36, perline: 320, peso: 1.9 }
+};

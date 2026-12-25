@@ -1,0 +1,184 @@
+// Riserva senza WebGPU: lo stesso metodo di sim-gpu.js su processore, con meno particelle e perline. Gira in un Worker.
+import { CIOTOLA, LATO, ALTO, CY, DITA, BOLLE, VOLUME_MAX, LIVELLI, legge } from './materia.js';
+
+const L = LIVELLI.cpu, NX = L.nx, NY = L.ny, NZ = L.nx, DX = LATO / NX, INV = 1 / DX, M = LATO / 2, PIENO = (DX / L.passo) ** 3;
+const VX = L.vx, VY = L.vy, VZ = L.vx, VINV = VX / LATO, VPIENO = (1 / VINV / L.passo) ** 3, CELLE = VX * VY * VZ;
+const MAX = Math.round(VOLUME_MAX * 1.02 / L.passo ** 3), MAXC = BOLLE + L.perline, PASSO3 = L.passo ** 3;
+const mezzo = (() => { const f = new Float32Array(1), i = new Int32Array(f.buffer); return x => { f[0] = x; const b = i[0], e = ((b >> 23) & 255) - 112; return e <= 0 ? 0 : e >= 31 ? 0x7bff : e << 10 | (b >> 13) & 1023; }; })();
+
+const norma = (a, b, c) => Math.sqrt(a * a + b * b + c * c);
+
+export class SimCPU {
+  constructor() {
+    this.x = new Float32Array(MAX * 3); this.v = new Float32Array(MAX * 3); this.C = new Float32Array(MAX * 9); this.b = new Float32Array(MAX * 6);
+    this.chim = new Float32Array(MAX); this.danno = new Float32Array(MAX); this.ro = new Float32Array(MAX); this.preso = new Float32Array(MAX); this.J = new Float32Array(MAX); this.col = new Float32Array(MAX * 4);
+    this.g = new Float32Array(NX * NY * NZ * 4); this.e = new Float32Array(MAXC * 8);
+    this.vol = new Float32Array(CELLE * 6); this.tmp = new Float32Array(CELLE * 6);
+    // Nodi vicini o dentro il vetro: si calcolano una volta sola.
+    this.vetro = new Float32Array(NX * NY * NZ * 4);
+    for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++) {
+      const n = ((i * NY + j) * NZ + k) * 4, X = i * DX - M, Y = j * DX, Z = k * DX - M, l = Math.hypot(X, Y - CY, Z), r = Math.hypot(X, Z), w = this.vetro;
+      if (Y < CIOTOLA.orlo && l > CIOTOLA.R) { w[n] = -X / l; w[n + 1] = -(Y - CY) / l; w[n + 2] = -Z / l; w[n + 3] = 1; }
+      else if (Y >= CIOTOLA.orlo && r > 0.0835) { w[n] = -X / r; w[n + 2] = -Z / r; w[n + 3] = 2; }
+    }
+    this.vuota();
+  }
+  vuota() { this.n = 0; this.m = BOLLE; this.e.fill(0); this.g.fill(0); }
+  aggiungi(lista) {
+    const k = Math.min(lista.length, MAX - this.n);
+    for (let i = 0; i < k; i++) {
+      const q = lista[i], n = this.n++, o = n * 3;
+      this.x[o] = q.x; this.x[o + 1] = q.y; this.x[o + 2] = q.z; this.v[o] = q.vx || 0; this.v[o + 1] = q.vy || 0; this.v[o + 2] = q.vz || 0;
+      this.C.fill(0, n * 9, n * 9 + 9); this.b.set([1, 1, 1, 0, 0, 0], n * 6); this.chim[n] = q.chim || 0; this.danno[n] = 0; this.preso[n] = 0; this.J[n] = 0; this.ro[n] = PIENO; this.col.set(q.col, n * 4);
+    }
+  }
+  perlina(x, y, z, r) { if (this.m < MAXC) this.e.set([x, y, z, r, 0, -0.3, 0, 0], this.m++ * 8); }
+  bolla(k, x, y, z, r) { this.e.set([x, y, z, r, 0, 0, 0, 1], k * 8); }
+  goccia(x, y, z, r, chim, col, forza = 1) {
+    r = Math.max(r, 0.008);
+    for (let i = 0; i < this.n; i++) {
+      const l2 = ((this.x[i * 3] - x) ** 2 + (this.x[i * 3 + 1] - y) ** 2 + (this.x[i * 3 + 2] - z) ** 2) / (r * r); if (l2 >= 1) continue;
+      const w = (1 - l2) ** 2, c = i * 4, q = Math.min(1, w * forza); this.chim[i] = Math.min(3, this.chim[i] + chim * w);
+      for (let k = 0; k < 3; k++) this.col[c + k] += (col[k] - this.col[c + k]) * q;
+      this.col[c + 3] += (Math.max(this.col[c + 3], col[3]) - this.col[c + 3]) * q;
+    }
+  }
+  passo(dt, dita, u) {
+    const k = Math.max(1, Math.round(dt / L.dt)), h = dt / k, s = new Int32Array(16);
+    this.fd = [0, 0, 0, 0];
+    for (let i = 0; i < k; i++) { this.versa(h, u); this.griglia(h, i * h, dita, u); this.raccogli(h, u, s, dita, i * h); this.corpi(h, u); }
+    this.urti(s);
+    for (let i = 0; i < DITA; i++) s[8 + i] = this.fd[i] * 4096;
+    return { s, k };
+  }
+  versa(h, u) {
+    const { x, v, C, b, g, ro, chim, danno, e } = this, q4 = h * 4 * INV * INV, car = 1 + 2.5 * u.carica + 6 * u.carica * u.carica, w = new Float64Array(9);
+    for (let p = 0; p < this.n; p++) {
+      const o = p * 3, c = p * 9, d = p * 6, l = legge(chim[p]), tb = b[d] + b[d + 1] + b[d + 2], G = l.G * car * (1 - 0.85 * danno[p]) * (1 + 0.12 * Math.max(0, tb - 3)) * q4, rr = ro[p] / PIENO;
+      const t = tb / 3, pr = ((rr < 1 ? -0.6 * Math.min(1, 0.12 + 1.25 * chim[p]) * (1 - rr) * rr * rr : 2.2 * Math.min(0.6, rr - 1)) - 1.6 * this.J[p] * (1 - 0.8 * danno[p])) * q4;
+      const sx = (b[d] - t) * G - pr, sy = (b[d + 1] - t) * G - pr, sz = (b[d + 2] - t) * G - pr, xy = b[d + 3] * G, xz = b[d + 4] * G, yz = b[d + 5] * G;
+      this.sparge(x[o], x[o + 1], x[o + 2], 1, v[o], v[o + 1], v[o + 2], C[c] - sx, C[c + 1] - xy, C[c + 2] - xz, C[c + 3] - xy, C[c + 4] - sy, C[c + 5] - yz, C[c + 6] - xz, C[c + 7] - yz, C[c + 8] - sz, w);
+    }
+    for (let i = 0; i < this.m; i++) { const o = i * 8, r = e[o + 3]; if (r > 0) { const m = Math.min(8, 4.18879 * r * r * r / PASSO3); this.sparge(e[o], e[o + 1], e[o + 2], m, e[o + 4] * m, e[o + 5] * m, e[o + 6] * m, 0, 0, 0, 0, 0, 0, 0, 0, 0, w); } }
+  }
+  pesi(px, py, pz, w) {
+    const qx = (px + M) * INV, qy = py * INV, qz = (pz + M) * INV, ix = Math.floor(qx - 0.5), iy = Math.floor(qy - 0.5), iz = Math.floor(qz - 0.5), fx = qx - ix, fy = qy - iy, fz = qz - iz;
+    w[0] = 0.5 * (1.5 - fx) ** 2; w[1] = 0.75 - (fx - 1) ** 2; w[2] = 0.5 * (fx - 0.5) ** 2; w[3] = 0.5 * (1.5 - fy) ** 2; w[4] = 0.75 - (fy - 1) ** 2; w[5] = 0.5 * (fy - 0.5) ** 2; w[6] = 0.5 * (1.5 - fz) ** 2; w[7] = 0.75 - (fz - 1) ** 2; w[8] = 0.5 * (fz - 0.5) ** 2;
+    this.fx = fx; this.fy = fy; this.fz = fz;
+    return ((ix * NY + iy) * NZ + iz) * 4;
+  }
+  // A per colonne: velocità aggiunta = A · distanza dal nodo.
+  sparge(px, py, pz, m, vx, vy, vz, a0, a1, a2, b0, b1, b2, c0, c1, c2, w) {
+    const base = this.pesi(px, py, pz, w), g = this.g, fx = this.fx, fy = this.fy, fz = this.fz;
+    for (let i = 0; i < 3; i++) { const dx = (i - fx) * DX; for (let j = 0; j < 3; j++) { const dy = (j - fy) * DX, wij = w[i] * w[3 + j]; let n = base + ((i * NY + j) * NZ) * 4; for (let k = 0; k < 3; k++, n += 4) {
+      const dz = (k - fz) * DX, pe = wij * w[6 + k];
+      g[n] += pe * (vx + a0 * dx + b0 * dy + c0 * dz); g[n + 1] += pe * (vy + a1 * dx + b1 * dy + c1 * dz); g[n + 2] += pe * (vz + a2 * dx + b2 * dy + c2 * dz); g[n + 3] += pe * m;
+    } } }
+  }
+  griglia(h, tempo, dita, u) {
+    const { g, vetro, e } = this, attrito = Math.min(1, h * (12 + 2200 * u.colla * u.colla)), attD = Math.min(1, h * (30 + 500 * u.colla)), vm = 0.45 * DX / h, al = norma(0.9, 0.42, 0), ay = 0.9 / al, az = 0.42 / al;
+    const bolle = []; for (let i = 0; i < BOLLE; i++) if (e[i * 8 + 3] > 0.0025) bolle.push(i * 8);
+    for (let i = 0, n = 0; i < NX; i++) for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++, n += 4) {
+      const m = g[n + 3]; if (m <= 1e-5) { g[n] = g[n + 1] = g[n + 2] = g[n + 3] = 0; continue; }
+      let vx = g[n] / m, vy = g[n + 1] / m - 9.81 * h, vz = g[n + 2] / m;
+      const X = i * DX - M, Y = j * DX, Z = k * DX - M;
+      for (const o of bolle) { const dx = X - e[o], dy = Y - e[o + 1], dz = Z - e[o + 2], R = e[o + 3] + DX * 0.3, l = norma(dx, dy, dz); if (l < R && l > 1e-6) { const a = ((vx - e[o + 4]) * dx + (vy - e[o + 5]) * dy + (vz - e[o + 6]) * dz) / l, f = 0.12 * (1 - l / R); if (a < f) { const q = (f - a) / l; vx += dx * q; vy += dy * q; vz += dz * q; } } }
+      for (let f = 0; f < dita.length; f++) {
+        const d = dita[f], qx = X - d.x - d.vx * tempo, qy = Y - d.y - d.vy * tempo, qz = Z - d.z - d.vz * tempo, ox = vx, oy = vy, oz = vz;
+        if (d.modo < 1.5) {
+          const a = Math.min(0.09, Math.max(0, qy * ay + qz * az)), dx = qx, dy = qy - ay * a, dz = qz - az * a, l = norma(dx, dy, dz);
+          if (l < d.r) { const nx = l > 1e-5 ? dx / l : 0, ny = l > 1e-5 ? dy / l : -1, nz = l > 1e-5 ? dz / l : 0; let rx = vx - d.vx, ry = vy - d.vy, rz = vz - d.vz; const vn = rx * nx + ry * ny + rz * nz; const vt = Math.max(0, vn); rx = (rx - nx * vn) * (1 - attD) + nx * vt; ry = (ry - ny * vn) * (1 - attD) + ny * vt; rz = (rz - nz * vn) * (1 - attD) + nz * vt; vx = rx + d.vx; vy = ry + d.vy; vz = rz + d.vz; this.fd[f] += norma(vx - ox, vy - oy, vz - oz) * m; }
+        } else { const l2 = (qx * qx + qy * qy + qz * qz) / (d.r * d.r); if (l2 < 1) { const w = Math.min(1, (1 - l2) * h * 900); vx += (d.vx - vx) * w; vy += (d.vy - vy) * w; vz += (d.vz - vz) * w; this.fd[f] += norma(vx - ox, vy - oy, vz - oz) * m; } }
+      }
+      const tipo = vetro[n + 3];
+      if (tipo) { const a = vetro[n], b = vetro[n + 1], c = vetro[n + 2], vn = vx * a + vy * b + vz * c; if (tipo === 1) { const q = 1 - attrito, vv = Math.max(0, vn); vx = (vx - a * vn) * q + a * vv; vy = (vy - b * vn) * q + b * vv; vz = (vz - c * vn) * q + c * vv; } else if (vn < 0.02) { vx += a * (0.02 - vn); vz += c * (0.02 - vn); } }
+      if (j < 2 && vy < 0) vy = 0; if (j > NY - 3 && vy > 0) vy = 0;
+      const l = norma(vx, vy, vz); if (l > vm) { vx *= vm / l; vy *= vm / l; vz *= vm / l; }
+      g[n] = vx; g[n + 1] = vy; g[n + 2] = vz;
+    }
+  }
+  raccogli(h, u, s, dita, tempo) {
+    const { x, v, C, b, g, ro, chim, danno } = this, w = new Float64Array(9), H = 4 * INV, cal = Math.exp(-h * 2.2), lo = DX * 2.1;
+    for (let p = 0; p < this.n; p++) {
+      const o = p * 3, c = p * 9, d = p * 6, base = this.pesi(x[o], x[o + 1], x[o + 2], w), fx = this.fx, fy = this.fy, fz = this.fz;
+      let vx = 0, vy = 0, vz = 0, r = 0, a0 = 0, a1 = 0, a2 = 0, b0 = 0, b1 = 0, b2 = 0, c0 = 0, c1 = 0, c2 = 0;
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const wij = w[i] * w[3 + j]; let n = base + ((i * NY + j) * NZ) * 4; for (let k = 0; k < 3; k++, n += 4) {
+        const pe = wij * w[6 + k], X = g[n] * pe, Y = g[n + 1] * pe, Z = g[n + 2] * pe, dx = i - fx, dy = j - fy, dz = k - fz;
+        r += g[n + 3] * pe; vx += X; vy += Y; vz += Z; a0 += X * dx; a1 += Y * dx; a2 += Z * dx; b0 += X * dy; b1 += Y * dy; b2 += Z * dy; c0 += X * dz; c1 += Y * dz; c2 += Z * dz;
+      } }
+      C[c] = a0 *= H; C[c + 1] = a1 *= H; C[c + 2] = a2 *= H; C[c + 3] = b0 *= H; C[c + 4] = b1 *= H; C[c + 5] = b2 *= H; C[c + 6] = c0 *= H; C[c + 7] = c1 *= H; C[c + 8] = c2 *= H;
+      for (let f = 0; f < dita.length; f++) { const q = dita[f]; if (q.modo > 2.5 && this.preso[p] < 1) { const l2 = ((x[o] - q.x - q.vx * tempo) ** 2 + (x[o + 1] - q.y - q.vy * tempo) ** 2 + (x[o + 2] - q.z - q.vz * tempo) ** 2) / (q.r * q.r); if (l2 < 1) this.preso[p] = f + 1 + 0.98 * (1 - l2); } }
+      if (this.preso[p] >= 1) { const f = Math.floor(this.preso[p]) - 1, q = dita[f]; if (!q || q.modo < 1.5) this.preso[p] = 0; else { const w = Math.min(1, 3 * (this.preso[p] % 1)) * Math.min(1, h * 600); vx += (q.vx - vx) * w; vy += (q.vy - vy) * w; vz += (q.vz - vz) * w; } }
+      v[o] = vx; v[o + 1] = vy; v[o + 2] = vz; ro[p] = r;
+      x[o] = Math.min(M - lo, Math.max(lo - M, x[o] + vx * h)); x[o + 1] = Math.min(ALTO - lo, Math.max(lo, x[o + 1] + vy * h)); x[o + 2] = Math.min(M - lo, Math.max(lo - M, x[o + 2] + vz * h));
+      const tr = (a0 + b1 + c2) / 3, gr = Math.sqrt(a0 * a0 + a1 * a1 + a2 * a2 + b0 * b0 + b1 * b1 + b2 * b2 + c0 * c0 + c1 * c1 + c2 * c2) * h, z = (gr > 0.25 ? 0.25 / gr : 1) * h;
+      this.J[p] = Math.min(0.5, Math.max(0, (this.J[p] + (1 + this.J[p]) * tr * 3 * h) * Math.exp(-h / 0.3)));
+      // righe della matrice L
+      const l00 = (a0 - tr) * z, l10 = a1 * z, l20 = a2 * z, l01 = b0 * z, l11 = (b1 - tr) * z, l21 = b2 * z, l02 = c0 * z, l12 = c1 * z, l22 = (c2 - tr) * z;
+      const X = b[d], Y = b[d + 1], Z = b[d + 2], xy = b[d + 3], xz = b[d + 4], yz = b[d + 5], l = legge(chim[p]), q = Math.exp(-h / l.tau);
+      let bx = 1 + (X + 2 * (l00 * X + l01 * xy + l02 * xz) - 1) * q, by = 1 + (Y + 2 * (l10 * xy + l11 * Y + l12 * yz) - 1) * q, bz = 1 + (Z + 2 * (l20 * xz + l21 * yz + l22 * Z) - 1) * q;
+      let bxy = (xy + l00 * xy + l01 * Y + l02 * yz + l10 * X + l11 * xy + l12 * xz) * q, bxz = (xz + l00 * xz + l01 * yz + l02 * Z + l20 * X + l21 * xy + l22 * xz) * q, byz = (yz + l10 * xz + l11 * yz + l12 * Z + l20 * xy + l21 * Y + l22 * yz) * q;
+      const det = bx * (by * bz - byz * byz) - bxy * (bxy * bz - byz * bxz) + bxz * (bxy * byz - by * bxz);
+      if (det > 0.05) { const f = 1 / Math.cbrt(det); bx *= f; by *= f; bz *= f; bxy *= f; bxz *= f; byz *= f; } else { bx = by = bz = 1; bxy = bxz = byz = 0; }
+      danno[p] *= cal; const t = bx + by + bz;
+      if (t > 3 + l.limite * (1 - Math.min(0.86, 2.1 * u.carica))) { bx = by = bz = 1; bxy = bxz = byz = 0; if (danno[p] < 0.3) { s[0]++; s[1] += x[o] * 1e4; } danno[p] = 1; }
+      b[d] = bx; b[d + 1] = by; b[d + 2] = bz; b[d + 3] = bxy; b[d + 4] = bxz; b[d + 5] = byz;
+      if (!(p & 15)) { s[2] += Math.min(50, l.G * (t - 3)) * 256; s[3] += Math.min(400, gr / h * 1.7) * 16; s[4] += chim[p] * 1024; s[5] = Math.max(s[5], x[o + 1] * 1e5); }
+    }
+  }
+  corpi(h, u) {
+    const { e, g } = this, w = new Float64Array(9), lo = DX * 2.1;
+    for (let i = 0; i < this.m; i++) {
+      const o = i * 8, r = e[o + 3]; if (r <= 0) continue;
+      const base = this.pesi(e[o], e[o + 1], e[o + 2], w); let vx = 0, vy = 0, vz = 0, ro = 0;
+      for (let a = 0; a < 3; a++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) { const n = base + ((a * NY + j) * NZ + k) * 4, pe = w[a] * w[3 + j] * w[6 + k]; vx += g[n] * pe; vy += g[n + 1] * pe; vz += g[n + 2] * pe; ro += g[n + 3] * pe; }
+      if (i < BOLLE) { vy += Math.min(0.05, 2.2 * r * r * 9810 / (9 * Math.max(0.3, 1000 * u.spinta))); e[o + 7] = ro / PIENO; }
+      e[o + 4] = vx; e[o + 5] = vy; e[o + 6] = vz; e[o] += vx * h; e[o + 1] += vy * h; e[o + 2] += vz * h;
+      const l = norma(e[o], e[o + 1] - CY, e[o + 2]); if (e[o + 1] < CIOTOLA.orlo && l > CIOTOLA.R - r) { const f = (CIOTOLA.R - r) / l; e[o] *= f; e[o + 1] = CY + (e[o + 1] - CY) * f; e[o + 2] *= f; }
+      for (let k = 0; k < 3; k++) e[o + k] = Math.min((k === 1 ? ALTO : M) - lo, Math.max(k === 1 ? lo : lo - M, e[o + k]));
+    }
+    g.fill(0);
+  }
+  urti(s) {
+    const { e, m } = this;
+    for (let i = 0; i < m; i++) { const a = i * 8; if (e[a + 3] <= 0) continue; for (let j = i + 1; j < m; j++) { const b = j * 8, R = e[a + 3] + e[b + 3], dx = e[a] - e[b]; if (e[b + 3] <= 0 || dx > R || dx < -R) continue; const dy = e[a + 1] - e[b + 1], dz = e[a + 2] - e[b + 2], l2 = dx * dx + dy * dy + dz * dz; if (l2 >= R * R || l2 < 1e-12) continue;
+      const l = Math.sqrt(l2), f = (R - l) * 0.4 / l; e[a] += dx * f; e[a + 1] += dy * f; e[a + 2] += dz * f; e[b] -= dx * f; e[b + 1] -= dy * f; e[b + 2] -= dz * f;
+      if (i >= BOLLE) { const vn = Math.hypot(e[a + 4] - e[b + 4], e[a + 5] - e[b + 5], e[a + 6] - e[b + 6]); if (vn > 0.012) { s[6]++; s[7] += Math.min(1, vn) * 1024; s[12] += e[a] * 1e4; } } } }
+  }
+  volume(u) {
+    const { vol, tmp, x, col, chim } = this, Q = 1; vol.fill(0);
+    const w = new Float64Array(9);
+    for (let p = 0; p < this.n; p++) {
+      const o = p * 3, qx = (x[o] + M) * VINV - 0.5, qy = x[o + 1] * VINV - 0.5, qz = (x[o + 2] + M) * VINV - 0.5, a = Math.floor(qx - 0.5), b = Math.floor(qy - 0.5), c = Math.floor(qz - 0.5), fx = qx - a, fy = qy - b, fz = qz - c;
+      w[0] = 0.5 * (1.5 - fx) ** 2; w[1] = 0.75 - (fx - 1) ** 2; w[2] = 0.5 * (fx - 0.5) ** 2; w[3] = 0.5 * (1.5 - fy) ** 2; w[4] = 0.75 - (fy - 1) ** 2; w[5] = 0.5 * (fy - 0.5) ** 2; w[6] = 0.5 * (1.5 - fz) ** 2; w[7] = 0.75 - (fz - 1) ** 2; w[8] = 0.5 * (fz - 0.5) ** 2;
+      for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const n = (((c + k) * VY + b + j) * VX + a + i) * 6, pe = w[i] * w[3 + j] * w[6 + k], q = p * 4; vol[n] += pe; vol[n + 1] += pe * col[q]; vol[n + 2] += pe * col[q + 1]; vol[n + 3] += pe * col[q + 2]; vol[n + 4] += pe * col[q + 3]; vol[n + 5] += pe * chim[p]; }
+    }
+    let da = vol, a = tmp;
+    for (const d of [6, VX * 6, VX * VY * 6]) { const fine = CELLE * 6 - d; for (let i = d; i < fine; i++) a[i] = 0.5 * da[i] + 0.25 * (da[i - d] + da[i + d]); [da, a] = [a, da]; }
+    for (let p = 0; p < this.n; p++) {
+      const o = p * 3, n = ((Math.floor((x[o + 2] + M) * VINV) * VY + Math.floor(x[o + 1] * VINV)) * VX + Math.floor((x[o] + M) * VINV)) * 6, m = da[n];
+      if (m > 0.05) { chim[p] += (da[n + 5] / m - chim[p]) * u.scambio; for (let k = 0; k < 4; k++) col[p * 4 + k] += (da[n + 1 + k] / m - col[p * 4 + k]) * u.scambio * 0.06; }
+    }
+    const densita = new Uint16Array(CELLE), colore = new Uint8Array(CELLE * 4);
+    for (let i = 0; i < CELLE; i++) { const m = da[i * 6]; if (m < 1e-3) continue; densita[i] = mezzo(m / VPIENO); for (let k = 0; k < 4; k++) colore[i * 4 + k] = Math.min(255, da[i * 6 + 1 + k] / m * 255); }
+    return { vx: VX, vy: VY, vz: VZ, densita, colore };
+  }
+}
+
+// Lato pagina: stessa interfaccia di SimGPU.
+export class SimCPUPagina {
+  constructor() {
+    this.w = new Worker(new URL('./lavoratore.js', import.meta.url), { type: 'module' });
+    Object.assign(this, { nome: 'processore', livello: 'cpu', L, max: MAX, maxCorpi: MAXC, n: 0, m: BOLLE, carica: 0, epoca: 0, occupato: false });
+    this.w.onmessage = ({ data }) => { this.occupato = false; this.ms = data.ms; if (data.epoca === this.epoca) this.ricevi?.(data); };
+    this.w.onerror = e => console.error('simulazione: ' + e.message);
+  }
+  manda(tipo, ...a) { this.w.postMessage([tipo, ...a]); }
+  vuota() { this.n = 0; this.m = BOLLE; this.carica = 0; this.epoca++; this.manda('vuota'); }
+  aggiungi(l) { const k = Math.min(l.length, this.max - this.n); if (k > 0) { this.n += k; this.manda('aggiungi', l.slice(0, k)); } return Math.max(0, k); }
+  perlina(x, y, z, r) { if (this.m >= this.maxCorpi) return -1; this.manda('perlina', x, y, z, r); return this.m++; }
+  bolla(...a) { this.manda('bolla', ...a); }
+  goccia(...a) { this.manda('goccia', ...a); }
+  passo(dt, dita, ricevi) { if (this.occupato) return false; this.occupato = true; this.ricevi = ricevi; this.manda('passo', dt, dita, { carica: this.carica, colla: this.colla ?? 1, scambio: this.scambio ?? 0.03, spinta: this.spinta ?? 0.4 }, this.epoca); return true; }
+  distruggi() { this.w.terminate(); }
+}

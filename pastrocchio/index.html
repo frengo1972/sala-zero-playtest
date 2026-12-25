@@ -1,0 +1,54 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="game-version" content="0.1.0"><meta name="theme-color" content="#8fa9b6"><title>Pastrocchio · Sala Zero</title><link rel="icon" href="data:,">
+<style>
+:root{--carta:#f5f1e6;--inchiostro:#22303a;--linea:#22303a26;--scelta:#22303a;--rosa:#e8638f}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#8fa9b6;color:var(--inchiostro);font:15px/1.4 system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}[hidden]{display:none!important}
+button,.tasto,select{font:600 14px/1.1 system-ui,sans-serif;color:var(--inchiostro);background:var(--carta);border:0;border-radius:12px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer;touch-action:manipulation;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+button:hover,.tasto:hover{background:#fffdf6}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #1d6fb8;outline-offset:2px}
+header{position:fixed;inset:0 0 auto;display:flex;gap:8px;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));pointer-events:none;z-index:2}header>*{pointer-events:auto}header .vuoto{flex:1;pointer-events:none}
+.sz-comandi{background:var(--carta);justify-content:center}
+#stato{position:fixed;left:50%;top:max(18px,calc(env(safe-area-inset-top) + 8px));transform:translateX(-50%);text-align:center;pointer-events:none;z-index:1;font-size:14px;color:#16232c}#stato b{display:block;font-size:18px;line-height:1.2}
+footer{position:fixed;inset:auto 0 0;padding:0 max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;z-index:2}footer>*{pointer-events:auto}
+.riga{display:flex;gap:2px;background:var(--carta);border-radius:14px;padding:3px;max-width:100%}.riga button{border-radius:11px;padding:0 13px;min-height:46px}.riga button[aria-pressed=true]{background:var(--scelta);color:#fff}.riga i{width:1px;background:var(--linea);margin:7px 3px}
+#barra svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#scelte button{width:46px;padding:0}#scelte span{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}#scelte button[aria-pressed=true]{background:none;box-shadow:inset 0 0 0 3px var(--scelta)}
+#avviso{position:fixed;left:50%;bottom:calc(138px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(90vw,460px);text-align:center;padding:9px 15px;border-radius:12px;background:#22303ae6;color:#fff;font-size:14px;pointer-events:none;transition:opacity .35s;z-index:1}
+#mira{position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #22303a88;pointer-events:none;z-index:1}
+#inizio{position:fixed;inset:0;display:grid;place-items:center;z-index:5;padding:20px;pointer-events:none}#inizio>div{pointer-events:auto;background:var(--carta);border-radius:20px;padding:24px 24px 20px;width:min(100%,390px)}#inizio h1{margin:0 0 6px;font-size:32px;letter-spacing:-.02em;line-height:1.1}#inizio p{margin:0 0 16px}#inizio .nota{font-size:13.5px;color:#22303acc;margin:16px 0 0}
+#inizio button{width:100%;margin-top:8px;min-height:50px;background:#e4ddcb}#inizio button.primo{background:var(--rosa);color:#2b0614;font-size:16px}
+dialog{color:inherit;background:var(--carta);border:0;border-radius:18px;width:min(94vw,440px);max-height:88dvh;overflow:auto;padding:18px 20px 20px}dialog::backdrop{background:#22303a40}dialog h2{margin:4px 0 8px;font-size:21px}dialog h3{font-size:15px;margin:18px 0 4px}dialog p{margin:0 0 10px}dialog .chiudi{float:right;margin:-6px -8px 0 8px;background:#e4ddcb}dialog a{color:#1d5f9c}
+.suoni{display:grid;grid-template-columns:1fr 1fr;gap:8px}.suoni button{background:#e4ddcb;min-height:52px;white-space:normal}.suoni button:hover,#inizio button:hover,dialog .chiudi:hover{background:#d9d0ba}.suoni button.primo:hover{background:#f07ba2}
+.voce{display:flex;gap:8px;align-items:center;margin-top:8px}.voce b{flex:1;font-weight:600}.voce small{display:block;font-weight:400;color:#22303ab0}.voce label,.voce button{background:#e4ddcb;border-radius:12px;min-height:44px;padding:0 12px;display:inline-flex;align-items:center;font:600 14px system-ui,sans-serif;cursor:pointer}.voce input{position:absolute;opacity:0;width:1px;height:1px}.voce label:focus-within{outline:3px solid #1d6fb8;outline-offset:2px}
+.rigo{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}.rigo input{width:55%;accent-color:var(--rosa);height:44px}.rigo select{background:#e4ddcb}
+kbd{font:600 13px ui-monospace,monospace;background:#e4ddcb;border-radius:5px;padding:1px 6px}dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}dd{margin:0}
+@media(max-width:720px){#barra{width:100%;justify-content:space-between;display:grid;grid-template-columns:repeat(4,1fr)}#barra i{display:none}#barra button{padding:0 4px;font-size:13px;gap:6px}#avviso{bottom:calc(186px + env(safe-area-inset-bottom))}#stato{top:calc(66px + env(safe-area-inset-top))}}
+@media(max-height:480px){#barra{display:flex;width:auto}#barra button{min-height:44px;padding:0 9px;font-size:12.5px}#barra svg{display:none}footer{gap:5px;padding-bottom:6px}#avviso{bottom:62px}#stato{top:14px}#stato b{font-size:15px}#stato span{display:none}#scelte{position:fixed;right:max(10px,env(safe-area-inset-right));top:64px;display:grid;grid-template-columns:1fr 1fr}#inizio{padding:8px}#inizio>div{width:min(100%,620px);padding:14px 20px}#inizio h1{font-size:24px}#inizio .nota{margin-top:8px;font-size:12.5px}#inizio p{margin-bottom:6px}#inizio .due{display:flex;gap:8px}}
+</style>
+<canvas></canvas>
+<header><a class="tasto" href="../" aria-label="Torna a Sala Zero">←</a><span class="vuoto"></span><button id="b-suoni">Suoni</button><button id="b-info">Aiuto</button></header>
+<div id="stato" hidden><b></b><span></span></div><div id="avviso" role="status" style="opacity:0"></div><div id="mira" hidden></div>
+<footer hidden><div class="riga" id="scelte" role="group" aria-label="Colore" hidden></div>
+<div class="riga" id="barra" role="group" aria-label="Gesti e ingredienti">
+<button data-a="impasta"><svg viewBox="0 0 24 24"><path d="M12 3v10M8 9l4 4 4-4M4 18c3 3 13 3 16 0"/></svg>Impasta</button>
+<button data-a="tira"><svg viewBox="0 0 24 24"><path d="M12 14V3M8 7l4-4 4 4M5 20c4 0 6-2 7-6 1 4 3 6 7 6"/></svg>Tira</button>
+<button data-a="piega"><svg viewBox="0 0 24 24"><path d="M4 18h16M5 14C5 5 16 4 18 11M14 9l4 3 2-5"/></svg>Piega</button><i></i>
+<button data-a="colla"><svg viewBox="0 0 24 24"><path d="M10 3h4l1 5 2 3v10H7V11l2-3z"/></svg>Colla</button>
+<button data-a="bianca"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M10 3h4l1 5 2 3v10H7V11l2-3z"/></svg>Bianca</button>
+<button data-a="attivatore"><svg viewBox="0 0 24 24"><path d="M12 3c4 6 6 8 6 11a6 6 0 0 1-12 0c0-3 2-5 6-11z"/></svg>Attiva</button>
+<button data-a="perline"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><circle cx="16.500" cy="16" r="3.500"/><circle cx="13" cy="7.500" r="3.500"/></svg>Perline</button>
+<button data-a="pigmento"><svg viewBox="0 0 24 24"><path d="M12 3c4 6 6 8 6 11a6 6 0 0 1-12 0c0-3 2-5 6-11z" fill="currentColor"/></svg>Colore</button></div></footer>
+<div id="inizio"><div><h1>Pastrocchio</h1><p id="carico">Preparo la ciotola…</p><div class="due"><button class="primo" id="pronto" hidden>Slime già pronto</button><button id="dacolla" hidden>Parti dalla colla</button></div><p class="nota">Con le cuffie è meglio. È un gioco: non rifare le ricette a casa senza un adulto. I bambini non devono toccare il borace.</p></div></div>
+<dialog id="d-suoni"><button class="chiudi">Chiudi</button><h2>Prova suoni</h2><p>Ogni tocco crea un suono nuovo. Ascolta con le cuffie e segna quelli che non reggono.</p>
+<div class="suoni" id="prove"></div>
+<h3>Le tue registrazioni</h3><p>Registra lo slime col telefono, da vicino e in silenzio. Il gioco usa i tuoi schiocchi al posto dei suoi. Il file resta su questo dispositivo.</p><div id="voci"></div>
+<div class="rigo" style="margin-top:12px"><label for="volume">Volume</label><input id="volume" type="range" min="0" max="1" step=".02"></div><p id="latenza" style="font-size:13px;margin:0"></p></dialog>
+<dialog id="d-info"><button class="chiudi">Chiudi</button><h2>Aiuto</h2>
+<p>Versa la colla. Aggiungi l’attivatore a gocce. Impasta finché non attacca più.</p>
+<dl><dt><b>Impasta</b></dt><dd>Premi e trascina.</dd><dt><b>Tira</b></dt><dd>Afferra e solleva. Piano fa un filo, di scatto si spezza. Con due dita funziona sempre.</dd><dt><b>Piega</b></dt><dd>Afferra un bordo e portalo dall’altra parte. L’aria chiusa diventa bolle: toccale.</dd></dl>
+<h3>Tasti</h3><p><kbd>1</kbd>–<kbd>8</kbd> gesti e ingredienti. Frecce per muovere il punto, <kbd>Spazio</kbd> per agire. <kbd>R</kbd> ciotola nuova, <kbd>S</kbd> suoni, <kbd>N</kbd> nasconde i comandi.</p>
+<div class="rigo"><span>Dettaglio</span><select id="dettaglio"><option value="auto">Automatico</option><option value="alto">Alto (per schede potenti)</option><option value="medio">Medio</option><option value="basso">Leggero</option><option value="cpu">Senza WebGPU</option></select></div>
+<div class="rigo"><span>Ricomincia</span><button id="nuova" style="background:#e4ddcb">Ciotola nuova</button></div>
+<h3>Sicurezza</h3><p>Le ricette del gioco non sono istruzioni. Non rifarle a casa senza un adulto. I bambini non devono toccare il borace: irrita e fa male se ingerito.</p>
+<h3>Che cosa è calcolato</h3><p>Lo slime è un materiale viscoelastico diviso in decine di migliaia di particelle. Rigidità e tempo di rilassamento partono da misure su alcol polivinilico e borace (<a href="https://arxiv.org/abs/2402.19357" rel="noopener">arXiv 2402.19357</a>). I fili più sottili hanno un modello a parte. I suoni nascono dagli eventi della simulazione.</p>
+<p id="motore" style="font-size:13px"></p></dialog>
+<script type="module" src="js/gioco.js"></script></html>
