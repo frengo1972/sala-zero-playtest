@@ -1,4 +1,10 @@
-# Vulcani 1.0.0
+# Vulcani 2.0.0
+
+Scena 3D e copertina 2.0.0 da Sala Zero. File 0.bin–3.bin di quote interpolate, campionate su griglia non uniforme dalle [Terrain Tiles di Mapzen](https://registry.opendata.aws/terrain-tiles/) il 25 dicembre 2026. [Attribuzioni e condizioni delle fonti](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. SRTM also courtesy of NASA.
+
+[Three.js r170](https://threejs.org), © 2010–2024 three.js authors, [MIT](js/vendor/THREE-LICENSE.txt).
+
+## Archivio fotografico 1.0.0
 
 Foto da Wikimedia Commons, ridotte in WebP. Adattamenti visivi alle stesse condizioni, inclusa la copertina dal panorama di Napoli. Collegamenti alle fonti anche nella scheda Fisica.
 
