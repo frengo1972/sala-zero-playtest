@@ -4,12 +4,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Creuza · 0.6.0
-
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.6.0) del 25 dicembre 2026, origine `4f0db4b`, gioco `0d30c36`. Sostituisce la 0.5.0. Nuova posizione in sella: gambe quasi tese, talloni bassi, busto parallelo al terreno, gomiti larghi. In curva il corpo si abbassa e si avvita, in uscita si distende e spinge la bici; gambe e braccia assorbono i colpi prima delle sospensioni. Piste: Genova, [Chiesetta](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.6.0&pista=chiesetta) e [11](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.6.0&pista=undici). Provare postura nelle viste da dietro e da bordo strada, spinta in uscita di curva, salti, aderenza su terra e foglie, comandi e fluidità su telefono fisico. Serve WebGL2. Salvataggi compatibili; i record precedenti sono stati fatti senza la spinta in uscita.
-
-Prova automatica: le tre bici completano la discesa senza cadute in 186–188 secondi; lasciando lo sterzo la piega contraria resta sotto 4 gradi; le sette paraboliche stanno all'esterno; il percorso dei menu è riprovato in formato 844×390 e i comandi nascosti in 390×844, 844×390 e 1280×720. La pagina pubblicata si avvia senza errori. Su scheda grafica Intel integrata, a 1920×1080, le misure di un fotogramma vanno da 15 a 56 millisecondi e non sono ancora stabili: la fluidità va controllata giocando. L'audio non è stato ascoltato.
-
 ### Buco nero condiviso · 24 dicembre 2026
 
 [Orizzonte 0.4.0](https://frengo1972.github.io/sala-zero-playtest/orizzonte/?v=0.4.0) e [Atlante cosmico 0.1.14](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.14), origine `0133072`, giochi `ea313f9`. Sostituiscono la 0.3.1 e la 0.1.12.1. Lo stesso calcolo disegna il buco nero nei due giochi: in Atlante l'anello di luce non è più seghettato e le stelle hanno i loro colori, in Orizzonte l'immagine non cambia. Salvataggi compatibili.
@@ -79,6 +73,17 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 [Gioca a Impero a luci rosse V2](https://frengo1972.github.io/sala-zero-playtest/impero-luci-rosse-v2/) e prova la classifica ospite. Il sito di test viene pubblicato dal ramo `playtest`. Le partite e i profili ospite di prova hanno chiavi di salvataggio dedicate.
 
 ## Esiti
+
+### Creuza · 0.6.0 — rilasciata (25 dicembre 2026)
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.6.0) del 25 dicembre 2026, origine `4f0db4b`, gioco `0d30c36`. Sostituisce la 0.5.0. Nuova posizione in sella: gambe quasi tese, talloni bassi, busto parallelo al terreno, gomiti larghi. In curva il corpo si abbassa e si avvita, in uscita si distende e spinge la bici; gambe e braccia assorbono i colpi prima delle sospensioni. Piste: Genova, [Chiesetta](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.6.0&pista=chiesetta) e [11](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.6.0&pista=undici). Provare postura nelle viste da dietro e da bordo strada, spinta in uscita di curva, salti, aderenza su terra e foglie, comandi e fluidità su telefono fisico. Serve WebGL2. Salvataggi compatibili; i record precedenti sono stati fatti senza la spinta in uscita.
+
+Prova automatica: le tre bici completano la discesa senza cadute in 186–188 secondi; lasciando lo sterzo la piega contraria resta sotto 4 gradi; le sette paraboliche stanno all'esterno; il percorso dei menu è riprovato in formato 844×390 e i comandi nascosti in 390×844, 844×390 e 1280×720. La pagina pubblicata si avvia senza errori. Su scheda grafica Intel integrata, a 1920×1080, le misure di un fotogramma vanno da 15 a 56 millisecondi e non sono ancora stabili: la fluidità va controllata giocando. L'audio non è stato ascoltato.
+
+Verifica aggiuntiva: `verifiche/creuza.mjs` rieseguito per tutte le piste; tutti i controlli superati. Tempi delle tre bici: Genova 189,5–192,9 s, Chiesetta 108,4–109,7 s, 11 185,7–187,0 s; nessuna caduta. Confronto Git completo: 149 file runtime identici alla candidata, albero `adfc3a8f9577756eb25324fb195847f64946bc4f`. Crediti e licenze presenti, salvataggi separati automaticamente e compatibili. Il nuovo catalogo e la copertina sono allineati al lab. Browser locale senza eseguibile Chromium; browser cloud con WebGL disabilitato. Il proprietario ha autorizzato il rilascio sulla base dei test precedenti e numerici rieseguiti. Restano da confermare fluidità su telefono fisico, audio e collaudo grafico indipendente.
+
+[Pubblicazione nel catalogo ufficiale](https://frengo1972.github.io/sala-zero/creuza/?v=0.6.0), commit `963d4c14ee9d503201cf1a0898ce6af0aee6d8ba`, 25 dicembre 2026. La candidata resta disponibile come riferimento.
+
 
 ### Vortice 0.3.0 · rilasciata il 24 dicembre 2026
 
