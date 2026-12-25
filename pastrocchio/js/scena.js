@@ -1,7 +1,7 @@
 import { creaGL, programma, VS_PIENO, seContestoPerso } from './motore/gl.js';
 import { Luce } from './motore/luce.js';
 import { Qualita } from './motore/qualita.js';
-import { SFERE_V, SFERE_F, SCENA_F, FINALE } from './shader.js';
+import { SFERE_V, SFERE_F, SCENA_F, FINALE, mappaStudio, LATO_STUDIO, STRATI_STUDIO } from './shader.js';
 import { CIOTOLA, LATO, ALTO } from './materia.js';
 import { MAX_FILI } from './fili.js';
 
@@ -20,6 +20,9 @@ export class Scena {
   prepara() {
     const { gl } = this;
     this.pS = programma(gl, SFERE_V, SFERE_F, 'sfere'); this.pC = programma(gl, VS_PIENO, SCENA_F, 'scena'); this.luce = new Luce(this.c, { finale: FINALE, liscio: true, livelli: 5 });
+    this.studio = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, this.studio); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.R11F_G11F_B10F, LATO_STUDIO, LATO_STUDIO, STRATI_STUDIO, 0, gl.RGB, gl.FLOAT, this.mappa ||= mappaStudio());
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
     this.vao = gl.createVertexArray(); this.bC = gl.createBuffer(); this.bT = gl.createBuffer(); this.vuoto = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bC); gl.bufferData(gl.ARRAY_BUFFER, 4096 * 32, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(0, 1);
@@ -82,7 +85,7 @@ export class Scena {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sf.fb); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (this.nCorpi) { gl.bindVertexArray(this.vao); if (this.tinteNuove) { gl.bindBuffer(gl.ARRAY_BUFFER, this.bT); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.tinte); this.tinteNuove = false; } this.pS.usa({ uVP: c.VP, uDx: c.dx, uSu: c.su, uAv: c.av, uOcchio: c.o }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nCorpi); }
     gl.disable(gl.DEPTH_TEST); this.luce.scena(w, h); gl.bindVertexArray(this.vuoto); const v = this.vol;
-    this.pC.usa({ uOcchio: c.o, uDx: c.dx, uSu: c.su, uAv: c.av, uCampo: c.campo, uPx: [1 / w, 1 / h], uTempo: tempo, uIso: this.iso, uPassi: 62, uCima: this.cima, uPieno: this.n ? 1 : 0, uCella: [LATO / v.vx, ALTO / v.vy, LATO / v.vz], uDens: { tex: v.d }, uCol: { tex: v.c }, uSf0: { tex: this.sf.a }, uSf1: { tex: this.sf.b }, uFA: this.A, uFB: this.B, uNF: this.nFili, uFm: Math.hypot(...c.o) * c.campo[1] * 1.3 / h, uFCol: this.coloreFili || [0, 0, 0, 0], uGoccia: this.goccia, uGocciaT: this.gocciaT });
+    this.pC.usa({ uOcchio: c.o, uDx: c.dx, uSu: c.su, uAv: c.av, uCampo: c.campo, uPx: [1 / w, 1 / h], uTempo: tempo, uIso: this.iso, uPassi: 62, uCima: this.cima, uPieno: this.n ? 1 : 0, uCella: [LATO / v.vx, ALTO / v.vy, LATO / v.vz], uDens: { tex: v.d }, uCol: { tex: v.c }, uSf0: { tex: this.sf.a }, uSf1: { tex: this.sf.b }, uFA: this.A, uFB: this.B, uNF: this.nFili, uUno: 1, uStudio: { tex: this.studio }, uFm: Math.hypot(...c.o) * c.campo[1] * 1.3 / h, uFCol: this.coloreFili || [0, 0, 0, 0], uGoccia: this.goccia, uGocciaT: this.gocciaT });
     this.luce.pieno(); this.luce.mostra(W, H, { forza: 0.10, soglia: 1.1, grana: Math.floor(tempo * 60) }, { uVign: 0.5 }); this.q.fine();
   }
 }

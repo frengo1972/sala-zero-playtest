@@ -154,7 +154,7 @@ async function nuovaSim(come) {
   sim?.distruggi(); sim = null;
   if (come !== 'cpu') { try { sim = await SimGPU.crea(come === 'auto' ? (matchMedia('(pointer:coarse)').matches ? 'medio' : 'alto') : come); } catch (e) { console.warn('WebGPU non utilizzabile: ' + e.message); } }
   sim ||= new SimCPUPagina(); sim.alPerso = () => { avvisa('La scheda grafica si è fermata. Riparto.'); nuovaSim('cpu').then(pronto); };
-  azzera(); $('#motore').textContent = `Pastrocchio 0.1.0 · simulazione: ${sim.nome}, dettaglio ${sim.livello}`;
+  azzera(); $('#motore').textContent = `Pastrocchio 0.1.1 · simulazione: ${sim.nome}, dettaglio ${sim.livello}`;
 }
 function azzera() { sim.vuota(); fili.vuota(); scena.nFili = 0; bolle = []; gocce.length = 0; punti.clear(); bianco = versato = 0; stat = {}; ultimaTasca = 0; }
 const unPasso = dt => new Promise(ok => { const d = dita(dt), vai = () => sim.passo(dt, d, r => { scena.carica(r); stat = r.stat; ok(); }) || setTimeout(vai, 1); vai(); });
