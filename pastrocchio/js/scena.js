@@ -13,7 +13,7 @@ export class Scena {
     this.tela = tela; const c = creaGL(tela); if (!c) throw new Error('WebGL2 assente');
     this.gl = c.gl; this.c = c; this.q = new Qualita(c.gl, { min: 0.4, max: Math.min(1.5, devicePixelRatio || 1), inizio: Math.min(1, devicePixelRatio || 1) });
     this.iso = 0.34; this.cima = 0.05; this.tinte = new Uint8Array(4 * 4096); this.nCorpi = 0; this.zoom = 1;
-    this.A = new Float32Array(MAX_FILI * 4); this.B = new Float32Array(MAX_FILI * 4); this.nFili = 0; this.goccia = [0, 0, 0, 0]; this.gocciaT = [1, 1, 1, 1]; this.piatto = false; this.pala = [0, 0, 0, 0]; this.palaOn = 0; this.nBrilli = 0;
+    this.A = new Float32Array(MAX_FILI * 4); this.B = new Float32Array(MAX_FILI * 4); this.nFili = 0; this.goccia = [0, 0, 0, 0]; this.gocciaT = [1, 1, 1, 1]; this.piatto = false; this.mat = [0, 0, 0.012, 0]; this.mat2 = [0, 1, 0, 0]; this.pala = [0, 0, 0, 0]; this.palaOn = 0; this.nBrilli = 0;
     this.prepara();
     seContestoPerso(tela, () => { this.persa = true; }, () => { this.persa = false; this.vol = null; this.prepara(); this.q = new Qualita(this.gl, { min: 0.4, max: this.q.max }); if (this.ultimo) this.carica(this.ultimo); });
   }
@@ -56,7 +56,7 @@ export class Scena {
   camera(w, h) {
     // La ciotola occupa sempre la larghezza o l'altezza disponibile; in verticale resta spazio per tirare verso l'alto.
     const asp = w / h, alt = asp < 1 ? 2.0 : 0.93, // in verticale si guarda più dall'alto: la ciotola riempie lo schermo
-      tan = Math.tan(0.27), mira = [0, asp < 1 ? 0.036 : 0.038, asp < 1 ? 0.012 : 0], dir = norma([0, alt, 0.92]);
+      tan = Math.tan(0.27), mira = [0, asp < 1 ? 0.036 : 0.038, asp < 1 ? 0.012 : this.piatto ? 0.024 : 0.003], dir = norma([0, alt, 0.92]);
     const dist = Math.max((asp < 1 ? 0.083 : 0.093) / (tan * asp) + 0.05, 0.088 / tan) / this.zoom;
     const o = mira.map((m, i) => m + dir[i] * dist), av = dir.map(x => -x), dx = norma(croce(av, [0, 1, 0])), su = croce(dx, av), n = 0.05, f = 3;
     const P = [1 / (tan * asp), 0, 0, 0, 0, 1 / tan, 0, 0, 0, 0, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0];
@@ -89,7 +89,7 @@ export class Scena {
     if (this.nCorpi) { gl.bindVertexArray(this.vao); if (this.tinteNuove) { gl.bindBuffer(gl.ARRAY_BUFFER, this.bT); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.tinte); this.tinteNuove = false; } this.pS.usa({ uVP: c.VP, uDx: c.dx, uSu: c.su, uAv: c.av, uOcchio: c.o }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nCorpi); }
     if (this.nBrilli) { gl.bindVertexArray(this.vaoL); this.pL.usa({ uVP: c.VP, uOcchio: c.o, uMin: c.campo[1] * 1.5 / h }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nBrilli); }
     gl.disable(gl.DEPTH_TEST); this.luce.scena(w, h); gl.bindVertexArray(this.vuoto); const v = this.vol;
-    this.pC.usa({ uOcchio: c.o, uDx: c.dx, uSu: c.su, uAv: c.av, uCampo: c.campo, uPx: [1 / w, 1 / h], uTempo: tempo, uIso: this.iso, uPassi: 62, uCima: this.cima, uPieno: this.n ? 1 : 0, uCella: [LATO / v.vx, ALTO / v.vy, LATO / v.vz], uDens: { tex: v.d }, uCol: { tex: v.c }, uSf0: { tex: this.sf.a }, uSf1: { tex: this.sf.b }, uFA: this.A, uFB: this.B, uNF: this.nFili, uUno: 1, uPiatto: this.piatto ? 1 : 0, uPala: this.pala, uPalaOn: this.palaOn, uStudio: { tex: this.studio }, uFm: Math.hypot(...c.o) * c.campo[1] * 1.3 / h, uFCol: this.coloreFili || [0, 0, 0, 0], uGoccia: this.goccia, uGocciaT: this.gocciaT });
+    this.pC.usa({ uOcchio: c.o, uDx: c.dx, uSu: c.su, uAv: c.av, uCampo: c.campo, uPx: [1 / w, 1 / h], uTempo: tempo, uIso: this.iso, uPassi: 62, uCima: this.cima, uPieno: this.n ? 1 : 0, uCella: [LATO / v.vx, ALTO / v.vy, LATO / v.vz], uDens: { tex: v.d }, uCol: { tex: v.c }, uSf0: { tex: this.sf.a }, uSf1: { tex: this.sf.b }, uFA: this.A, uFB: this.B, uNF: this.nFili, uUno: 1, uPiatto: this.piatto ? 1 : 0, uPala: this.pala, uPalaOn: this.palaOn, uMat: this.mat, uMat2: this.mat2, uStudio: { tex: this.studio }, uFm: Math.hypot(...c.o) * c.campo[1] * 1.3 / h, uFCol: this.coloreFili || [0, 0, 0, 0], uGoccia: this.goccia, uGocciaT: this.gocciaT });
     this.luce.pieno(); this.luce.mostra(W, H, { forza: 0.10, soglia: 1.1, grana: Math.floor(tempo * 60) }, { uVign: 0.5 }); this.q.fine();
   }
 }

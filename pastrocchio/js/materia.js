@@ -19,6 +19,9 @@ export function legge(x) {
 export const LEGGE_WGSL = `
 fn legge(x:f32)->vec3f{let s=smoothstep(0.,1.,x);let d=max(0.,x-1.);return vec3f(.012+.888*s+1.1*d,.02+.38*s+.9*d,60.-38.*s-17.*min(1.,d));}`;
 
+// Fisica di un materiale, rispetto allo slime: rigidezza, tempo di rilassamento, allungamento a rottura, coesione,
+// deformazione oltre cui cede e resta com'è (plastico), attrito con la superficie.
+export const FISICA = [1, 1, 1, 1, 1e6, 1];
 export const LIVELLI = {
   // peso: con meno perline disponibili ognuna carica di più, così lo slime si sbriciola in ogni dettaglio
   // maglia della simulazione, distanza tra le particelle, passo di tempo, maglia del disegno
