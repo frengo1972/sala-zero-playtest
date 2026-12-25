@@ -5,6 +5,7 @@ import { g } from './bici.js';
 export const PASSO = 1 / 600;
 const lim = (x, a, b) => x < a ? a : x > b ? b : x;
 const PIEGA_RITORNO = .5; // m/s² di piega contraria ammessi con l’aiuto al massimo: circa 3 gradi
+const PIGNONI = [11, 13, 15, 17, 19, 21, 24, 28, 32, 36, 42, 52];
 const OSSA = 9, U = Array.from({ length: OSSA }, (_, i) => (i / (OSSA - 1) * 2 - 1) * .8);
 export const COMANDI = () => ({ sterzo: 0, pedala: 0, freno: 0, frenoDietro: 0, molla: 0, avanti: 0 });
 
@@ -70,8 +71,9 @@ export class Corsa {
     const cald = this.disco > 330 ? Math.max(.45, 1 - (this.disco - 330) / 380) : 1, FA = c.freno * b.freno * 1.0 * cald, FP = Math.min(1, c.freno * .75 + c.frenoDietro) * b.freno * .72 * cald;
     const sicuro = this.tieni ? lim((this.mNr / (b.M * g) - .05) * 9, .12, 1) : 1; let Bf = Math.min(FA * sicuro, Pf * (this.tieni ? .88 : 1.02)), Br = Math.min(FP, Pr * (c.frenoDietro ? 1 : .9)); if (this.v < .3) Bf = Br = 0; this.Ffreno = Bf + Br;
     const bloccaP = FP > Pr * .98; this.disco += ((Bf + Br) * this.v / (1500 * b.calore) - (this.disco - 25) * (.012 + this.v * .0035)) * dt;
-    const cad = this.v / b.sviluppo * 60; let P = 0; if (c.pedala > 0 && terra && cad < 128) { P = (this.fiato > .02 ? 980 : 320) * c.pedala * lim((128 - cad) / 22, 0, 1); this.fiato = Math.max(0, this.fiato - dt * .06 * c.pedala); } else this.fiato = Math.min(1, this.fiato + dt * .05); this.cadenza = P ? cad : 0;
-    const Ft = P ? Math.min(P / Math.max(1.5, this.v), 520, Pr * .9) : 0, CdA = P ? .5 : c.molla ? .40 : .46;
+    // cambio: si sta sempre sul pignone più duro che tiene almeno 100 pedalate al minuto. Verso i 35-40 km/h, secondo la corona, non serve più spingere
+    let cad = 0, P = 0; if (c.pedala > 0 && terra && this.v < b.vPedala) { const giriDente = this.v / b.metriDente * 60; cad = Math.max(100, giriDente * (PIGNONI.find(z => giriDente * z >= 100) || 0)); P = (this.fiato > .02 ? 1150 : 380) * c.pedala * lim((b.vPedala - this.v) / 1.2, 0, 1); this.fiato = Math.max(0, this.fiato - dt * .06 * c.pedala); } else this.fiato = Math.min(1, this.fiato + dt * .05); this.cadenza = P ? cad : 0;
+    const Ft = P ? Math.min(P / Math.max(1.5, this.v), 520, Pr * .9) : 0, CdA = P ? .48 : c.molla ? .36 : .40;
     const Fr0 = (Nf * fondoF.crr * b.gAnt.crr * (buca === 1 ? 5 : 1) + Nr * fr.crr * b.gPost.crr * (buca === 2 ? 5 : 1)) * lim(this.v, 0, 1);
     let Fx = Ft - Bf - Br - Fr0 - .6 * CdA * this.v * this.v - Nf * pf - Nr * pr;
     // pompare: distendere le gambe quando la strada preme verso l'alto trasforma il lavoro muscolare in velocità

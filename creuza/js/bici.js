@@ -48,6 +48,6 @@ export function monta(c) {
   return { c, p, front, kgBici, kgUomo, M, passo, a, b, mRuota, mTel: kgBici - 2 * mRuota, alto: 1.02, raggio: p.ruote.raggio,
     ant: susp(p.forcella.corsa, c.affAnt, c.compAnt, c.ritAnt, carA, .45, 22), post: front ? { T: .012, k: 160000, prog: 0, attrito: 0, cc: 900, cr: 900, rigido: true } : susp(p.telaio.corsa, c.affPost, c.compPost, c.ritPost, carP, p.ammo.prog, p.ammo.attrito),
     gAnt: gomma(c.barAnt), gPost: gomma(c.barPost), scolpita: p.gomme.scolpita, para: p.inserto.para, carcassa: p.gomme.carcassa,
-    freno: 560 * p.freni.forza, calore: p.freni.calore, mEq: M + inerzia, sviluppo: p.corona.denti / 11 * 2 * Math.PI * p.ruote.raggio,
+    freno: 560 * p.freni.forza, calore: p.freni.calore, mEq: M + inerzia, metriDente: p.corona.denti * 2 * Math.PI * p.ruote.raggio, vPedala: (35 + (p.corona.denti - 30) * .625) / 3.6,
     piega: 8.4 * p.telaio.agile * p.ruote.gira * (1 + (c.manubrio - 780) / 900) * Math.sqrt(15.5 / kgBici) * (.85 + .15 * p.forcella.rigida), stabile: passo / 1.25 * (.9 + .1 * p.forcella.rigida) };
 }
