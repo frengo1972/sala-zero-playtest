@@ -5,6 +5,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 ## Versioni da provare
 
 
+### Pastrocchio · versione 0.1.0
+
+[Gioca a Pastrocchio](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.1.0), inviato il 25 dicembre 2026 (laboratorio `8cb581c`, ramo `playtest` `42ed455`). Laboratorio di slime per tutti (10+), titolo provvisorio: una sola ciotola, senza ordini né punteggi. Da provare in particolare: i sette suoni della finestra Suoni con le cuffie, la fluidità e il ritardo del suono su telefono fisico, il filo tirato piano e di scatto, le bolle d'aria dopo una piega, la colla che diventa slime con l'attivatore. Serve WebGL2; con WebGPU lo slime è più fine e più veloce, senza scorre al rallentatore. Non misurato: telefoni veri, Safari, Firefox. Primo rilascio: nessun salvataggio precedente.
+
 ### Bolide · versione 0.2.1
 
 [Gioca a Bolide](https://frengo1972.github.io/sala-zero-playtest/bolide/?v=0.2.1), inviato il 25 dicembre 2026 (laboratorio `c0c5a86`, ramo `playtest` `064eadd`), sostituisce la 0.2.0: corretta la scia, che correva di fianco all'asteroide. Simulatore di impatto di asteroidi per tutti (10+): si scelgono diametro, velocità, angolo, materia e luogo. Sette eventi, sei indagini, cinque punti di vista. Novità: acqua dell'impatto in mare rifatta, due impatti su New York (mostrata vuota, edifici © OpenStreetMap contributors), pulsante che riavvolge di 10 secondi. Da provare in particolare: realismo dell'acqua, crollo degli edifici di New York, riavvolgimento, chiarezza dei comandi in orizzontale e in verticale, fluidità su telefono fisico, audio, difficoltà delle indagini. I colori del terreno vengono da immagini Sentinel-2 fino a 49 km dall'impatto. Serve WebGL2. Salvataggio dedicato `bolide-v1-playtest`.
