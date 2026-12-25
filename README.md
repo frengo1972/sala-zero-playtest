@@ -4,11 +4,11 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Creuza · 0.2.0
+### Creuza · 0.3.0
 
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.2.0) del 25 dicembre 2026, origine `75a30c1`, gioco `b656f6f`. Sostituisce la 0.1.1. Discesa in bici a Genova, 2,1 km su strade reali ricostruite da dati aperti, con bici da montare. Nuovi materiali fotografici, cielo, piante, facciate, guanti, ciclista e pubblico; sterzo più pronto, salto che si carica, spinta nelle conche. Provare comandi e fluidità su telefono fisico, guida, difficoltà e audio. Serve WebGL2. Salvataggi compatibili.
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/creuza/?v=0.3.0) del 25 dicembre 2026, origine `9b215f9`, gioco `5a4c0e4`. Sostituisce la 0.2.0. Discesa in bici a Genova, 2,1 km su strade reali ricostruite da dati aperti, con bici da montare. Paraboliche all'esterno delle curve, sterzo senza rimbalzo, bici che oscilla e respiro affannato in pedalata, posto di guida rimodellato, sette inquadrature (tasto C o numeri da 1 a 7). Provare sterzo, volume del respiro, inquadrature, comandi e fluidità su telefono fisico. Serve WebGL2. Salvataggi compatibili.
 
-Prova automatica: le tre bici completano la discesa senza cadute in 185–190 secondi; menu, officina, gara, pausa, arrivo e pulsante che nasconde i comandi funzionano in formato 390×844, 844×390 e computer. La pagina pubblicata si avvia sulla scheda grafica Intel integrata: un fotogramma a 1920×1080 richiede 19–27 millisecondi, 14–19 alla risoluzione ridotta al 70% che il gioco sceglie da solo quando serve. La cadenza reale va controllata giocando. Rampe e salti hanno misure inventate, il tempo di riferimento è una stima.
+Prova automatica: le tre bici completano la discesa senza cadute in 186–188 secondi; lasciando lo sterzo la piega contraria resta sotto 4 gradi; le sette paraboliche stanno all'esterno; il percorso dei menu è riprovato in formato 844×390 e i comandi nascosti in 390×844, 844×390 e 1280×720. La pagina pubblicata si avvia senza errori. Su scheda grafica Intel integrata, a 1920×1080, le misure di un fotogramma vanno da 15 a 56 millisecondi e non sono ancora stabili: la fluidità va controllata giocando. L'audio non è stato ascoltato.
 
 ### Buco nero condiviso · 24 dicembre 2026
 
