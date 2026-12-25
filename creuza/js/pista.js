@@ -25,7 +25,8 @@ export class Pista {
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); this.k[i] = (this.dir[b] - this.dir[a]) / (b - a); }
     this.tratti = luogo.tratti.map((t, i) => ({ ...t, b: luogo.tratti[i + 1]?.a ?? this.lunga + 1 }));
     for (let i = 0; i < n; i++) { let w = 0; for (let j = -5; j <= 5; j++) { const m = Math.min(n - 1, Math.max(0, i + j)); w += this.tratto(m).largo + Math.min(1, Math.max(0, Math.abs(this.k[m]) - .06) * 14); } this.largo[i] = w / 11; }
-    this.strutture = luogo.strutture;
+    // la sponda sta sempre all'esterno: il lato si ricava dal verso della curva, non si scrive nei dati
+    this.strutture = luogo.strutture.map(f => { if (f.t !== 'sponda') return f; let g = 0; for (let i = Math.ceil(f.a); i < f.b; i++) g += this.k[i]; return { ...f, lato: Math.sign(g) || 1 }; });
   }
   tratto(s) { const T = this.tratti; for (let i = T.length - 1; i > 0; i--) if (s >= T[i].a) return T[i]; return T[0]; }
   val(v, s) { s = Math.min(this.lunga - .001, Math.max(0, s)); const i = s | 0; return v[i] + (v[i + 1] - v[i]) * (s - i); }

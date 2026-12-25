@@ -4,6 +4,7 @@
 import { g } from './bici.js';
 export const PASSO = 1 / 600;
 const lim = (x, a, b) => x < a ? a : x > b ? b : x;
+const PIEGA_RITORNO = .5; // m/s² di piega contraria ammessi con l’aiuto al massimo: circa 3 gradi
 const OSSA = 9, U = Array.from({ length: OSSA }, (_, i) => (i / (OSSA - 1) * 2 - 1) * .8);
 export const COMANDI = () => ({ sterzo: 0, pedala: 0, freno: 0, frenoDietro: 0, molla: 0, avanti: 0 });
 
@@ -12,7 +13,7 @@ export class Corsa {
   azzeraStat() { this.stat = { vmax: 0, gmax: 0, aria: 0, salto: 0, fondoAnt: 0, fondoPost: 0, usoAnt: 0, usoPost: 0, stall: 0, urti: 0, slitta: 0, tempoAnt: new Float32Array(10), tempoPost: new Float32Array(10), campioni: [] }; }
   metti(s, n, v) {
     const { b, pista } = this, z = pista.quota(s, n), p = pista.val(pista.pend, s);
-    Object.assign(this, { s, n, v, w: 0, psi: 0, pie: 0, vpie: 0, zf: z + p * b.a + b.raggio, zr: z - p * b.b + b.raggio, vzf: 0, vzr: 0, zb: z + .62, vzb: v * p, th: Math.atan(p), vth: 0, l: 0, vl: 0, Nf: b.M * g * .45, Nr: b.M * g * .55, caduta: null, terra: true, volo: 0, bucata: this.bucata || 0, disco: this.disco || 40, fiato: 1, scossa: 0, sc2: 0, ax: 0, ay: 0, acc: 0, scivola: 0, sterzo: 0, giri: this.giri || 0, urto: 0, colpo: 0, spinta: 0, tira: 0, forzaS: 0, carica: 0, mollaPrima: 0, Ffreno: 0, mTet: undefined, mNf: undefined, mNr: undefined, vzu: undefined, hf0: undefined, hr0: undefined, eventi: this.eventi || [], xf: 0, xr: 0, slitF: 0, slitR: 0, vzl: 0 });
+    Object.assign(this, { s, n, v, w: 0, psi: 0, pie: 0, vpie: 0, zf: z + p * b.a + b.raggio, zr: z - p * b.b + b.raggio, vzf: 0, vzr: 0, zb: z + .62, vzb: v * p, th: Math.atan(p), vth: 0, l: 0, vl: 0, Nf: b.M * g * .45, Nr: b.M * g * .55, caduta: null, terra: true, volo: 0, bucata: this.bucata || 0, disco: this.disco || 40, fiato: 1, scossa: 0, sc2: 0, ax: 0, ay: 0, acc: 0, scivola: 0, sterzo: 0, guida: 0, giri: this.giri || 0, urto: 0, colpo: 0, spinta: 0, tira: 0, forzaS: 0, carica: 0, mollaPrima: 0, Ffreno: 0, mTet: undefined, mNf: undefined, mNr: undefined, vzu: undefined, hf0: undefined, hr0: undefined, eventi: this.eventi || [], xf: 0, xr: 0, slitF: 0, slitR: 0, vzl: 0 });
     // sospensioni già affondate sotto il peso
     this.Lf = .62 + b.ant.T - b.raggio; this.Lr = .62 + b.post.T - b.raggio;
     this.xf = b.ant.T * b.c.affAnt / 100; this.xr = b.post.T * b.c.affPost / 100;
@@ -79,21 +80,27 @@ export class Corsa {
     if (Math.abs(this.th - Math.atan(pista.val(pista.pend, this.s))) > 1.25) this.cade('ribaltato');
     // --- piega e curva
     const e = .25, ban = (pista.quota(this.s, this.n + e) - pista.quota(this.s, this.n - e)) / (2 * e), aBase = this.v * this.v * K * co, av = Math.max(3, this.v);
-    const rif = this.aiuto * (aBase * 1.0 - this.psi * av * 2.6 - this.w * .5), manuale = c.sterzo * Math.min(9.4, 1.2 + av * av * .42) * (1 - .36 * this.aiuto); let chiesto = manuale + rif + trema * 14 * Math.sin(this.t * 5.3 + Math.sin(this.t * 3.1) * 2);
+    const manuale = c.sterzo * Math.min(9.4, 1.2 + av * av * .42) * (1 - .36 * this.aiuto);
+    // l'aiuto raddrizza la bici quando si lascia lo sterzo. Con la sola piega servirebbe un colpo dalla parte opposta, che si sente come un rimbalzo:
+    // la piega contraria resta piccola e il resto lo fa la direzione, senza inclinare la bici (this.guida, rad/s)
+    let gira = manuale - this.aiuto * this.psi * av * 2.6, guida = 0; if (gira * this.psi < 0) { const m = PIEGA_RITORNO + (9.81 - PIEGA_RITORNO) * (1 - this.aiuto) ** 2, x = lim(gira, -m, m); guida = lim(gira - x, -6, 6) / av; gira = x; } this.guida += (guida - this.guida) * Math.min(1, dt * 9);
+    let chiesto = gira + this.aiuto * (aBase - this.w * .5) + trema * 14 * Math.sin(this.t * 5.3 + Math.sin(this.t * 3.1) * 2);
     const riserva = (Pf * Math.sqrt(Math.max(.04, 1 - (Bf / (Pf + 1)) ** 2)) + Pr * Math.sqrt(Math.max(.04, 1 - ((Br + Ft) / (Pr + 1)) ** 2)) * (bloccaP ? .55 : 1)) / b.M, spal = -ban * g, tetto = riserva * (1 + Math.min(.8, Math.abs(ban * this.ay) / g));
     if (this.tieni) { const m = .93 * (this.mTet = (this.mTet ?? tetto) + (tetto - (this.mTet ?? tetto)) * Math.min(1, dt * 7)); chiesto = lim(chiesto, spal - m, spal + m); }
     const minR = this.v * this.v / 2.1; chiesto = lim(chiesto, -minR - .5, minR + .5);
-    const om = b.piega * (1 - .012 * Math.min(20, this.v)), target = Math.atan(chiesto / g); if (terra) { this.vpie += (om * om * (target - this.pie) - 1.7 * om * this.vpie) * dt; } else this.vpie *= 1 - 3 * dt; this.pie = lim(this.pie + this.vpie * dt, -1.15, 1.15);
+    const om = b.piega * (1 - .012 * Math.min(20, this.v)), target = Math.atan(chiesto / g); if (terra) { this.vpie += (om * om * (target - this.pie) - 2 * om * this.vpie) * dt; } else this.vpie *= 1 - 3 * dt; this.pie = lim(this.pie + this.vpie * dt, -1.15, 1.15);
     if (terra) {
       const vuole = Math.tan(this.pie) * g, attr = vuole - spal, reale = lim(attr, -tetto, tetto) + spal; const manca = vuole - reale; this.ay = reale;
       this.w += -manca * dt * .9; const rientra = Math.max(0, tetto - Math.abs(attr)) * .75 + (Math.abs(manca) < .05 ? 2.2 : 0); this.w -= Math.sign(this.w) * Math.min(Math.abs(this.w), rientra * dt);
       this.slitF = Math.abs(manca); this.slitR = bloccaP ? 1 : Math.abs(this.w) / Math.max(4, this.v); this.scivola = Math.max(0, this.scivola + (Math.abs(manca) > .4 ? Math.abs(manca) * .55 * dt : -1.6 * dt)); if (Math.abs(this.w) > 3.2 || this.scivola > (this.tieni ? 1.5 : .75)) this.cade('scivolata'); if (Math.abs(manca) > .3) S.slitta += dt;
-      this.psi += (vuole / Math.max(2.2, this.v) - K * this.v * co / (1 - this.n * K)) * dt;
+      this.psi += (vuole / Math.max(2.2, this.v) - K * this.v * co / (1 - this.n * K) + this.guida) * dt;
     } else { this.slitF = this.slitR = 0; this.psi -= K * this.v * dt; }
     this.psi = lim(this.psi, -1.1, 1.1);
+    // accanto al bordo l'aiuto accompagna la bici parallela al muro invece di farla urtare e rimbalzare; costa velocità come una correzione vera
+    if (terra && this.aiuto > 0) { const lato = Math.sign(this.n), d = pista.val(pista.largo, this.s) / 2 - b.c.manubrio / 2000 - .04 - Math.abs(this.n), fuori = this.v * Math.sin(this.psi) * lato, di_troppo = fuori - Math.max(0, d) / .32; if (di_troppo > 0) { const x = Math.min(di_troppo * 12, 5.5 * this.aiuto); this.psi -= lato * x / av * dt; this.v = Math.max(0, this.v - .12 * x * dt); } }
     // --- avanzamento sulla linea, bordi
     const ds = (this.v * co - this.w * Math.sin(this.psi)) / Math.max(.25, 1 - this.n * K); this.s += ds * dt; this.n += (this.v * Math.sin(this.psi) + this.w * co) * dt; this.giri += this.v / b.raggio * dt;
-    const bordo = pista.val(pista.largo, this.s) / 2 - b.c.manubrio / 2000; if (Math.abs(this.n) > bordo) { const sg = Math.sign(this.n), vn = (this.v * Math.sin(this.psi) + this.w * co) * sg; this.n = sg * bordo; if (vn > 0) { if (vn > 4.6 + 2 * this.aiuto) this.cade('muro'); else if (vn > .35) { this.evento('muro', Math.min(1, vn / 4)); S.urti++; } this.v *= 1 - Math.min(.45, vn * .055); this.psi = -sg * Math.min(.1, vn * .04); this.w = 0; this.vpie -= sg * vn * .5; } this.v *= 1 - .5 * dt; }
+    const bordo = pista.val(pista.largo, this.s) / 2 - b.c.manubrio / 2000; if (Math.abs(this.n) > bordo) { const sg = Math.sign(this.n), vn = (this.v * Math.sin(this.psi) + this.w * co) * sg; this.n = sg * bordo; if (vn > 0) { if (vn > 4.6 + 2 * this.aiuto) this.cade('muro'); else if (vn > .35) { this.evento('muro', Math.min(1, vn / 4)); S.urti++; } this.v *= 1 - Math.min(.45, vn * .055); this.psi = -sg * Math.min(.1, vn * .04); this.w = 0; if (vn > 1.6) this.vpie -= sg * (vn - 1.6) * .5; } this.v *= 1 - .5 * dt; }
     // --- colpi sul cerchio, forature, statistiche
     for (const [i, G, d] of [[1, b.gAnt, hf - this.zf], [2, b.gPost, hr - this.zr]]) if (d > G.alta * .82 && !(this.pausaS > 0)) { this.pausaS = .15; S.stall++; this.evento('cerchio', 1); this.danno = (this.danno || 0) + ((d / G.alta - .82) * 5 + .25) * (b.para ? .12 : 1) / b.carcassa; if (this.danno > 1.6 && !this.bucata) { this.bucata = i; this.evento('foratura', 1); } }
     if (this.pausaS > 0) this.pausaS -= dt;
@@ -110,7 +117,7 @@ export function pilota(C, bravura = .8) {
   const t = P.tratto(C.s).fondo; vmax = Math.min(vmax, (t === 'gradoni' ? 17.5 : t === 'ciottoli' ? 12 : 21) * (.55 + .55 * bravura)); for (const f of P.strutture) if ((f.t === 'salto' || f.t === 'balcone') && f.a - C.s < 18 && f.a - C.s > -6) vmax = Math.min(vmax, (f.t === 'balcone' ? 11.5 : 13) * (.7 + .4 * bravura));
   const vicino = P.strutture.some(f => (f.t === 'salto' || f.t === 'balcone') && f.a - C.s < 30 && f.a - C.s > -8); if (!vicino) vmax *= 1 - lim((C.scossa - .2 - .06 * bravura) * 2.6, 0, .4); // chi viene scrollato rallenta
   if (C.v > vmax + .4) c.freno = lim((C.v - vmax) * .5, .15, 1); else if (C.v < vmax - 1) c.pedala = 1;
-  const k = P.val(P.k, C.s + C.v * .35), linea = lim(k * 4, -.7, .7) * Math.max(0, P.val(P.largo, C.s) / 2 - .9); c.sterzo = lim((linea - C.n) * .14 - C.psi * .9 - C.w * .1 + (1 - C.aiuto) * 0, -1, 1); return c;
+  const sp = P.strutture.find(f => f.t === 'sponda' && C.s + C.v * .3 > f.a + 2 && C.s < f.b - 5), k = P.val(P.k, C.s + C.v * .35), linea = (sp ? -sp.lato * .5 : lim(k * 4, -.7, .7)) * Math.max(0, P.val(P.largo, C.s) / 2 - .9); c.sterzo = lim((linea - C.n) * .14 - C.psi * .9 - C.w * .1 + (1 - C.aiuto) * 0, -1, 1); return c;
 }
 
 // Banco prova dell'officina: gli stessi calcoli della discesa su due prove brevi e uguali per tutti.
