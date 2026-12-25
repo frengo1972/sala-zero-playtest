@@ -8,6 +8,8 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 [Prova Vulcani 3D](https://frengo1972.github.io/sala-zero-playtest/vulcani/?v=2.0.0) · origine 407ce53, candidata f81603a. Provare cambio vulcano, camera a 360°, impatti, vista Bomba e Fronte, variazioni del vento e pausa.
 
+**Prova superata** · Chromium WebGL2 in software. Avvio dal catalogo di prova e diretto a 390×844, 844×390 e 1024×650, touch emulato. Provati i quattro scenari, esplosione, impatti, pausa, zoom, ripartenza e rotazione. Test locale della vista Fronte, vista Bomba e intero ciclo vesuviano accelerato. Pulsante e tasto N verificati sui tre formati. Nessun errore applicativo osservato nelle prove sul sito. Sessione libera, nessuna classifica o salvataggio, vecchia modalità ancora accessibile. Fonti e licenze in Fisica e CREDITI.md. Confrontati i dieci file aggiornati. Prestazioni reali da verificare su telefono fisico.
+
 
 ### Buco nero condiviso · 24 dicembre 2026
 
