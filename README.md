@@ -4,6 +4,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Vulcani 1.0.0 · 25 dicembre 2026
+
+[Prova Vulcani](https://frengo1972.github.io/sala-zero-playtest/vulcani/?v=1.0.0) · lab 6b435e8, candidata 82c7e35. Verificare cinque panorami, fenomeni, pausa, zoom e comandi nascosti. Nessun salvataggio.
+
 ### Buco nero condiviso · 24 dicembre 2026
 
 [Orizzonte 0.4.0](https://frengo1972.github.io/sala-zero-playtest/orizzonte/?v=0.4.0) e [Atlante cosmico 0.1.14](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.14), origine `0133072`, giochi `ea313f9`. Sostituiscono la 0.3.1 e la 0.1.12.1. Lo stesso calcolo disegna il buco nero nei due giochi: in Atlante l'anello di luce non è più seghettato e le stelle hanno i loro colori, in Orizzonte l'immagine non cambia. Salvataggi compatibili.
