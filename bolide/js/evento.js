@@ -1,5 +1,5 @@
 // Ciò che si vede dell'evento, calcolato sulla CPU e passato alla grafica come tabelle: detriti, scia, cratere e onde nel tempo.
-import { G, RT, KT, MT, aria, profilo, spessoreDetriti, lancio, Onde } from './fisica.js';
+import { G, RT, KT, MT, aria, profilo, spessoreDetriti, lancio, Onde, cavita } from './fisica.js';
 const { PI, sin, cos, min, max, sqrt, exp, hypot, atan2, cbrt, abs } = Math, lim = (v, a = 0, b = 1) => max(a, min(b, v));
 
 // Cortina dei detriti: 400 anelli di materiale lanciati a velocità diverse, seguiti con la gravità vera della Terra sferica.
@@ -7,17 +7,19 @@ export class Detriti {
   constructor(S, tab, tabV) {
     const c = S.cratere, R = c.Dt / 2, N = this.N = 200, F = this.F = 4; Object.assign(this, { S, c, R, tab, tabV, t: 0, attivi: 0 }); const VA = this.VA = 1400, n = N * F + VA;
     for (const k of ['X', 'Y', 'U', 'V', 'm', 'x', 'T', 't0', 'viva', 'q', 'z']) this[k] = new Float64Array(n); this.n = n;
-    let tot = 0; for (let f = 0; f < F; f++) for (let i = 0; i < N; i++) { const k = f * N + i, x = 0.1 + 0.9 * (i + 0.5) / N, a = (47 + [0, 5, -4, 10][f] + 8 * (1 - x)) * PI / 180, v = min(lancio(c, x * R) * [1, 0.93, 1.06, 0.84][f], S.v * 0.33);
-      this.q[k] = x * R; this.X[k] = x * R; this.Y[k] = RT; this.U[k] = v * cos(a); this.V[k] = v * sin(a); this.x[k] = x; this.m[k] = x * x * [1, 0.7, 0.6, 0.4][f]; tot += this.m[k]; this.t0[k] = c.tempo * x ** 2.5; this.T[k] = c.acqua ? 0 : 2300 * exp(-((x - 0.08) * 5)); this.viva[k] = 1; }
+    let tot = 0; for (let f = 0; f < F; f++) for (let i = 0; i < N; i++) { const k = f * N + i, x = 0.1 + 0.9 * (i + 0.5) / N, a = (47 + [0, 5, -4, 10][f] + 8 * (1 - x)) * PI / 180, v0 = lancio(c, x * R) * [1, 0.93, 1.06, 0.84][f], vm = 2.6 * sqrt(G * R), v = c.acqua ? v0 / (1 + v0 / vm) : min(v0, S.v * 0.33);
+      this.q[k] = x * R; this.X[k] = x * R; this.Y[k] = RT; this.U[k] = v * cos(a); this.V[k] = v * sin(a); this.x[k] = x; this.m[k] = (c.acqua ? x ** 5 : x * x) * [1, 0.7, 0.6, 0.4][f]; tot += this.m[k]; this.t0[k] = c.tempo * x ** 2.5; this.T[k] = c.acqua ? 0 : 2300 * exp(-((x - 0.08) * 5)); this.viva[k] = 1; }
     // vapore: solo gli impatti grandi bucano l'atmosfera e lo mandano nello spazio
-    const vap = lim((c.D - 2500) / 15000), Vm = min(0.42 * S.v, 9500);
+    const vap = lim((c.D - (c.acqua ? 12000 : 2500)) / 15000), Vm = min(0.42 * S.v, 9500);
     for (let i = 0; i < VA; i++) { const k = N * F + i, j = (i + 0.5) / VA, w = i * 0.61803 % 1, a = (89 - j * 74) * PI / 180, v = Vm * (0.35 + 0.65 * sin(a) ** 2) * (0.12 + 0.88 * w) * (0.4 + 0.6 * vap); this.X[k] = 0.02 * R + j * R * 0.2; this.Y[k] = RT; this.U[k] = v * cos(a); this.V[k] = v * sin(a); this.x[k] = 1.6 + j * 0.8 + w * 0.3; this.m[k] = tot * 0.42 / VA * vap * cos(a) * (1.6 - 1.4 * w); this.t0[k] = c.tempo * 0.06 * (1 - w); this.T[k] = 5200; this.viva[k] = vap > 0 ? 1 : 0; }
-    this.tot = tot; this.Rm = R * 1.3; this.Zm = R * 0.5; this.arrivo = { r: R, v: 0, forza: 0 };
+    this.tot = tot; if (c.acqua) this.bagnato = new Float32Array(512); this.Rm = R * 1.3; this.Zm = R * 0.5; this.arrivo = { r: R, v: 0, forza: 0 };
     for (let i = 0; i < tabV.w; i++) tabV.d[i * 4] = lancio(c, (i + 0.5) / tabV.w * R); tabV.manda();
   }
+  foto() { const f = {}; for (const k of ['X', 'Y', 'U', 'V', 'viva', 'q', 'z', 'bagnato']) if (this[k]) f[k] = this[k].slice(); for (const k of ['t', 'attivi', 'Rm', 'Zm']) f[k] = this[k]; f.arrivo = { ...this.arrivo }; return f; }
+  riprendi(f) { for (const k in f) ArrayBuffer.isView(f[k]) ? this[k].set(f[k]) : this[k] = f[k]?.r !== undefined ? { ...f[k] } : f[k]; }
   passo(dt) {
-    if (dt <= 0) return; const { X, Y, U, V, t0, viva, n } = this, GM = G * RT * RT, sub = min(12, max(1, Math.ceil(dt / max(0.02 * this.c.tempo, 0.02)))), h = dt / sub; let sr = 0, sv = 0, sm = 0;
-    for (let s = 0; s < sub; s++) { this.t += h; for (let k = 0; k < n; k++) if (viva[k] && this.t > t0[k]) { const r2 = X[k] * X[k] + Y[k] * Y[k], r = sqrt(r2), g = GM / (r2 * r); U[k] -= X[k] * g * h; V[k] -= Y[k] * g * h; X[k] += U[k] * h; Y[k] += V[k] * h; if (hypot(X[k], Y[k]) < RT) { viva[k] = 0; const a = RT * atan2(X[k], Y[k]), m = this.m[k]; sr += a * m; sv += hypot(U[k], V[k]) * m; sm += m; } } }
+    if (dt <= 0) return; const { X, Y, U, V, t0, viva, n } = this, GM = G * RT * RT, sub = min(12, max(1, Math.ceil(dt / max(0.02 * this.c.tempo, 0.02)))), h = dt / sub, freno = this.c.acqua ? [0, G * h / 210, G * h / 105, G * h / 55] : null; let sr = 0, sv = 0, sm = 0;
+    for (let s = 0; s < sub; s++) { this.t += h; for (let k = 0; k < n; k++) if (viva[k] && this.t > t0[k]) { const r2 = X[k] * X[k] + Y[k] * Y[k], r = sqrt(r2), g = GM / (r2 * r); U[k] -= X[k] * g * h; V[k] -= Y[k] * g * h; if (freno) { const q = 1 / (1 + (freno[k / this.N | 0] || 0) * exp((RT - r) / 8000)); U[k] *= q; V[k] *= q; } X[k] += U[k] * h; Y[k] += V[k] * h; if (hypot(X[k], Y[k]) < RT) { viva[k] = 0; const a = RT * atan2(X[k], Y[k]), m = this.m[k]; if (this.bagnato) { const i = sqrt(a / (this.R * 26)) * 511 | 0; if (i < 512) for (let j = max(0, i - 12); j < min(512, i + 13); j++) this.bagnato[j] += m * exp(-(((j - i) / 6) ** 2)) / (this.tot * (a / this.R + 0.2) * (0.2 + a / this.R * 0.05)); } sr += a * m; sv += hypot(U[k], V[k]) * m; sm += m; } } }
     const A = this.arrivo; if (sm > 0) { const q = 1 - exp(-dt / (0.4 * this.c.tempo)); A.r += (sr / sm - A.r) * q; A.v += (sv / sm - A.v) * q; A.forza += (1 - A.forza) * q; } else A.forza *= exp(-dt / (0.5 * this.c.tempo));
   }
   disegna() {
@@ -54,11 +56,13 @@ export class Suolo {
   constructor(S, tab) { const c = S.cratere; Object.assign(this, { S, c, tab, fermo: false }); this.R = c ? (c.acqua ? c.Dt * 13 : c.D / 2) : 1; this.max = c ? (c.acqua ? c.Dt * 13 : c.D * 5) : 1; if (c?.acqua) this.onde = new Onde(c, S.fondale); tab.d.fill(0); tab.manda(); }
   raggio(t) { const c = this.c; if (!c || t <= 0) return 0; if (c.acqua) return 1; const k = min(1, t / c.tempo) ** 0.4, u = lim((t - c.tempo) / c.assesta), s = u * u * (3 - 2 * u); return c.Dt / 2 * k * (1 - s) + c.D / 2 * s; }
   altezza(r) { const { tab, max: M, c } = this; if (!c || r >= M) return 0; const u = sqrt(r / M) * 511, i = min(510, u | 0), f = u - i; return tab.d[i * 4] * (1 - f) + tab.d[i * 4 + 4] * f; }
-  aggiorna(t) {
+  aggiorna(t, det) {
     const { c, tab, S } = this; if (!c || t <= 0 || this.fermo) return; const d = tab.d;
     if (c.acqua) { const o = this.onde, e = t - c.tempo, h = e > 0 ? o.calcola(e) : null, k = min(1, t / c.tempo) ** 0.42, Rk = c.Dt / 2 * k, pr = min(c.dT, S.fondale);
-      for (let i = 0; i < 512; i++) { const r = (i / 511) ** 2 * this.max, x = r / Rk; let y; if (h) { const u = sqrt(min(r / o.Rmax, 1)) * (o.nr - 1), a = min(o.nr - 2, u | 0); y = h[a] + (h[a + 1] - h[a]) * (u - a); } else y = pr * k * (x < Math.SQRT2 ? -(1 - x * x) : 0) * (x < 1 ? 1 : exp(-((x - 1.41) ** 2) * 0) );
-        const s = r / (c.Dt / 2), sch = e > 0 ? exp(-max(0, s - 1.1 - e / c.tempo * 0.55) * 2.5) * exp(-e / (c.tempo * 18)) + 0.6 * lim(abs(y) / (c.dT * 0.07)) * exp(-e / (c.tempo * 30)) : exp(-max(0, x - 1.5) * 3); d[i * 4] = y; d[i * 4 + 1] = 0; d[i * 4 + 2] = 0; d[i * 4 + 3] = lim(sch); } }
+      for (let i = 0; i < 512; i++) { const r = (i / 511) ** 2 * this.max, x = r / Rk; let y; if (h) { const u = sqrt(min(r / o.Rmax, 1)) * (o.nr - 1), a = min(o.nr - 2, u | 0); y = h[a] + (h[a + 1] - h[a]) * (u - a); } else y = pr * k * cavita(x); d[i * 4] = y; }
+      const bag = det?.bagnato, vita = exp(-max(e, 0) / (c.tempo * 22));
+      for (let i = 0; i < 512; i++) { const r = (i / 511) ** 2 * this.max, x = r / Rk, a = max(0, i - 1), b = min(511, i + 1), dr = ((b / 511) ** 2 - (a / 511) ** 2) * this.max, pend = abs(d[b * 4] - d[a * 4]) / dr;
+        const s = r / (c.Dt / 2), sch = e > 0 ? max(0.72 * exp(-max(0, s - 1.25) * 2.2), bag ? 1 - exp(-bag[i] * 1.6) : 0) * vita + lim((pend - 0.16) * 2.2) : 0.35 * (x < 1 ? 1 : 0) + exp(-(((x - 1.12) / 0.2) ** 2)) + lim((pend - 0.3) * 1.5) * 0.6; d[i * 4 + 1] = 0; d[i * 4 + 2] = 0; d[i * 4 + 3] = lim(sch); } }
     else { const caduta = lim((t - c.tempo) / (c.tempo * 2.5)), fr = 1 + 5 * lim((t - c.tempo * 0.6) / (c.tempo * 5)), T = 1650 * exp(-t / (c.tempo * 26));
       for (let i = 0; i < 512; i++) { const r = (i / 511) ** 2 * this.max, x = r / (c.D / 2); d[i * 4] = profilo(c, r, t); d[i * 4 + 1] = r > this.raggio(t) * 0.97 && x < fr ? spessoreDetriti(c, r) * caduta : 0; d[i * 4 + 2] = T * exp(-((r / (this.raggio(t) * 0.62)) ** 4)) * lim(S.v / 9000); }
       if (t > c.tempo * 90 && t > c.tempo + c.assesta * 1.1) this.fermo = true; }

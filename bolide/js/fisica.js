@@ -98,7 +98,7 @@ export function impatto({ L, materia = 'roccia', v, ang, suolo = 'roccia', fonda
   const raggioPer = p => { if (sovrapressione(1, Eo, e.hScoppio) < p) return 0; let a = 1, b = 2e7; for (let i = 0; i < 60; i++) { const k = sqrt(a * b); sovrapressione(k, Eo, e.hScoppio) > p ? a = k : b = k; } return a; };
   return { E, Mt: E / MT, Es, Eo, ingresso: e, cratere: cr, fondo: bassofondo ? null : fondo, bassofondo: !!bassofondo, Rf, fronte: f, L, v, ang, rho, suolo, fondale,
     magnitudo: Es > 1e10 ? 0.67 * log10(Es) - 5.87 : 0, ogni: 109 * (E / MT) ** 0.78,
-    p: d => sovrapressione(d, Eo, e.hScoppio), raggioPer, alberi: raggioPer(pressionePer(35)), vetri: raggioPer(1500), case_: raggioPer(38500),
+    p: d => sovrapressione(d, Eo, e.hScoppio), raggioPer, alberi: raggioPer(pressionePer(35)), vetri: raggioPer(1500), case_: raggioPer(38500), torri: raggioPer(273000),
     calore: d => { const D = hypot(d, e.hScoppio); const oltre = Rf - RT * (1 - cos(d / RT)); return oltre < 0 ? 0 : 0.003 * Eo / (2 * PI * D * D); },
     onda: c?.acqua ? d => min(min(c.Dt / 14.1, fondale) * min(1, 0.75 * c.Dt / max(d, 1)), 0.14 * c.Dt) : null,
     sisma: d => d / 5000, cima: cima(Eo) };
@@ -126,13 +126,15 @@ export function finale(c, r) {
 
 // ---- onde: somma di Bessel con dispersione, ω² = g·k·tanh(k·H). La cavità si riempie, rimbalza e diventa un treno d'onde.
 const J0 = x => { x = abs(x); if (x < 8) { const y = x * x; return (57568490574 + y * (-13362590354 + y * (651619640.7 + y * (-11214424.18 + y * (77392.33017 + y * -184.9052456))))) / (57568490411 + y * (1029532985 + y * (9494680.718 + y * (59272.64853 + y * (267.8532712 + y))))); } const z = 8 / x, y = z * z, w = x - 0.785398164; return sqrt(0.636619772 / x) * (cos(w) * (1 + y * (-0.1098628627e-2 + y * (0.2734510407e-4 + y * -0.2073370639e-5))) - z * sin(w) * (-0.1562499995e-1 + y * (0.1430488765e-3 + y * -0.6911147651e-5))); };
+// Sezione della cavità in unità di profondità: scodella e bordo sollevato con lo stesso volume.
+export const cavita = x => { if (x < 1) return x * x - 1; const s = (x - 1) / 0.2; return 0.3285 * s * exp(1 - s); };
 export class Onde {
   constructor(c, H, nr = 512, nk = 220) {
     Object.assign(this, { nr, nk, c }); const Rc = c.Dt / 2, d = min(c.dT, H), a = this.A = new Float32Array(nk), w = this.w = new Float32Array(nk), dk = 0.05 / Rc * (220 / nk);
     this.Rmax = Rc * 26; const F = this.F = new Float32Array(nr * nk); this.r = Float32Array.from({ length: nr }, (_, i) => this.Rmax * (i / (nr - 1)) ** 2);
-    // cavità parabolica con il volume riportato nel bordo rialzato, larga √2·Rc
-    const N = 160, Re = Rc * Math.SQRT2;
-    for (let j = 0; j < nk; j++) { const k = (j + 0.5) * dk; let s = 0; for (let i = 0; i < N; i++) { const q = (i + 0.5) / N * Re; s += -d * (1 - q * q / (Rc * Rc)) * J0(k * q) * q * Re / N; } a[j] = s * k * dk * exp(-((j / nk) ** 4) * 3); w[j] = sqrt(G * k * Math.tanh(k * H)); for (let i = 0; i < nr; i++) F[i * nk + j] = J0(k * this.r[i]); }
+    // cavità parabolica; l'acqua spostata sta tutta nel bordo rialzato
+    const N = 260, Re = Rc * 3;
+    for (let j = 0; j < nk; j++) { const k = (j + 0.5) * dk; let s = 0; for (let i = 0; i < N; i++) { const q = (i + 0.5) / N * Re; s += d * cavita(q / Rc) * J0(k * q) * q * Re / N; } a[j] = s * k * dk * exp(-((j / nk) ** 4) * 3); w[j] = sqrt(G * k * Math.tanh(k * H)); for (let i = 0; i < nr; i++) F[i * nk + j] = J0(k * this.r[i]); }
     this.h = new Float32Array(nr); this.co = new Float32Array(nk);
   }
   // t dal momento di massima apertura

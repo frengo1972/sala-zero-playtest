@@ -198,6 +198,19 @@ export class Nube {
     this.stato = [B, A, C]; this.precedente = A;
     gl.bindVertexArray(null);
   }
+  // Fotografia dello stato, per riavvolgere la scena: velocità e contenuto della nube più la forma della griglia.
+  copia(da, attacco, a) { const { gl } = this; gl.bindFramebuffer(gl.FRAMEBUFFER, da.fb); gl.readBuffer(gl.COLOR_ATTACHMENT0 + attacco); gl.bindTexture(gl.TEXTURE_2D, a); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, da.w, da.h); gl.readBuffer(gl.COLOR_ATTACHMENT0); }
+  fotografa(piena) {
+    const f = { forma: this.forma, quota: this.quota, lato: this.lato, tempo: this.tempo, u: this.ultimo };
+    if (piena) { const { gl } = this, m = (this.libere ||= []).pop() || multi(gl, this.vel.w, this.vel.h, [[gl.RGBA16F, gl.LINEAR], [gl.RGBA16F, gl.LINEAR]]); this.copia(this.iniziata ? this.vel : this.stato[0], 0, m.t[0]); this.copia(this.stato[0], 1, m.t[1]); f.m = m; }
+    return f;
+  }
+  lascia(f) { if (f.m) { this.libere.push(f.m); f.m = null; } }
+  riprendi(f, altezza) {
+    const { gl } = this; if (f.forma) this.disponi(f.forma, altezza); this.azzera(); if (this.attesa) { gl.deleteSync(this.attesa); this.attesa = null; } Object.assign(this, { quota: f.quota, lato: f.lato, tempo: f.tempo });
+    if (f.m) { const [A, B] = this.stato; this.copia(f.m, 0, A.t[0]); this.copia(f.m, 0, this.vel.t[0]); for (const x of [A, B]) this.copia(f.m, 1, x.t[1]); this.precedente = B; if (f.u) { gl.bindVertexArray(this.vao); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); for (const l of this.luce) this.fai(l, 'luc', { uS: A.t[1], ...f.u }); gl.bindVertexArray(null); } }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
   // Uniform per chi disegna: campi presenti e precedenti da mescolare.
   uniform(f) { return { ...this.base, uS: this.stato[0].t[1], uS0: this.precedente.t[1], uL: this.luce[0], uL0: this.luce[1], uVel: this.vel, uF: f, uBMin: this.lim.min, uBMax: this.lim.max }; }
   // Lettura senza fermare la scheda: il risultato arriva qualche fotogramma dopo.

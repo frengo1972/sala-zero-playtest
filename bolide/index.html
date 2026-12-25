@@ -47,17 +47,17 @@ label{display:block;margin:12px 0 0;font-size:14px}label output{float:right;colo
 <div class="conti"><span>Massa<b id="massa"></b></span><span>Energia<b id="energia"></b></span><span>Capita<b id="freq"></b></span></div><p id="nota"></p></section>
 <section id="esiti" class="evento" aria-label="Che cosa è successo" hidden></section>
 <footer><label id="distanza" class="evento" hidden>Distanza dallo zero <output id="o-dist"></output><input id="dist" type="range" min="1" max="400" value="30"></label>
-<div class="riga"><button id="audio" aria-pressed="false">Suono</button><button id="lancia" class="scelta">Lancia</button><button id="nuovo" class="evento">Nuovo</button><button id="pausa" class="evento" aria-label="Pausa">Ⅱ</button><button id="tempo" class="evento" aria-label="Velocità del tempo">Auto</button><button id="capo" class="evento" aria-label="Ripeti il lancio">↺</button></div></footer>
+<div class="riga"><button id="audio" aria-pressed="false">Suono</button><button id="lancia" class="scelta">Lancia</button><button id="nuovo" class="evento">Nuovo</button><button id="indietro" class="evento" aria-label="Riavvolgi di dieci secondi">−10 s</button><button id="pausa" class="evento" aria-label="Pausa">Ⅱ</button><button id="tempo" class="evento" aria-label="Velocità del tempo">Auto</button><button id="capo" class="evento" aria-label="Ripeti il lancio">↺</button></div></footer>
 <dialog id="pannello"><button class="chiudi">Chiudi</button><h2>Regola la scena</h2>
 <label>Ora del giorno <output id="o-ora"></output><input id="ora" type="range" min="0" max="24" step=".1"></label>
 <label>Direzione di volo verso <output id="o-azi"></output><input id="azi" type="range" min="0" max="359" value="250"></label>
 <label>Dettaglio<select id="dettaglio" style="width:100%;margin-top:6px"><option value="auto">Automatico</option><option value="alta">Alto</option><option value="media">Medio</option><option value="bassa">Basso</option></select></label>
-<p>Trascina per girare, pizzica o usa la rotella per avvicinarti. Tasti: Invio lancia, spazio pausa, N nascondi i comandi, + e − zoom.</p>
+<p>Trascina per girare, pizzica o usa la rotella per avvicinarti. Tasti: Invio lancia, spazio pausa, freccia sinistra torna indietro di 10 secondi, N nascondi i comandi, + e − zoom.</p>
 <details><summary>Che cosa è calcolato</summary>
 <p>La caduta segue le equazioni di frenata, consumo e rottura di un corpo nell’aria. Il corpo si spezza quando la pressione davanti supera la sua resistenza.</p>
 <p>Cratere, detriti, onda d’urto, calore e terremoto seguono le formule di Collins, Melosh e Marcus. La nube è un fluido risolto su una griglia 3D. Le onde del mare sono la soluzione esatta di una cavità che si richiude in acqua profonda.</p>
 <p>Provato su eventi reali: Čeljabinsk, Tunguska, Meteor Crater e Chicxulub tornano con le stime degli studiosi.</p>
-<p>Semplificazioni: il tempo accelera dopo l’impatto, il vento in quota è uniforme e l’asteroide è una roccia tipo. I luoghi sono veri e disabitati. Nessun valore di previsione.</p></details>
-<p><a href="CREDITI.md">Fonti e crediti</a> · Bolide 0.1.1</p></dialog>
+<p>Semplificazioni: il tempo accelera dopo l’impatto, il vento in quota è uniforme e l’asteroide è una roccia tipo. I luoghi sono veri. New York è mostrata vuota: gli edifici cadono dove la pressione supera quella che demolisce case in muratura o torri in acciaio. Nessun valore di previsione.</p></details>
+<p><a href="CREDITI.md">Fonti e crediti</a> · Edifici © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Bolide 0.2.0</p></dialog>
 <dialog id="elenco"><button class="chiudi">Chiudi</button><h2>Indagini</h2><p>Restano solo le tracce. Trova un asteroide che le spieghi.</p><div id="lista"></div></dialog>
 <script type="module" src="js/gioco.js"></script></html>

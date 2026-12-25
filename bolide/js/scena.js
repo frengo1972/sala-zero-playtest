@@ -85,6 +85,7 @@ export class Scena {
     }
     gl.bindVertexArray(this.vao);
     if (q.alberi) q.alberi(base, U);
+    if (q.citta) q.citta(base, U);
     gl.bindVertexArray(this.vao); gl.enable(gl.DEPTH_TEST); tutto('lontano'); gl.drawArrays(T, 0, 3);
     gl.disable(gl.DEPTH_TEST);
     // volumi a risoluzione ridotta, sommati nel tempo
