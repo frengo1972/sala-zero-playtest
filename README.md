@@ -5,9 +5,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 ## Versioni da provare
 
 
-### Pastrocchio · versione 0.1.0
+### Pastrocchio · versione 0.1.1
 
-[Gioca a Pastrocchio](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.1.0), inviato il 25 dicembre 2026 (laboratorio `8cb581c`, ramo `playtest` `42ed455`). Laboratorio di slime per tutti (10+), titolo provvisorio: una sola ciotola, senza ordini né punteggi. Da provare in particolare: i sette suoni della finestra Suoni con le cuffie, la fluidità e il ritardo del suono su telefono fisico, il filo tirato piano e di scatto, le bolle d'aria dopo una piega, la colla che diventa slime con l'attivatore. Serve WebGL2; con WebGPU lo slime è più fine e più veloce, senza scorre al rallentatore. Non misurato: telefoni veri, Safari, Firefox. Primo rilascio: nessun salvataggio precedente.
+[Gioca a Pastrocchio](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.1.1), inviato il 25 dicembre 2026 (laboratorio `7795224`, ramo `playtest` `6d9a55c`), sostituisce la 0.1.0: il primo avvio su Windows restava fermo per molti secondi. Laboratorio di slime per tutti (10+), titolo provvisorio: una sola ciotola, senza ordini né punteggi. Da provare in particolare: i sette suoni della finestra Suoni con le cuffie, la fluidità e il ritardo del suono su telefono fisico, il filo tirato piano e di scatto, le bolle d'aria dopo una piega, la colla che diventa slime con l'attivatore. Serve WebGL2; con WebGPU lo slime è più fine e più veloce, senza scorre al rallentatore. Non misurato: telefoni veri, Safari, Firefox. Primo rilascio: nessun salvataggio precedente.
 
 ### Bolide · versione 0.2.1
 
