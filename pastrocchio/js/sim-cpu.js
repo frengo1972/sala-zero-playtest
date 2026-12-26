@@ -77,7 +77,7 @@ export class SimCPU {
     const { x, v, C, b, g, ro, chim, danno, e } = this, q4 = h * 4 * INV * INV, car = (1 + 2.5 * u.carica + 6 * u.carica * u.carica), w = new Float64Array(9);
     for (let p = 0; p < this.n; p++) {
       if (x[p * 3 + 1] < 0) continue; const F = fisica(this.pasta[p * 4], this.pasta[p * 4 + 1]);
-      const o = p * 3, c = p * 9, d = p * 6, l = legge(chim[p]), tb = b[d] + b[d + 1] + b[d + 2], G = l.G * F[0] * car * (1 - 0.85 * danno[p] * (1 - Math.min(1, F[4] * 0.06))) * (1 + 0.12 * Math.max(0, tb - 3)) * q4, rr = ro[p] / PIENO;
+      const o = p * 3, c = p * 9, d = p * 6, l = legge(chim[p]), tb = b[d] + b[d + 1] + b[d + 2], G = l.G * F[0] * u.imp[0] * car * (1 - 0.85 * danno[p] * (1 - Math.min(1, F[4] * 0.06))) * (1 + 0.12 * Math.max(0, tb - 3)) * q4, rr = ro[p] / PIENO * u.imp[3];
       const t = tb / 3, pr = ((rr < 1 ? -0.6 * F[3] * (1 - 0.9 * danno[p] * Math.min(1, F[4] * 0.06)) * Math.min(1, 0.12 + 1.25 * chim[p]) * (1 - rr) * rr * rr : 2.2 * Math.min(0.6, rr - 1)) - 1.6 * this.J[p] * (1 - 0.8 * danno[p])) * q4;
       const sx = (b[d] - t) * G - pr, sy = (b[d + 1] - t) * G - pr, sz = (b[d + 2] - t) * G - pr, xy = b[d + 3] * G, xz = b[d + 4] * G, yz = b[d + 5] * G;
       this.sparge(x[o], x[o + 1], x[o + 2], 1, v[o], v[o + 1], v[o + 2], C[c] - sx, C[c + 1] - xy, C[c + 2] - xz, C[c + 3] - xy, C[c + 4] - sy, C[c + 5] - yz, C[c + 6] - xz, C[c + 7] - yz, C[c + 8] - sz, w);
@@ -145,14 +145,14 @@ export class SimCPU {
       this.J[p] = Math.min(0.5, Math.max(0, (this.J[p] + (1 + this.J[p]) * tr * 3 * h) * Math.exp(-h / 0.3)));
       // righe della matrice L
       const l00 = (a0 - tr) * z, l10 = a1 * z, l20 = a2 * z, l01 = b0 * z, l11 = (b1 - tr) * z, l21 = b2 * z, l02 = c0 * z, l12 = c1 * z, l22 = (c2 - tr) * z;
-      const X = b[d], Y = b[d + 1], Z = b[d + 2], xy = b[d + 3], xz = b[d + 4], yz = b[d + 5], l = legge(chim[p]), q = Math.exp(-h * (1 / (l.tau * F[1]) + cede(dita, x[o], x[o + 1], x[o + 2])));
+      const X = b[d], Y = b[d + 1], Z = b[d + 2], xy = b[d + 3], xz = b[d + 4], yz = b[d + 5], l = legge(chim[p]), q = Math.exp(-h * (1 / (l.tau * F[1] * u.imp[1]) + cede(dita, x[o], x[o + 1], x[o + 2])));
       let bx = 1 + (X + 2 * (l00 * X + l01 * xy + l02 * xz) - 1) * q, by = 1 + (Y + 2 * (l10 * xy + l11 * Y + l12 * yz) - 1) * q, bz = 1 + (Z + 2 * (l20 * xz + l21 * yz + l22 * Z) - 1) * q;
       let bxy = (xy + l00 * xy + l01 * Y + l02 * yz + l10 * X + l11 * xy + l12 * xz) * q, bxz = (xz + l00 * xz + l01 * yz + l02 * Z + l20 * X + l21 * xy + l22 * xz) * q, byz = (yz + l10 * xz + l11 * yz + l12 * Z + l20 * xy + l21 * Y + l22 * yz) * q;
       const det = bx * (by * bz - byz * byz) - bxy * (bxy * bz - byz * bxz) + bxz * (bxy * byz - by * bxz);
       if (det > 0.05) { const f = 1 / Math.cbrt(det); bx *= f; by *= f; bz *= f; bxy *= f; bxz *= f; byz *= f; } else { bx = by = bz = 1; bxy = bxz = byz = 0; }
       danno[p] = Math.max(danno[p] * Math.exp(-h * 2.2 / (1 + 0.6 * F[4])), lama); let t = bx + by + bz;
       if (t - 3 > cedeA) { const k = Math.sqrt(cedeA / (t - 3)); bx = 1 + (bx - 1) * k; by = 1 + (by - 1) * k; bz = 1 + (bz - 1) * k; bxy *= k; bxz *= k; byz *= k; t = 3 + cedeA; if (F[3] < 0.4) danno[p] = Math.max(danno[p], 0.7); }
-      if (t > 3 + l.limite * F[2] * (1 - Math.min(0.86, 2.1 * u.carica))) { bx = by = bz = 1; bxy = bxz = byz = 0; if (danno[p] < 0.3) { s[0]++; s[1] += x[o] * 1e4; } danno[p] = 1; }
+      if (t > 3 + l.limite * F[2] * u.imp[2] * (1 - Math.min(0.86, 2.1 * u.carica))) { bx = by = bz = 1; bxy = bxz = byz = 0; if (danno[p] < 0.3) { s[0]++; s[1] += x[o] * 1e4; } danno[p] = 1; }
       b[d] = bx; b[d + 1] = by; b[d + 2] = bz; b[d + 3] = bxy; b[d + 4] = bxz; b[d + 5] = byz;
       if (!(p & 15)) { s[2] += Math.min(50, l.G * (t - 3)) * 256; s[3] += Math.min(400, gr / h * 1.7) * 16; s[4] += chim[p] * 1024; s[5] = Math.max(s[5], x[o + 1] * 1e5); }
     }
@@ -197,7 +197,7 @@ export class SimCPU {
       const o = p * 3, n = ((Math.floor((x[o + 2] + M) * VINV) * VY + Math.floor(x[o + 1] * VINV)) * VX + Math.floor((x[o] + M) * VINV)) * Q, m = da[n]; if (m < 0.05) continue;
       let c2 = 0; for (let k = p * 9; k < p * 9 + 9; k++) c2 += C[k] * C[k]; const t = 0.03 * Math.min(1, Math.max(0, 1.6 * Math.sqrt(c2) - 1.5) / 14);
       chim[p] += (da[n + 5] / m - chim[p]) * u.scambio; for (let k = 0; k < 4; k++) { col[p * 4 + k] += (da[n + 1 + k] / m - col[p * 4 + k]) * t * 0.4; pasta[p * 4 + k] += (da[n + 6 + k] / m - pasta[p * 4 + k]) * t; }
-      if (G) { const l = Math.hypot(x[o] - cp[0], x[o + 1] - cp[1], x[o + 2] - cp[2]); if (l < 0.036) { const r = Math.min(1, (0.036 - l) / 0.02) * 0.04; for (let k = 0; k < 4; k++) pasta[p * 4 + k] += (G[k] - pasta[p * 4 + k]) * r; } }
+      if (G) { const l = Math.hypot(x[o] - cp[0], x[o + 1] - cp[1], x[o + 2] - cp[2]); if (l < 0.036) { const r = Math.min(1, (0.036 - l) / 0.02) * 0.04; for (let k = 0; k < 4; k++) pasta[p * 4 + k] += (G[k] - pasta[p * 4 + k]) * r; if (u.tin) { chim[p] += (u.doseR - chim[p]) * r * 0.75; for (let k = 0; k < 4; k++) col[p * 4 + k] += (u.tin[k] - col[p * 4 + k]) * r * 0.75; } } }
     }
     const densita = new Uint16Array(CELLE), colore = new Uint8Array(CELLE * 4), impasto = new Uint8Array(CELLE * 4), nascita = new Uint16Array(gr.length);
     for (let i = 0; i < CELLE; i++) { const m = da[i * Q]; if (m < 1e-3) continue; densita[i] = mezzo(m / VPIENO); for (let k = 0; k < 4; k++) { colore[i * 4 + k] = Math.min(255, da[i * Q + 1 + k] / m * 255); impasto[i * 4 + k] = Math.min(255, da[i * Q + 6 + k] / m * 255); } }
@@ -224,6 +224,6 @@ export class SimCPUPagina {
   brillantini(...a) { this.manda('brillantini', ...a); }
   set piatto(v) { this.manda('base', v); }
   goccia(...a) { this.manda('goccia', ...a); }
-  passo(dt, dita, ricevi) { if (this.occupato) return false; this.occupato = true; this.ricevi = ricevi; this.manda('passo', dt, dita, { carica: this.carica, colla: this.colla ?? 1, scambio: this.scambio ?? 0.03, spinta: this.spinta ?? 0.4, attrito: this.attrito ?? 1, pugno: this.pugno, dita }, this.epoca); return true; }
+  passo(dt, dita, ricevi) { if (this.occupato) return false; this.occupato = true; this.ricevi = ricevi; this.manda('passo', dt, dita, { carica: this.carica, colla: this.colla ?? 1, scambio: this.scambio ?? 0.03, spinta: this.spinta ?? 0.4, attrito: this.attrito ?? 1, pugno: this.pugno, imp: this.imp || [1, 1, 1, 1], tin: this.tin, doseR: this.doseR, dita }, this.epoca); return true; }
   distruggi() { this.w.terminate(); }
 }

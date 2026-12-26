@@ -68,7 +68,7 @@ export const SCENA_F = LUCI + `
 in vec2 vUv;out vec4 o;
 uniform vec3 uOcchio,uDx,uSu,uAv;uniform vec2 uCampo,uPx;uniform float uTempo,uIso,uPassi,uCima,uPieno;uniform vec3 uCella;
 uniform sampler3D uDens,uCol;uniform sampler2D uSf0,uSf1;
-uniform vec4 uFA[${MAX_FILI}],uFB[${MAX_FILI}];uniform int uNF,uUno;uniform vec4 uFCol;uniform vec4 uGoccia,uGocciaT;uniform float uFm;uniform bool uPiatto;uniform vec4 uPala;uniform float uPalaOn;uniform sampler3D uPasta,uNato;
+uniform vec4 uFA[${MAX_FILI}],uFB[${MAX_FILI}];uniform int uNF,uUno;uniform vec4 uFCol;uniform vec4 uGoccia,uGocciaT;uniform float uFm;uniform bool uPiatto;uniform vec4 uPala;uniform float uPalaOn;uniform sampler3D uPasta,uNato;uniform vec3 uRic;
 const vec3 BMIN=vec3(-${f(LATO / 2)},0.,-${f(LATO / 2)}),BDIM=vec3(${f(LATO)},${f(ALTO)},${f(LATO)});
 
 float gFilo;
@@ -170,11 +170,12 @@ void main(){
   float dw=RI-length(p-CC);bool contro=frontei&&dw<.0035;if(contro)n=normalize(p-CC);
   if(dot(n,d)>-.02)n=normalize(n-d*(dot(n,d)+.03));
   vec4 pg=pigmento(p-n*.0022);
+  pg.a=max(pg.a,max(.62*uRic.y,.5*uRic.z));pg.rgb*=1.-.38*uRic.z; // amido e aria rendono opaco, l'aria schiarisce
   float bianco=smoothstep(.03,.6,pg.a);
   vec4 pa=pasta(p-n*.0025);float A=pa.x,Nv=pa.y; // da qui l'aspetto: ruvidezza, grana, velluto
-  float ruv=.012+(.30*sat(A*1.5)*(1.-.55*pa.z)+.38*sat(Nv*1.9))*(1.-.4*pa.w),gr=min(.15,A*.22)+.92*Nv,vel=sat(max(A*(1.65-1.25*A),Nv*(3.-2.2*Nv)))*(1.-pa.z);
+  float ruv=.012+(.30*sat(A*1.5)*(1.-.55*pa.z)+.38*sat(Nv*1.9))*(1.-.4*pa.w),gr=min(.15,A*.22)+.92*Nv,vel=sat(max(A*(1.65-1.25*A),Nv*(3.-2.2*Nv)))*(1.-pa.z);ruv=ruv*(1.-.7*uRic.x)+.20*uRic.y+.14*uRic.z;vel=max(vel,.45*uRic.z+.25*uRic.y); // olio, amido di mais, aria
   if(gr>.01){vec3 g=nato(p-n*.0015)*680.;n=normalize(n+gr*1.5*(vec3(grana(g),grana(g.yzx*1.9+31.),grana(g.zxy*1.35+67.))-.5));}
-  float cosv=sat(dot(-d,n));float F=contro?0.:.032+.968*pow(1.-cosv,5.);
+  float cosv=sat(dot(-d,n));float F=contro?0.:.032+.035*uRic.x+.968*pow(1.-cosv,5.);
   // Dentro: raggio rifratto che assorbe, diffonde, incontra perline e bolle, ed esce verso il vetro.
   vec3 e=contro?d:refract(d,n,1./1.41);vec3 T=vec3(1.),L=vec3(0.);float ds=.0021,x=ds*(.35+.6*r0);
   float corsa=uPiatto?(e.y<-.01?(PY-p.y)/e.y:.06):max(.0,sfera(p,e,CC,RI).y);bool urto=false;vec3 q=p;

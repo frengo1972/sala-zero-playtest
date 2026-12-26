@@ -16,11 +16,11 @@ const liscio = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x
 // x = dose locale di attivatore: 0 colla, 1 slime (PVA e borace, arXiv 2402.19357), 2 duro e fragile.
 // G è diviso per la densità (m²/s²); tau in secondi; limite è quanto può allungarsi (traccia di b) prima di strapparsi.
 export function legge(x) {
-  const s = liscio(x), d = Math.max(0, x - 1);
+  const s = liscio(x), d = Math.min(2, Math.max(0, x - 1));
   return { G: 0.012 + 0.888 * s + 1.1 * d, tau: 0.02 + 1.08 * s + 1.4 * d, limite: 60 - 38 * s - 17 * Math.min(1, d) };
 }
 export const LEGGE_WGSL = `
-fn legge(x:f32)->vec3f{let s=smoothstep(0.,1.,x);let d=max(0.,x-1.);return vec3f(.012+.888*s+1.1*d,.02+1.08*s+1.4*d,60.-38.*s-17.*min(1.,d));}`;
+fn legge(x:f32)->vec3f{let s=smoothstep(0.,1.,x);let d=clamp(x-1.,0.,2.);return vec3f(.012+.888*s+1.1*d,.02+1.08*s+1.4*d,60.-38.*s-17.*min(1.,d));}`;
 
 // Ogni particella porta quattro quantità tra 0 e 1: argilla, neve, metallo, cangiante. Mescolando si fa la media, quindi
 // metà argilla e metà slime è burroso, metà neve e metà slime è nuvola. Argilla e neve decidono la fisica.
@@ -28,6 +28,7 @@ fn legge(x:f32)->vec3f{let s=smoothstep(0.,1.,x);let d=max(0.,x-1.);return vec3f
 // la pasta cede e resta com'è.
 export const FISICA_WGSL = `
 struct Fis{G:f32,tau:f32,lim:f32,coes:f32,ced:f32}
+fn conF(f:Fis,i:vec4f)->Fis{return Fis(f.G*i.x,f.tau*i.y,f.lim*i.z,f.coes,f.ced);}
 fn fisica(m:vec2f)->Fis{let a=m.x;let n=m.y;let n2=n*n;let n3=n2*n;return Fis((1.+1.6*a+.6*a*a)*(1.-.7*n+1.2*n2),1.+24.*a+19.*n3,(1.-.2*a)*(1.-1.7*n+n2),(1.-.1*a)*(1.-.2*n-.7*n2),20.*smoothstep(.1,.5,a)+33.*n3);}`;
 const _f = [0, 0, 0, 0, 0];
 export function fisica(a, n) { const n2 = n * n, n3 = n2 * n; _f[0] = (1 + 1.6 * a + 0.6 * a * a) * (1 - 0.7 * n + 1.2 * n2); _f[1] = 1 + 24 * a + 19 * n3; _f[2] = (1 - 0.2 * a) * (1 - 1.7 * n + n2); _f[3] = (1 - 0.1 * a) * (1 - 0.2 * n - 0.7 * n2); _f[4] = 20 * liscio((a - 0.1) / 0.4) + 33 * n3; return _f; }

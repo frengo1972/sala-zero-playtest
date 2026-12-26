@@ -8,7 +8,7 @@ const COMUNE = L => `
 struct P{x:vec3f,chim:f32,v:vec3f,danno:f32,c0:vec3f,ro:f32,c1:vec3f,i0:f32,c2:vec3f,i1:f32,bd:vec3f,i2:f32,bo:vec3f,i3:f32,col:vec4u}
 struct E{x:vec3f,r:f32,v:vec3f,urto:f32}
 struct Dito{p:vec3f,r:f32,v:vec3f,modo:f32}
-struct U{n:u32,m:u32,dt:f32,carica:f32,colla:f32,tempo:f32,scambio:f32,spinta:f32,piatto:f32,mAttr:f32,z1:f32,z2:f32,pugno:vec4f,dita:array<Dito,${DITA}>}
+struct U{n:u32,m:u32,dt:f32,carica:f32,colla:f32,tempo:f32,scambio:f32,spinta:f32,piatto:f32,mAttr:f32,z1:f32,z2:f32,pugno:vec4f,dita:array<Dito,${DITA}>,imp:vec4f,tin:vec4f}
 const NX=${L.nx};const NY=${L.ny};const NZ=${L.nx};const DX=${f(LATO / L.nx)};const INV=${f(L.nx / LATO)};
 const VX=${L.vx};const VY=${L.vy};const VZ=${L.vx};const VINV=${f(L.vx / LATO)};
 const PIENO=${f((LATO / L.nx / L.passo) ** 3)};const VPIENO=${f((LATO / L.vx / L.passo) ** 3)};const PASSO=${f(L.passo)};
@@ -38,10 +38,10 @@ fn versa(x:vec3f,m:f32,mv:vec3f,A:mat3x3f){
 fn press(ro:f32,x:f32,co:f32)->f32{let r=ro/PIENO;if(r<1.){return -COES*co*(.12+.88*smoothstep(0.,.7,x))*(1.-r)*r*r;}return KP*min(r-1.,.6);}
 @compute @workgroup_size(64) fn slime(@builtin(global_invocation_id) id:vec3u){
  if(id.x>=u.n){return;}
- let a=p[id.x];if(a.x.y<0.){return;}let l=legge(a.chim);let fi=fisica(unpack2x16unorm(a.col.z));
+ let a=p[id.x];if(a.x.y<0.){return;}let l=legge(a.chim);let fi=conF(fisica(unpack2x16unorm(a.col.z)),u.imp);
  let duro=min(1.,fi.ced*.06); // argilla: il taglio non la rammollisce, ma i due bordi non si riprendono
  let G=l.x*fi.G*(1.+2.5*u.carica+6.*u.carica*u.carica)*(1.-.85*a.danno*(1.-duro))*(1.+IND*max(0.,a.bd.x+a.bd.y+a.bd.z-3.));
- let t=(a.bd.x+a.bd.y+a.bd.z)/3.;let pr=press(a.ro,a.chim,fi.coes*(1.-.9*a.danno*duro))-KT*a.i1*(1.-.8*a.danno);
+ let t=(a.bd.x+a.bd.y+a.bd.z)/3.;let pr=press(a.ro*u.imp.w,a.chim,fi.coes*(1.-.9*a.danno*duro))-KT*a.i1*(1.-.8*a.danno);
  let S=mat3x3f(vec3f(a.bd.x-t,a.bo.x,a.bo.y)*G-vec3f(pr,0.,0.),vec3f(a.bo.x,a.bd.y-t,a.bo.z)*G-vec3f(0.,pr,0.),vec3f(a.bo.y,a.bo.z,a.bd.z-t)*G-vec3f(0.,0.,pr));
  versa(a.x,1.,a.v,mat3x3f(a.c0,a.c1,a.c2)-S*(u.dt*4.*INV*INV));
 }
@@ -117,7 +117,7 @@ fn presa(a:ptr<function,P>)->f32{
 }
 @compute @workgroup_size(64) fn slime(@builtin(global_invocation_id) id:vec3u){
  if(id.x>=u.n){return;}
- var a=p[id.x];if(a.x.y<0.){atomicAdd(&s[13],1);return;}let fi=fisica(unpack2x16unorm(a.col.z));let q=(a.x+vec3f(MEZZO,0.,MEZZO))*INV;let b=vec3i(floor(q-.5));let w=pesi(q-vec3f(b));
+ var a=p[id.x];if(a.x.y<0.){atomicAdd(&s[13],1);return;}let fi=conF(fisica(unpack2x16unorm(a.col.z)),u.imp);let q=(a.x+vec3f(MEZZO,0.,MEZZO))*INV;let b=vec3i(floor(q-.5));let w=pesi(q-vec3f(b));
  var v=vec3f(0.);var c0=vec3f(0.);var c1=vec3f(0.);var c2=vec3f(0.);var ro=0.;
  let preso=presa(&a);
  for(var i=0;i<3;i++){for(var j=0;j<3;j++){for(var k=0;k<3;k++){
@@ -225,7 +225,10 @@ fn vic(i:vec3i)->u32{return cella(clamp(i,vec3i(0),vec3i(VX-1,VY-1,VZ-1)));}
 @compute @workgroup_size(64) fn sciogli(@builtin(global_invocation_id) id:vec3u){
  if(id.x>=u.n||p[id.x].x.y<0.){return;}let q=vec3i(floor((p[id.x].x+vec3f(MEZZO,0.,MEZZO))*VINV));let n=vic(q)*3u;let m=b[n+1u].x*VPIENO;
  if(m>.05){let z=p[id.x];let mosso=min(1.,max(0.,length(z.c0)+length(z.c1)+length(z.c2)-1.5)/14.);let k=.03*mosso;
-  p[id.x].chim=mix(z.chim,b[n+1u].y/m,u.scambio);p[id.x].col=chiudi(mix(tinta(z.col),b[n]/m,k*.4),mix(mix(pasta(z.col),b[n+2u]/m,k),u.pugno,select(0.,.016*(1.-smoothstep(.016,.036,length(z.x-(u.dita[0].p+u.dita[1].p+u.dita[2].p+u.dita[3].p)*.25))),u.pugno.x>=0.)));}
+  let vic=1.-smoothstep(.016,.036,length(z.x-(u.dita[0].p+u.dita[1].p+u.dita[2].p+u.dita[3].p)*.25));
+  // Ricetta: ciò che passa tra i fili della frusta o nella mano prende anche dose e colore dell'insieme.
+  let me=select(0.,.012*vic,u.tin.x>=0.&&u.pugno.x>=0.);
+  p[id.x].chim=mix(mix(z.chim,b[n+1u].y/m,u.scambio),u.z1,me);p[id.x].col=chiudi(mix(mix(tinta(z.col),b[n]/m,k*.4),max(u.tin,vec4f(0.)),me),mix(mix(pasta(z.col),b[n+2u]/m,k),u.pugno,select(0.,.016*vic,u.pugno.x>=0.)));}
 }`;
 
 // Brillantini e pagliuzze: ogni scaglia viaggia con una particella dello slime. i3 = tipo, 0 se la particella è nuda.
@@ -247,7 +250,7 @@ const LAVORI = L => COMUNE(L).replace('@group(0) @binding(0) var<uniform> u:U;',
 // Nella ciotola la massa si raccoglie verso il centro e si alza quanto il fondo; nella vaschetta si stringe.
 @compute @workgroup_size(64) fn travasa(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)>=q.x||p[id.x].x.y<0.){return;}
  var x=p[id.x].x;if(q.y>1.5){p[id.x].x=vec3f(clamp(x.x*.76,-.067,.067),min(.125,${f(PIANO.y)}+(x.y-${f(PIANO.y)})*1.5),clamp(x.z*.54,-.047,.047));p[id.x].v=vec3f(0.);return;}let r=length(x.xz);let s=min(r,.066*(1.-exp(-r/.05)))/max(r,1e-5);x.x*=s;x.z*=s;x.y=min(.125,x.y+${f(CY)}-sqrt(${f((CIOTOLA.R - 0.002) ** 2)}-r*r*s*s)-${f(PIANO.y)});p[id.x].x=x;p[id.x].v=vec3f(0.);}`;
-const ZERO = [0, 0, 0, 0], FERMO = [-1, 0, 0, 0];
+const ZERO = [0, 0, 0, 0], FERMO = [-1, 0, 0, 0], UNO = [1, 1, 1, 1];
 
 export class SimGPU {
   static async crea(livello = 'alto', prove = {}) {
@@ -276,7 +279,7 @@ export class SimGPU {
     this.letture = Array.from({ length: 3 }, () => ({ b: buf(this.dimLettura, B.MAP_READ | B.COPY_DST), libera: true }));
     const mod = (code, label) => dev.createShaderModule({ code, label });
     const m1 = mod(P2G(L), 'p2g'), m2 = mod(GRIGLIA(L), 'griglia'), m3 = mod(G2P(L), 'g2p'), m4 = mod(URTI(L), 'urti'), m5 = mod(VOLUME(L), 'volume');
-    const strati = (...tipi) => dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: 4, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: 64 + DITA * 32 } }, ...tipi.map((t, i) => ({ binding: i + 1, visibility: 4, buffer: { type: t ? 'storage' : 'read-only-storage' } }))] });
+    const strati = (...tipi) => dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: 4, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: 96 + DITA * 32 } }, ...tipi.map((t, i) => ({ binding: i + 1, visibility: 4, buffer: { type: t ? 'storage' : 'read-only-storage' } }))] });
     const gruppo = (l, ...b) => dev.createBindGroup({ layout: l, entries: [{ binding: 0, resource: { buffer: this.bU, size: 256 } }, ...b.map((buffer, i) => ({ binding: i + 1, resource: { buffer } }))] });
     const l1 = strati(0, 1, 0), l2 = strati(1, 1, 1, 0), l3 = strati(1, 0, 1, 1), l4 = strati(1, 1, 1), l5 = strati(1, 1, 1, 1, 1);
     this.g1 = gruppo(l1, this.bP, this.bG, this.bE); this.g2 = gruppo(l2, this.bG, this.bV, this.bS, this.bE); this.g3 = gruppo(l3, this.bP, this.bV, this.bS, this.bE);
@@ -327,7 +330,7 @@ export class SimGPU {
       const code = COMUNE(this.L).replace('@group(0) @binding(0) var<uniform> u:U;', '') + `
 struct G{c:vec3f,r:f32,col:vec4f,chim:f32,n:f32,forza:f32,z:f32}
 @group(0) @binding(0) var<uniform> q:G;@group(0) @binding(1) var<storage,read_write> p:array<P>;
-@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)>=q.n||p[id.x].x.y<0.){return;}let l=length(p[id.x].x-q.c)/q.r;if(l<1.){let w=(1.-l*l)*(1.-l*l);p[id.x].chim=min(3.,p[id.x].chim+q.chim*w);let t=tinta(p[id.x].col);p[id.x].col=chiudi(mix(t,vec4f(q.col.rgb,max(t.w,q.col.w)),min(1.,w*q.forza)),pasta(p[id.x].col));}}`;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)>=q.n||p[id.x].x.y<0.){return;}let l=length(p[id.x].x-q.c)/q.r;if(l<1.){let w=(1.-l*l)*(1.-l*l);p[id.x].chim=max(p[id.x].chim,min(3.,p[id.x].chim+q.chim*w));let t=tinta(p[id.x].col);p[id.x].col=chiudi(mix(t,vec4f(q.col.rgb,max(t.w,q.col.w)),min(1.,w*q.forza)),pasta(p[id.x].col));}}`;
       this.kGoccia = this.dev.createComputePipeline({ layout: 'auto', compute: { module: this.dev.createShaderModule({ code }), entryPoint: 'main' } });
     }
     const b = this.dev.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -343,7 +346,8 @@ struct G{c:vec3f,r:f32,col:vec4f,chim:f32,n:f32,forza:f32,z:f32}
     const u = new ArrayBuffer(256 * k), F = new Float32Array(u), I = new Uint32Array(u);
     for (let i = 0; i < k; i++) {
       const o = i * 64; I[o] = this.n; I[o + 1] = this.m;
-      F.set([h, this.carica, this.colla ?? 1, i * h, this.scambio ?? 0.03, this.spinta ?? 0.4, this.piatto ? +this.piatto : 0, this.attrito ?? 1, 0, 0, ...(this.pugno || FERMO)], o + 2);
+      F.set([h, this.carica, this.colla ?? 1, i * h, this.scambio ?? 0.03, this.spinta ?? 0.4, this.piatto ? +this.piatto : 0, this.attrito ?? 1, this.doseR || 0, 0, ...(this.pugno || FERMO)], o + 2);
+      F.set(this.imp || UNO, o + 48); F.set(this.tin || FERMO, o + 52);
       dita.slice(0, DITA).forEach((d, j) => F.set([d.x, d.y, d.z, d.r, d.vx, d.vy, d.vz, d.modo], o + 16 + j * 8));
     }
     dev.queue.writeBuffer(this.bU, 0, u);
