@@ -5,9 +5,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 ## Versioni da provare
 
 
-### Pastrocchio · versione 0.3.0
+### Pastrocchio · versione 0.3.1
 
-[Gioca a Pastrocchio](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.3.0), inviato il 26 dicembre 2026 (laboratorio `ac025e0`, ramo `playtest` `15abd40`), sostituisce la 0.2.6. Novità: il Muro. Si lancia una manciata con un gesto, da piano a forte; ogni materiale si schianta, cola o cade a modo suo. Tira lo stacca con fili e buchi. I fili ora hanno il colore dello slime.
+[Gioca a Pastrocchio](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.3.1), inviato il 26 dicembre 2026 (laboratorio `b9a4608`, ramo `playtest` `33c33f5`), sostituisce la 0.3.0. Novità: il Controluce. Lo slime sta su un vetro davanti a una luce, si gira con il dito e lascia vedere spessori, bollicine e perline. Quattro sfondi. Sul muro gli schizzi hanno bracci e colate più lunghe, e le piastrelle cambiano colore.
 
 ### Bolide · versione 0.2.1
 
