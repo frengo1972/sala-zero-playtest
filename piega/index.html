@@ -705,10 +705,10 @@ class Input {
     const m = Store.data.settings.steerMode || 'auto';
     if (!isTouchDevice) return 'keys';
     if (m === 'touch') return 'touch';
-    if (m === 'sensor') return 'sensor';
+    if (m === 'sensor' && this.hasMotion) return 'sensor'; // senza sensore si passa al touch
     return this.sensorLive() ? 'sensor' : 'touch';
   }
-  calibrate() { this.calib = this.rawAngle; }
+  calibrate() { this.calib = this.rawAngle; this.calibrato = this.hasMotion; }
   /** angolo relativo al centro calibrato, in gradi (+ = sinistra) */
   tiltDeg() { const st = Store.data.settings; return wrapAngle(this.rawAngle - this.calib) / DEG * (st.inv ? -1 : 1); }
   update(dt) {
@@ -1610,7 +1610,8 @@ $('bStart').onclick = () => {
 };
 // calibrazione
 $('bCal').onclick = () => { input.calibrate(); goRace(); };
-$('bCalSkip').onclick = () => { goRace(); };
+// iPhone riporta la gravità al contrario di Android: senza un centro valido lo sterzo resterebbe tutto da una parte
+$('bCalSkip').onclick = () => { if (!input.calibrato || Math.abs(input.tiltDeg()) > 60) input.calibrate(); goRace(); };
 $('bCalTouch').onclick = () => { goRace(); };
 function drawCalib() {
   const c = $('calWheel'), x = c.getContext('2d'), W = c.width;
