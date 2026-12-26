@@ -23,6 +23,7 @@ const cede = (dita, x, y, z) => {
 };
 
 const AD = [0, 0, 0];
+const COPIATI = [['x', 3], ['v', 3], ['C', 9], ['b', 6], ['chim', 1], ['danno', 1], ['preso', 1], ['J', 1], ['ro', 1], ['col', 4], ['pasta', 4], ['nato', 3], ['tipo', 1]];
 export class SimCPU {
   constructor() {
     this.x = new Float32Array(MAX * 3); this.v = new Float32Array(MAX * 3); this.C = new Float32Array(MAX * 9); this.b = new Float32Array(MAX * 6);
@@ -52,6 +53,17 @@ export class SimCPU {
       this.C.fill(0, n * 9, n * 9 + 9); this.b.set([1, 1, 1, 0, 0, 0], n * 6); this.chim[n] = q.chim || 0; this.danno[n] = 0; this.preso[n] = 0; this.J[n] = 0; this.ro[n] = PIENO; this.col.set(q.col, n * 4);
     }
   }
+  incidi(a, b, w, alt, giu) {
+    const { x } = this, dx = b[0] - a[0], dz = b[1] - a[1], L2 = Math.max(1e-12, dx * dx + dz * dz);
+    for (let i = 0, o = 0; i < this.n; i++, o += 3) {
+      if (x[o + 1] < 0) continue; const t = Math.min(1, Math.max(0, ((x[o] - a[0]) * dx + (x[o + 2] - a[1]) * dz) / L2)), ex = x[o] - a[0] - dx * t, ez = x[o + 2] - a[1] - dz * t, l = Math.hypot(ex, ez); if (l > w * 1.7 || x[o + 1] > alt + 0.02) continue;
+      this.b.set([1, 1, 1, 0, 0, 0], i * 6); if (l >= w || x[o + 1] < giu + (alt - giu) * (l / w) ** 6) continue;
+      const c = Math.random(); if (c > 0.22) { x[o + 1] = -1; this.preso[i] = 0; this.tipo[i] = 0; continue; } const f = w * (1.15 + 2.5 * c), k = l > 1e-5 ? f / l : 0; x[o] += k ? ex * (k - 1) : f; x[o + 2] += k ? ez * (k - 1) : 0; x[o + 1] = alt + 0.0004; this.v.fill(0, o, o + 3);
+    }
+  }
+  ricorda() { const k = this.copie ||= [], f = { n: this.n, m: this.m, brilla: this.brilla, e: this.e.slice() }; for (const [q, l] of COPIATI) f[q] = this[q].slice(0, this.n * l); k.push(f); if (k.length > 6) k.shift(); }
+  scorda(tutto) { if (tutto) this.copie = []; else this.copie?.pop(); }
+  ritorna() { const f = this.copie?.pop(); if (!f) return; for (const [q] of COPIATI) this[q].set(f[q]); this.e.set(f.e.subarray(BOLLE * 8), BOLLE * 8); this.n = f.n; this.m = f.m; this.brilla = f.brilla; }
   togli(dito) { for (let p = 0; p < this.n; p++) if (Math.floor(this.preso[p]) === dito + 1) { this.x[p * 3 + 1] = -1; this.preso[p] = 0; this.tipo[p] = 0; } }
   libera(sotto) { for (let p = 0; p < this.n; p++) if (this.x[p * 3 + 1] >= 0 && this.x[p * 3 + 2] > sotto) { this.x[p * 3 + 1] = -1; this.preso[p] = 0; this.tipo[p] = 0; } }
   schizzo({ x, z, r, forza, danno, braccia }) {
@@ -229,6 +241,10 @@ export class SimCPUPagina {
   manda(tipo, ...a) { this.w.postMessage([tipo, ...a]); }
   vuota() { this.n = 0; this.liberi = 0; this.inViaggio = 0; this.m = BOLLE; this.carica = 0; this.epoca++; this.manda('vuota'); }
   aggiungi(l) { const k = Math.min(l.length, this.max - this.n), j = Math.min(l.length - k, this.liberi || 0); if (k + j <= 0) return 0; this.n += k; if (j) { this.liberi -= j; this.inViaggio = 3; } this.manda('aggiungi', l.slice(0, k + j)); return k + j; }
+  incidi(...a) { this.inViaggio = 3; this.manda('incidi', ...a); }
+  ricorda() { const k = this.copie ||= []; k.push({ n: this.n, m: this.m, liberi: this.liberi || 0 }); if (k.length > 6) k.shift(); this.manda('ricorda'); return k.length; }
+  scorda(tutto) { if (!this.copie?.length) return 0; if (tutto) this.copie = []; else this.copie.pop(); this.manda('scorda', !!tutto); return this.copie.length; }
+  ritorna() { const f = this.copie?.pop(); if (!f) return 0; Object.assign(this, f); this.inViaggio = 0; this.epoca++; this.manda('ritorna'); return this.copie.length; }
   togli(dito) { this.manda('togli', dito); this.inViaggio = 3; }
   libera(sotto) { this.manda('libera', sotto); this.inViaggio = 3; }
   schizzo(q) { this.manda('schizzo', q); }

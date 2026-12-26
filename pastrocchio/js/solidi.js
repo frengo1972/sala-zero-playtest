@@ -44,6 +44,12 @@ const FORME = {
     for (let i = 0; i < 46; i++) { const a = i * 2.4, q = Math.sqrt(i / 46), x = Math.cos(a) * q, z = Math.sin(a) * q; m.tubo([[x * 0.0125, 0.0005 + 0.001 * (i % 3), z * 0.004], [x * 0.0115, 0.012, z * 0.0038], [x * 0.0095, 0.026, z * 0.0034]], [0.0007, 0.0011, 0.0012], [0.80 - 0.1 * (i % 3), 0.66 - 0.1 * (i % 3), 0.46 - 0.08 * (i % 3), 0.8], 5); }
     return m.scatola([0, 0.031, 0], [0.0115, 0.008, 0.0044], ACCIAIO).tubo([[0, 0.038, 0], [0, 0.05, 0], [0, 0.085, 0], [0, 0.125, 0]], [0.0062, 0.0048, 0.0058, 0.0032], ROSA, 16);
   },
+  // Stecco di legno con la punta tonda. La punta è nell'origine.
+  stecco() { return new Maglia().tubo([[0, 0, 0], [0, 0.0012, 0], [0, 0.004, 0], [0, 0.012, 0], [0, 0.095, 0], [0, 0.098, 0]], [0.0012, 0.0026, 0.0034, 0.0037, 0.0037, 0.0028], LEGNO, 16); },
+  // Sacca con il beccuccio di metallo.
+  beccuccio() {
+    return new Maglia().tubo([[0, 0, 0], [0, 0.020, 0]], [0.0030, 0.0074], ACCIAIO, 18).tubo([[0, 0.018, 0], [0, 0.030, 0], [0, 0.052, 0], [0, 0.072, 0], [0, 0.088, 0], [0, 0.097, 0]], [0.0078, 0.0118, 0.0170, 0.0165, 0.0095, 0.0045], ROSA, 20).tubo([[0, 0.096, 0], [0, 0.102, 0], [0, 0.112, 0]], [0.0045, 0.0075, 0.0100], CREMA, 14);
+  },
   // Cucchiaio da impasto: conca in basso, manico verso l'alto e di lato.
   cucchiaio() {
     const m = new Maglia(), R = 0.024, N = 8, K = 24, P = (i, k) => { const a = i / N * 1.45, b = k / K * 2 * Math.PI; return [Math.sin(a) * Math.cos(b), -Math.cos(a), Math.sin(a) * Math.sin(b)]; };

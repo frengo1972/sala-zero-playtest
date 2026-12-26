@@ -314,6 +314,29 @@ export class SimGPU {
       ...['versa', 'legge_', 'sfumaX', 'sfumaY', 'sfumaZ', 'impacca', 'sciogli'].map(e => pipe(l5, m5, e))]);
   }
   vuota() { this.brilla = false; this.n = 0; this.liberi = 0; this.inViaggio = 0; this.m = BOLLE; this.carica = 0; this.dev.queue.writeBuffer(this.bE, 0, new Float32Array(this.maxCorpi * 8)); this.dev.queue.writeBuffer(this.bG, 0, new Float32Array(this.nodi * 4)); this.epoca = (this.epoca || 0) + 1; }
+  // Solco lungo il segmento a-b: lo stecco porta via quasi tutto quello che scava e lascia un poco di bordo. Intorno la massa perde la memoria elastica, così il solco non si richiude di scatto.
+  incidi(a, b, w, alt, fondo) {
+    if (!this.kIncidi) this.kIncidi = this.dev.createComputePipeline({ layout: 'auto', compute: { module: this.dev.createShaderModule({ label: 'incidi', code: COMUNE(this.L).replace('@group(0) @binding(0) var<uniform> u:U;', '') + `
+struct I{a:vec2f,b:vec2f,w:f32,alt:f32,giu:f32,n:f32}
+@group(0) @binding(0) var<uniform> q:I;@group(0) @binding(1) var<storage,read_write> p:array<P>;
+fn caso(x:u32)->f32{var h=x*747796405u+2891336453u;h=((h>>((h>>28u)+4u))^h)*277803737u;return f32((h>>22u)^h)/4294967296.;}
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)>=q.n||p[id.x].x.y<0.){return;}
+ let x=p[id.x].x;let d=q.b-q.a;let t=clamp(dot(x.xz-q.a,d)/max(dot(d,d),1e-12),0.,1.);let e=x.xz-q.a-d*t;let l=length(e);if(l>q.w*1.7||x.y>q.alt+.02){return;}
+ p[id.x].bd=vec3f(1.);p[id.x].bo=vec3f(0.);if(l>=q.w||x.y<mix(q.giu,q.alt,pow(l/q.w,6.))){return;}
+ let z=select(vec2f(1.,0.),e/l,l>1e-5);let c=caso(id.x);if(c>.22){p[id.x].x.y=-1.;p[id.x].i0=0.;p[id.x].i3=0.;return;}let f=q.w*(1.15+2.5*c);p[id.x].x=vec3f(x.x-e.x+z.x*f,q.alt+.0004,x.z-e.y+z.y*f);p[id.x].v=vec3f(0.);}` }), entryPoint: 'main' } });
+    this.inViaggio = 4; const { dev } = this, u = dev.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); dev.queue.writeBuffer(u, 0, new Float32Array([...a, ...b, w, alt, fondo, this.n]));
+    const enc = dev.createCommandEncoder(), c = enc.beginComputePass(); c.setPipeline(this.kIncidi); c.setBindGroup(0, dev.createBindGroup({ layout: this.kIncidi.getBindGroupLayout(0), entries: [u, this.bP].map((buffer, binding) => ({ binding, resource: { buffer } })) })); c.dispatchWorkgroups(Math.ceil(this.n / 64)); c.end(); dev.queue.submit([enc.finish()]);
+  }
+  // Copie della massa prima di ogni tratto, per annullarlo. Le bolle d'aria non si copiano: le segue il gioco.
+  ricorda() {
+    const { dev } = this, k = this.copie ||= [], f = k.length >= 6 ? k.shift() : { b: dev.createBuffer({ size: this.max * 128, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST }), e: dev.createBuffer({ size: this.maxCorpi * 32, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST }) }, enc = dev.createCommandEncoder();
+    if (this.n) enc.copyBufferToBuffer(this.bP, 0, f.b, 0, this.n * 128); enc.copyBufferToBuffer(this.bE, 0, f.e, 0, this.maxCorpi * 32); dev.queue.submit([enc.finish()]); k.push(Object.assign(f, { n: this.n, m: this.m, liberi: this.liberi || 0, brilla: this.brilla })); return k.length;
+  }
+  scorda(tutto) { const k = this.copie || []; do { const f = k.pop(); f?.b.destroy(); f?.e.destroy(); } while (tutto && k.length); return k.length; }
+  ritorna() {
+    const f = this.copie?.at(-1); if (!f) return 0; const enc = this.dev.createCommandEncoder(); if (f.n) enc.copyBufferToBuffer(f.b, 0, this.bP, 0, f.n * 128); enc.copyBufferToBuffer(f.e, BOLLE * 32, this.bE, BOLLE * 32, (this.maxCorpi - BOLLE) * 32); this.dev.queue.submit([enc.finish()]);
+    this.n = f.n; this.m = f.m; this.liberi = f.liberi; this.brilla = f.brilla; this.inViaggio = 0; this.epoca = (this.epoca || 0) + 1; return this.scorda();
+  }
   // lista: [{x,y,z,vx,vy,vz,chim,col:[r,g,b,bianco],pasta:[argilla,neve,metallo,cangiante],brillo}]. Restituisce quante sono entrate.
   // Finiti i posti nuovi si riusano le particelle tolte con il cucchiaio.
   aggiungi(lista) {

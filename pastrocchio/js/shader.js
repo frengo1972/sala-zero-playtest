@@ -66,7 +66,7 @@ void main(){
 
 const MASSA = LUCI + `
 in vec2 vUv;out vec4 o;
-uniform vec3 uOcchio,uDx,uSu,uAv;uniform vec2 uCampo,uPx;uniform float uTempo,uIso,uPassi,uCima,uPieno;uniform vec3 uCella;
+uniform vec3 uOcchio,uDx,uSu,uAv;uniform vec2 uCampo,uPx;uniform float uScavo;uniform float uTempo,uIso,uPassi,uCima,uPieno;uniform vec3 uCella;
 uniform sampler3D uDens,uCol;uniform sampler2D uSf0,uSf1;
 uniform vec4 uFA[${MAX_FILI}],uFB[${MAX_FILI}];uniform int uNF,uUno;uniform vec4 uFC[${MAX_FILI}];uniform bool uMuro;uniform float uDensa;uniform vec3 uSmalto;uniform vec4 uGoccia,uGocciaT;uniform float uFm;uniform bool uPiatto;uniform vec4 uPala;uniform float uPalaOn;uniform sampler3D uPasta,uNato;uniform vec3 uRic;
 const vec3 BMIN=vec3(-${f(LATO / 2)},0.,-${f(LATO / 2)}),BDIM=vec3(${f(LATO)},${f(ALTO)},${f(LATO)});
@@ -223,6 +223,8 @@ void main(){
   if(pa.z>.01){float h=cosv*1.3+dot(n,vec3(.55,.1,.35))+dot(p,vec3(6.,3.,5.));vec3 a1=.5+.5*cos(6.283*(h*vec3(1.,1.,.5)+vec3(.62,.12,.0)));vec3 mt=mix(tin*sqrt(tin),mix(tin*tin,vec3(.10+.55*a1.x*a1.x,.08+.72*a1.y,.42+.55*a1.z),.8),pa.w);
    vec3 lm=lu*1.15;lm=lm/(1.+.42*max(0.,lm.g-.4)); // lampade compresse: il metallo tiene la sua tinta anche nei riflessi
    c=mix(c,mt*(lm*(.72+.6*(1.-cosv))+.07*ld)*mix(.30,1.,vis),pa.z*velo*(1.-zl));F*=1.-.65*pa.z;}
+  if(uScavo>0.){vec3 g1=normalize(cross(n,vec3(.31,.2,.93))),g2=cross(n,g1),o=p+n*.0016;float s=-4.*min(1.,grezza(o)),z=.0062; // solchi incisi: in fondo arriva meno luce
+   s+=min(1.,grezza(o+g1*z))+min(1.,grezza(o-g1*z))+min(1.,grezza(o+g2*z))+min(1.,grezza(o-g2*z));float k=uScavo*smoothstep(.08,1.1,s);vis*=1.-.7*k;vec3 o3=mix(vec3(1.),vec3(.36,.33,.38),k);c*=o3;sfK*=o3;}
   c=c*(1.-F)+lu*F*mix(.45,1.,vis);
  }else{
   if(!uPiatto&&hi.y>0.&&hi.y<1e8&&(a+d*hi.y).y<ORLO&&(frontei||(a+d*((ORLO-a.y)/d.y)).y>0.&&length((a+d*((ORLO-a.y)/d.y)).xz)<sqrt(RI*RI-(ORLO-CYY)*(ORLO-CYY))))sfP=a+d*max(0.,min(hi.x,hi.y));else fuori=true;
