@@ -5,10 +5,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 ## Versioni da provare
 
 
-### Slancio · versione 0.1.0
-
-[Prova](https://frengo1972.github.io/sala-zero-playtest/slancio/?v=0.1.0) del 26 dicembre 2026, laboratorio `3f7ccb3`, gioco `a7d8a57`. Volo a un dito tra le campane di una città sospesa, per tutti. Da provare: se il gesto si capisce senza spiegazioni, se dopo dieci partite diverte ancora, musica e campane a orecchio, fluidità su un telefono vero, collegamento di sfida inviato a un amico. Provato in automatico in formato telefono e computer con Chromium; Safari, Firefox e telefoni veri non provati.
-
 ### Bolide · versione 0.2.1
 
 [Gioca a Bolide](https://frengo1972.github.io/sala-zero-playtest/bolide/?v=0.2.1), inviato il 25 dicembre 2026 (laboratorio `c0c5a86`, ramo `playtest` `064eadd`), sostituisce la 0.2.0: corretta la scia, che correva di fianco all'asteroide. Simulatore di impatto di asteroidi per tutti (10+): si scelgono diametro, velocità, angolo, materia e luogo. Sette eventi, sei indagini, cinque punti di vista. Novità: acqua dell'impatto in mare rifatta, due impatti su New York (mostrata vuota, edifici © OpenStreetMap contributors), pulsante che riavvolge di 10 secondi. Da provare in particolare: realismo dell'acqua, crollo degli edifici di New York, riavvolgimento, chiarezza dei comandi in orizzontale e in verticale, fluidità su telefono fisico, audio, difficoltà delle indagini. I colori del terreno vengono da immagini Sentinel-2 fino a 49 km dall'impatto. Serve WebGL2. Salvataggio dedicato `bolide-v1-playtest`.
@@ -82,6 +78,16 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 [Gioca a Impero a luci rosse V2](https://frengo1972.github.io/sala-zero-playtest/impero-luci-rosse-v2/) e prova la classifica ospite. Il sito di test viene pubblicato dal ramo `playtest`. Le partite e i profili ospite di prova hanno chiavi di salvataggio dedicate.
 
 ## Esiti
+
+### Slancio 0.1.0 · rilasciata il 26 dicembre 2026
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/slancio/?v=0.1.0) del 26 dicembre 2026, laboratorio `3f7ccb3`, gioco `a7d8a57`. Volo a un dito tra le campane di una città sospesa, per tutti.
+
+**Esito:** il proprietario l'ha trovata bellissima e ne ha chiesto la pubblicazione. Prove automatiche in formato telefono e computer senza errori.
+
+**Limiti:** Safari e Firefox non provati. Dispositivi usati dal proprietario non indicati.
+
+[Pubblicazione](https://frengo1972.github.io/sala-zero/slancio/?v=0.1.0) del 26 dicembre 2026 con commit `de02d6e`, stessi file. I salvataggi di prova restano separati da quelli pubblici.
 
 ### Pastrocchio 0.3.4 · rilasciata il 26 dicembre 2026
 
