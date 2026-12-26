@@ -2,13 +2,14 @@
 // Ogni particella: posizione e dose di attivatore, velocità e danno, matrice affine, deformazione b, pigmenti.
 // Il risultato è un volume di densità e colore, uguale a quello della riserva su processore.
 import { CIOTOLA, LATO, ALTO, CY, DITA, BOLLE, PIANO, PALA, VASCA, PASSO_GRIGLIA, CELLA, MAX_BRILLI, RAGGIO_PERLINA, VOLUME_MAX, LEGGE_WGSL, FISICA_WGSL, LIVELLI } from './materia.js';
+import { MAX_GIOCHI, SFERE } from './giocattoli.js';
 
 const f = x => { const s = String(x); return /[.e]/.test(s) ? s : s + '.'; };
 const COMUNE = L => `
 struct P{x:vec3f,chim:f32,v:vec3f,danno:f32,c0:vec3f,ro:f32,c1:vec3f,i0:f32,c2:vec3f,i1:f32,bd:vec3f,i2:f32,bo:vec3f,i3:f32,col:vec4u}
 struct E{x:vec3f,r:f32,v:vec3f,urto:f32}
 struct Dito{p:vec3f,r:f32,v:vec3f,modo:f32}
-struct U{n:u32,m:u32,dt:f32,carica:f32,colla:f32,tempo:f32,scambio:f32,spinta:f32,piatto:f32,mAttr:f32,z1:f32,z2:f32,pugno:vec4f,dita:array<Dito,${DITA}>,imp:vec4f,tin:vec4f}
+struct U{n:u32,m:u32,dt:f32,carica:f32,colla:f32,tempo:f32,scambio:f32,spinta:f32,piatto:f32,mAttr:f32,z1:f32,z2:f32,pugno:vec4f,dita:array<Dito,${DITA}>,imp:vec4f,tin:vec4f,gs:array<vec4f,${MAX_GIOCHI * SFERE}>,gw:array<vec4f,${MAX_GIOCHI}>}
 const NX=${L.nx};const NY=${L.ny};const NZ=${L.nx};const DX=${f(LATO / L.nx)};const INV=${f(L.nx / LATO)};
 const VX=${L.vx};const VY=${L.vy};const VZ=${L.vx};const VINV=${f(L.vx / LATO)};
 const PIENO=${f((LATO / L.nx / L.passo) ** 3)};const VPIENO=${f((LATO / L.vx / L.passo) ** 3)};const PASSO=${f(L.passo)};
@@ -67,6 +68,12 @@ const GRIGLIA = L => COMUNE(L) + `
  for(var k=0u;k<${BOLLE}u;k++){ // l'aria chiusa non si comprime: spinge via lo slime
   let b=e[k];let d=x-b.x;let l=length(d);
   if(b.r>.0025&&l<b.r+DX*.3&&l>1e-6){let q=d/l;let vn=dot(v-b.v,q);let fuori=.12*(1.-l/(b.r+DX*.3));if(vn<fuori){v+=q*(fuori-vn);}}
+ }
+  for(var t=0u;t<${MAX_GIOCHI}u;t++){ // giocattoli: spingono via la massa, che però resta attaccata
+  if(u.gs[t*${SFERE}u].w<=0.){break;}let gv0=u.gw[t].xyz;
+  for(var j=0u;j<${SFERE}u;j++){let sf=u.gs[t*${SFERE}u+j];let q=x-sf.xyz-gv0*u.tempo;let l=length(q);
+   if(l<sf.w+DX*.35&&l>1e-6){let nn=q/l;var r=v-gv0;let vn=dot(r,nn);let fuori=.10*max(0.,1.-l/sf.w);r-=(r-nn*vn)*min(1.,u.dt*(30.+500.*u.colla));
+    if(vn<fuori){r+=nn*(fuori-vn);}else{r-=nn*(vn-fuori)*min(1.,u.dt*350.*u.colla);}v=r+gv0;}}
  }
  for(var k=0u;k<${DITA}u;k++){
   let d=u.dita[k];if(d.modo<.5){continue;}
@@ -274,13 +281,13 @@ export class SimGPU {
     const buf = (size, usage = B.STORAGE | B.COPY_DST | B.COPY_SRC) => dev.createBuffer({ size, usage });
     this.bP = buf(this.max * 128); this.bG = buf(nodi * 16); this.bV = buf(nodi * 16); this.bE = buf(this.maxCorpi * 32); this.bD = buf(this.maxCorpi * 16);
     this.bS = buf(64); this.bVg = buf(celle * 42); this.bA = buf(celle * 48); this.bB = buf(celle * 48); this.dO = celle * 11; this.bO = buf(this.dO);
-    this.PASSI = 64; this.bU = buf(256 * this.PASSI, B.UNIFORM | B.COPY_DST);
+    this.PASSI = 64; this.bU = buf(512 * this.PASSI, B.UNIFORM | B.COPY_DST);
     this.dimLettura = this.dO + this.maxCorpi * 32 + 64 + 16 + MAX_BRILLI * 16; this.bF = buf(16 + MAX_BRILLI * 16); this.bQ = buf(32, B.UNIFORM | B.COPY_DST); this.brilla = false; this.piatto = 0;
     this.letture = Array.from({ length: 3 }, () => ({ b: buf(this.dimLettura, B.MAP_READ | B.COPY_DST), libera: true }));
     const mod = (code, label) => dev.createShaderModule({ code, label });
     const m1 = mod(P2G(L), 'p2g'), m2 = mod(GRIGLIA(L), 'griglia'), m3 = mod(G2P(L), 'g2p'), m4 = mod(URTI(L), 'urti'), m5 = mod(VOLUME(L), 'volume');
-    const strati = (...tipi) => dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: 4, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: 96 + DITA * 32 } }, ...tipi.map((t, i) => ({ binding: i + 1, visibility: 4, buffer: { type: t ? 'storage' : 'read-only-storage' } }))] });
-    const gruppo = (l, ...b) => dev.createBindGroup({ layout: l, entries: [{ binding: 0, resource: { buffer: this.bU, size: 256 } }, ...b.map((buffer, i) => ({ binding: i + 1, resource: { buffer } }))] });
+    const strati = (...tipi) => dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: 4, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: 96 + DITA * 32 + MAX_GIOCHI * (SFERE + 1) * 16 } }, ...tipi.map((t, i) => ({ binding: i + 1, visibility: 4, buffer: { type: t ? 'storage' : 'read-only-storage' } }))] });
+    const gruppo = (l, ...b) => dev.createBindGroup({ layout: l, entries: [{ binding: 0, resource: { buffer: this.bU, size: 512 } }, ...b.map((buffer, i) => ({ binding: i + 1, resource: { buffer } }))] });
     const l1 = strati(0, 1, 0), l2 = strati(1, 1, 1, 0), l3 = strati(1, 0, 1, 1), l4 = strati(1, 1, 1), l5 = strati(1, 1, 1, 1, 1);
     this.g1 = gruppo(l1, this.bP, this.bG, this.bE); this.g2 = gruppo(l2, this.bG, this.bV, this.bS, this.bE); this.g3 = gruppo(l3, this.bP, this.bV, this.bS, this.bE);
     this.g4 = gruppo(l4, this.bE, this.bD, this.bS); this.g5 = gruppo(l5, this.bP, this.bVg, this.bA, this.bB, this.bO); this.g5b = gruppo(l5, this.bP, this.bVg, this.bB, this.bA, this.bO);
@@ -343,11 +350,11 @@ struct G{c:vec3f,r:f32,col:vec4f,chim:f32,n:f32,forza:f32,z:f32}
   passo(dt, dita, ricevi) {
     const let_ = this.letture.find(l => l.libera); if (!let_ || this.persa) return false;
     const { dev, L } = this, k = Math.max(1, Math.min(this.PASSI, Math.round(dt / L.dt))), h = dt / k;
-    const u = new ArrayBuffer(256 * k), F = new Float32Array(u), I = new Uint32Array(u);
+    const u = new ArrayBuffer(512 * k), F = new Float32Array(u), I = new Uint32Array(u);
     for (let i = 0; i < k; i++) {
-      const o = i * 64; I[o] = this.n; I[o + 1] = this.m;
+      const o = i * 128; I[o] = this.n; I[o + 1] = this.m;
       F.set([h, this.carica, this.colla ?? 1, i * h, this.scambio ?? 0.03, this.spinta ?? 0.4, this.piatto ? +this.piatto : 0, this.attrito ?? 1, this.doseR || 0, 0, ...(this.pugno || FERMO)], o + 2);
-      F.set(this.imp || UNO, o + 48); F.set(this.tin || FERMO, o + 52);
+      F.set(this.imp || UNO, o + 48); F.set(this.tin || FERMO, o + 52); this.giochi?.forEach((g, j) => { g.s.forEach((q, n) => F.set(q, o + 56 + (j * SFERE + n) * 4)); F.set(g.v, o + 56 + (MAX_GIOCHI * SFERE + j) * 4); });
       dita.slice(0, DITA).forEach((d, j) => F.set([d.x, d.y, d.z, d.r, d.vx, d.vy, d.vz, d.modo], o + 16 + j * 8));
     }
     dev.queue.writeBuffer(this.bU, 0, u);
@@ -355,7 +362,7 @@ struct G{c:vec3f,r:f32,col:vec4f,chim:f32,n:f32,forza:f32,z:f32}
     const c = enc.beginComputePass(), wp = Math.ceil(this.n / 64), we = Math.ceil(this.m / 64), lancia = (p, g, o, x, y = 1) => { c.setPipeline(p); c.setBindGroup(0, g, [o]); c.dispatchWorkgroups(x, y); };
     const tanti = n => { const w = Math.ceil(n / 64); return w <= 65535 ? [w, 1] : [65535, Math.ceil(w / 65535)]; };
     for (let i = 0; i < k; i++) {
-      const o = i * 256;
+      const o = i * 512;
       if (wp) lancia(this.k1, this.g1, o, wp); lancia(this.k1e, this.g1, o, we); lancia(this.k2, this.g2, o, ...tanti(this.nodi));
       if (wp) lancia(this.k3, this.g3, o, wp); lancia(this.k3e, this.g3, o, we);
       if (this.m > BOLLE + 1 && (i === k - 1 || i === k >> 1)) { lancia(this.k4, this.g4, o, we); lancia(this.k4a, this.g4, o, we); }

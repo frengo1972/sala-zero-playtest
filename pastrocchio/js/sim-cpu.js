@@ -106,6 +106,11 @@ export class SimCPU {
       let vx = g[n] / m, vy = g[n + 1] / m - 9.81 * h, vz = g[n + 2] / m;
       const X = i * DX - M, Y = j * DX, Z = k * DX - M;
       for (const o of bolle) { const dx = X - e[o], dy = Y - e[o + 1], dz = Z - e[o + 2], R = e[o + 3] + DX * 0.3, l = norma(dx, dy, dz); if (l < R && l > 1e-6) { const a = ((vx - e[o + 4]) * dx + (vy - e[o + 5]) * dy + (vz - e[o + 6]) * dz) / l, f = 0.12 * (1 - l / R); if (a < f) { const q = (f - a) / l; vx += dx * q; vy += dy * q; vz += dz * q; } } }
+      if (u.giochi) for (const { s, v: w } of u.giochi) for (const q of s) {
+        const dx = X - q[0] - w[0] * tempo, dy = Y - q[1] - w[1] * tempo, dz = Z - q[2] - w[2] * tempo, l = norma(dx, dy, dz); if (l >= q[3] + DX * 0.35 || l < 1e-6) continue;
+        const a = dx / l, b = dy / l, c = dz / l; let rx = vx - w[0], ry = vy - w[1], rz = vz - w[2]; const vn = rx * a + ry * b + rz * c, f = 0.10 * Math.max(0, 1 - l / q[3]), z = 1 - attD, n = vn < f ? f : vn - (vn - f) * Math.min(1, h * 350 * u.colla);
+        vx = (rx - a * vn) * z + a * n + w[0]; vy = (ry - b * vn) * z + b * n + w[1]; vz = (rz - c * vn) * z + c * n + w[2];
+      }
       for (let f = 0; f < dita.length; f++) {
         const d = dita[f], qx = X - d.x - d.vx * tempo, qy = Y - d.y - d.vy * tempo, qz = Z - d.z - d.vz * tempo, ox = vx, oy = vy, oz = vz;
         if (d.modo < 1.5) {
@@ -224,6 +229,6 @@ export class SimCPUPagina {
   brillantini(...a) { this.manda('brillantini', ...a); }
   set piatto(v) { this.manda('base', v); }
   goccia(...a) { this.manda('goccia', ...a); }
-  passo(dt, dita, ricevi) { if (this.occupato) return false; this.occupato = true; this.ricevi = ricevi; this.manda('passo', dt, dita, { carica: this.carica, colla: this.colla ?? 1, scambio: this.scambio ?? 0.03, spinta: this.spinta ?? 0.4, attrito: this.attrito ?? 1, pugno: this.pugno, imp: this.imp || [1, 1, 1, 1], tin: this.tin, doseR: this.doseR, dita }, this.epoca); return true; }
+  passo(dt, dita, ricevi) { if (this.occupato) return false; this.occupato = true; this.ricevi = ricevi; this.manda('passo', dt, dita, { carica: this.carica, colla: this.colla ?? 1, scambio: this.scambio ?? 0.03, spinta: this.spinta ?? 0.4, attrito: this.attrito ?? 1, pugno: this.pugno, imp: this.imp || [1, 1, 1, 1], tin: this.tin, doseR: this.doseR, giochi: this.giochi, dita }, this.epoca); return true; }
   distruggi() { this.w.terminate(); }
 }

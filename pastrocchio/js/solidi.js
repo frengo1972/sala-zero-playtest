@@ -1,6 +1,7 @@
 // Oggetti solidi fatti di triangoli: strumenti, vaschetta, stampo. Ogni vertice: posizione, normale, tinta e materiale
 // (1 plastica, 0,8 opaco ruvido, 0,6 perla, 0,2 metallo). Entrano nello stesso schermo di perline e brillantini.
 import { VASCA, PASSO_GRIGLIA, CELLA } from './materia.js';
+import { modelli } from './giocattoli.js';
 const piu = (a, b, k = 1) => a.map((x, i) => x + b[i] * k), croce = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norma = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
 export class Maglia {
   constructor() { this.v = []; }
@@ -10,6 +11,13 @@ export class Maglia {
     const anelli = punti.map((p, i) => { const d = norma(piu(punti[Math.min(i + 1, punti.length - 1)], punti[Math.max(i - 1, 0)], -1)), u = norma(croce(d, Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), w = croce(d, u), r = Array.isArray(raggi) ? raggi[i] : raggi; return { p, d, r, n: Array.from({ length: lati + 1 }, (_, k) => { const a = k / lati * 2 * Math.PI; return u.map((x, j) => x * Math.cos(a) + w[j] * Math.sin(a)); }) }; });
     for (let i = 0; i + 1 < anelli.length; i++) { const A = anelli[i], B = anelli[i + 1]; for (let k = 0; k < lati; k++) { const q = [[A, k], [B, k], [B, k + 1], [A, k + 1]].map(([z, j]) => [piu(z.p, z.n[j], z.r), z.n[j]]); this.tri(q[0][0], q[1][0], q[2][0], q[0][1], q[1][1], q[2][1], t); this.tri(q[0][0], q[2][0], q[3][0], q[0][1], q[2][1], q[3][1], t); } }
     for (const [z, s] of [[anelli[0], -1], [anelli.at(-1), 1]]) { const n = z.d.map(x => x * s); for (let k = 0; k < lati; k++) this.tri(z.p, piu(z.p, z.n[k], z.r), piu(z.p, z.n[k + 1], z.r), n, n, n, t); }
+    return this;
+  }
+  // Ellissoide.
+  uovo(c, r, t, lati = 12) {
+    lati += lati & 1;
+    const P = (i, k) => { const a = i / (lati / 2) * Math.PI, b = k / lati * 2 * Math.PI, q = [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)]; return [c.map((x, j) => x + q[j] * r[j]), norma(q.map((x, j) => x / r[j]))]; };
+    for (let i = 0; i < lati / 2; i++) for (let k = 0; k < lati; k++) { const q = [P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1)]; this.tri(q[0][0], q[1][0], q[2][0], q[0][1], q[1][1], q[2][1], t); this.tri(q[0][0], q[2][0], q[3][0], q[0][1], q[2][1], q[3][1], t); }
     return this;
   }
   // Scatola con gli spigoli che prendono luce: la normale piega vicino al bordo.
@@ -56,6 +64,7 @@ const FORME = {
 };
 export const SOLIDI_V = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aT;uniform mat4 uVP,uM;out vec3 vP,vN;out vec4 vT;
 void main(){vP=(uM*vec4(aP,1.)).xyz;vN=mat3(uM)*aN;vT=aT;gl_Position=uVP*vec4(vP,1.);}`;
+Object.assign(FORME, modelli(Maglia));
 export const SOLIDI_F = `in vec3 vP,vN;in vec4 vT;uniform vec3 uOcchio;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
 void main(){vec3 d=vP-uOcchio,n=normalize(vN);o0=vec4(dot(n,d)>0.?-n:n,length(d));o1=vT;}`;
 // Matrice: asse verticale dell'oggetto lungo k, girato di a attorno a sé, origine in p.
