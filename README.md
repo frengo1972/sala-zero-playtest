@@ -5,9 +5,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 ## Versioni da provare
 
 
-### Pastrocchio · versione 0.3.2
+### Pastrocchio · versione 0.3.3
 
-[Gioca a Pastrocchio](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.3.2), inviato il 26 dicembre 2026 (laboratorio `92db83b`, ramo `playtest` `b56f76e`), sostituisce la 0.3.1. Novità: Attraverso lo slime. La telecamera diventa lo sfondo e lo slime la colora e la deforma. Le immagini restano sul dispositivo: niente foto, invii o microfono. La telecamera si spegne quando si esce.
+[Gioca a Pastrocchio](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.3.3), inviato il 26 dicembre 2026 (laboratorio `58b6ca1`, ramo `playtest` `da65251`), sostituisce la 0.3.2. Novità: le scritte. Lo stecco scava un solco, la sacca depone un cordone colorato, Liscia prepara il foglio e Annulla toglie l'ultimo tratto. Sul muro la scritta resta ferma finché scrivi, poi cola.
 
 ### Bolide · versione 0.2.1
 
