@@ -4,6 +4,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Occhio e Mente · 0.1.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/occhio-e-mente/?v=0.1.0) del 27 dicembre 2026, origine `20c63c3`, gioco `9152afb`. Allenamento di lettura veloce e memoria, titolo provvisorio. Esercizi provati uno per uno con Chrome a 390×844, 360×640 e 1280×800. La registrazione non è ancora aperta: i progressi restano sul dispositivo. Da provare: telefoni veri, Safari, Firefox, difficoltà dei livelli, leggibilità dei testi, uso senza rete.
+
 ### Orpelli · 0.1.1
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/orpelli/?v=0.1.1) del 26 dicembre 2026, origine `6aa2ee6`, gioco `36e1280`. Si addobba un albero di Natale, lo si accende e gli si gira intorno. Giro completo riuscito con Chromium a 390×844, 844×390 e 1366×768 sulla 0.1.0; la 0.1.1 aggiunge solo i crediti nel menu. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/orpelli/?v=0.1.1), commit `4b89d91`, su richiesta del proprietario. Da provare: telefoni veri, Safari, Firefox, somiglianza con un albero vero, comodità nello stendere le lucine, musica.
