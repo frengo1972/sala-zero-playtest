@@ -4,7 +4,11 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### PIEGA! 2.0.0 e APEX GP 2 2.1.0
+### APEX GP 2 3.0.0
+
+[APEX GP 2](https://frengo1972.github.io/sala-zero-playtest/apex-gp-2/?v=3.0.0) del 26 dicembre 2026, origine `25227e5`, giochi `5047fb9`. Diventa una corsa di notte in quattro città inventate, per distinguersi da PIEGA!: muri vicini, gallerie, pioggia, moto senza carena, spinta caricata dal rischio. Le impostazioni restano; record e campionato ripartono perché le piste sono nuove.
+
+### PIEGA! 2.0.0 (e APEX GP 2 2.1.0, sostituita)
 
 [PIEGA!](https://frengo1972.github.io/sala-zero-playtest/piega/?v=2.0.0) e [APEX GP 2](https://frengo1972.github.io/sala-zero-playtest/apex-gp-2/?v=2.1.0) del 26 dicembre 2026, origine `81c06d8`, giochi `c51c00d`. Le due corse in moto sono rifatte: moto e piloti, piste con salite e colline, vista dal casco o da dietro, impennate, scia, cadute, aiuti alla guida in tre livelli. Salvataggi compatibili con le versioni precedenti.
 
