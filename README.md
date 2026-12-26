@@ -79,7 +79,7 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 ## Esiti
 
-### Pastrocchio 0.3.4 · approvata il 26 dicembre 2026
+### Pastrocchio 0.3.4 · rilasciata il 26 dicembre 2026
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.3.4) del 26 dicembre 2026, laboratorio `5348a7f`, gioco `9cdd55e`. Simulatore di slime per tutti: ciotola, piano, muro, controluce, telecamera, scritte e ricettario.
 
@@ -87,7 +87,7 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 **Limiti:** Safari e Firefox non provati. Senza WebGPU il gioco funziona, ma è lento e meno dettagliato. La telecamera è stata provata in automatico solo con un'immagine simulata.
 
-Pubblicazione nel catalogo in corso.
+[Pubblicazione](https://frengo1972.github.io/sala-zero/pastrocchio/?v=0.3.4) del 26 dicembre 2026 con commit `085565d`, stessi file. I salvataggi di prova restano separati da quelli pubblici.
 
 ### Creuza · 0.6.0 — rilasciata (25 dicembre 2026)
 
