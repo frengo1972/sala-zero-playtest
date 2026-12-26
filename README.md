@@ -5,10 +5,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 ## Versioni da provare
 
 
-### Bolide · versione 0.2.1
-
-[Gioca a Bolide](https://frengo1972.github.io/sala-zero-playtest/bolide/?v=0.2.1), inviato il 25 dicembre 2026 (laboratorio `c0c5a86`, ramo `playtest` `064eadd`), sostituisce la 0.2.0: corretta la scia, che correva di fianco all'asteroide. Simulatore di impatto di asteroidi per tutti (10+): si scelgono diametro, velocità, angolo, materia e luogo. Sette eventi, sei indagini, cinque punti di vista. Novità: acqua dell'impatto in mare rifatta, due impatti su New York (mostrata vuota, edifici © OpenStreetMap contributors), pulsante che riavvolge di 10 secondi. Da provare in particolare: realismo dell'acqua, crollo degli edifici di New York, riavvolgimento, chiarezza dei comandi in orizzontale e in verticale, fluidità su telefono fisico, audio, difficoltà delle indagini. I colori del terreno vengono da immagini Sentinel-2 fino a 49 km dall'impatto. Serve WebGL2. Salvataggio dedicato `bolide-v1-playtest`.
-
 ### Buco nero condiviso · 24 dicembre 2026
 
 [Orizzonte 0.4.0](https://frengo1972.github.io/sala-zero-playtest/orizzonte/?v=0.4.0) e [Atlante cosmico 0.1.14](https://frengo1972.github.io/sala-zero-playtest/atlante-cosmico/?v=0.1.14), origine `0133072`, giochi `ea313f9`. Sostituiscono la 0.3.1 e la 0.1.12.1. Lo stesso calcolo disegna il buco nero nei due giochi: in Atlante l'anello di luce non è più seghettato e le stelle hanno i loro colori, in Orizzonte l'immagine non cambia. Salvataggi compatibili.
@@ -78,6 +74,16 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 [Gioca a Impero a luci rosse V2](https://frengo1972.github.io/sala-zero-playtest/impero-luci-rosse-v2/) e prova la classifica ospite. Il sito di test viene pubblicato dal ramo `playtest`. Le partite e i profili ospite di prova hanno chiavi di salvataggio dedicate.
 
 ## Esiti
+
+### Bolide 0.2.1 · rilasciata il 26 dicembre 2026
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/bolide/?v=0.2.1) del 25 dicembre 2026, laboratorio `c0c5a86`, gioco `064eadd`. Simulatore di impatto di asteroidi per tutti: sette eventi, sei indagini, anche in mare e su New York (mostrata vuota).
+
+**Esito:** il proprietario ha segnalato l'acqua poco realistica e la scia di fianco all'asteroide, corrette nella 0.2.0 e nella 0.2.1, poi ha chiesto la pubblicazione. Prove automatiche in formato telefono e computer senza errori.
+
+**Limiti:** Safari e Firefox non provati, nessuna prova registrata su telefono fisico, audio da giudicare all'ascolto.
+
+[Pubblicazione](https://frengo1972.github.io/sala-zero/bolide/?v=0.2.1) del 26 dicembre 2026 con commit `4ba773e`, stessi file. I salvataggi di prova restano separati da quelli pubblici.
 
 ### Slancio 0.1.0 · rilasciata il 26 dicembre 2026
 
