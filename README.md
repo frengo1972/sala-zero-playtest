@@ -5,6 +5,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 ## Versioni da provare
 
 
+### Slancio · versione 0.1.0
+
+[Prova](https://frengo1972.github.io/sala-zero-playtest/slancio/?v=0.1.0) del 26 dicembre 2026, laboratorio `3f7ccb3`, gioco `a7d8a57`. Volo a un dito tra le campane di una città sospesa, per tutti. Da provare: se il gesto si capisce senza spiegazioni, se dopo dieci partite diverte ancora, musica e campane a orecchio, fluidità su un telefono vero, collegamento di sfida inviato a un amico. Provato in automatico in formato telefono e computer con Chromium; Safari, Firefox e telefoni veri non provati.
+
 ### Bolide · versione 0.2.1
 
 [Gioca a Bolide](https://frengo1972.github.io/sala-zero-playtest/bolide/?v=0.2.1), inviato il 25 dicembre 2026 (laboratorio `c0c5a86`, ramo `playtest` `064eadd`), sostituisce la 0.2.0: corretta la scia, che correva di fianco all'asteroide. Simulatore di impatto di asteroidi per tutti (10+): si scelgono diametro, velocità, angolo, materia e luogo. Sette eventi, sei indagini, cinque punti di vista. Novità: acqua dell'impatto in mare rifatta, due impatti su New York (mostrata vuota, edifici © OpenStreetMap contributors), pulsante che riavvolge di 10 secondi. Da provare in particolare: realismo dell'acqua, crollo degli edifici di New York, riavvolgimento, chiarezza dei comandi in orizzontale e in verticale, fluidità su telefono fisico, audio, difficoltà delle indagini. I colori del terreno vengono da immagini Sentinel-2 fino a 49 km dall'impatto. Serve WebGL2. Salvataggio dedicato `bolide-v1-playtest`.
