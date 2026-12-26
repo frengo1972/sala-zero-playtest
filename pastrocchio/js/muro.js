@@ -28,6 +28,11 @@ export function lastra(caso = Math.random) {
   for (let i = 0; i < 7; i++) { const x = -0.056 + i * 0.0187 + 0.004 * (caso() - 0.5), L = [0.034, 0.066, 0.022, 0.078, 0.043, 0.060, 0.028][i] + 0.012 * caso(), z = z0 + 0.041, r = 0.0052 + 0.0012 * caso(); l.push({ a: [x, y, z], b: [x, y, z + 0.012], r: 0.0070, c: -1, s: i * 0.011 }, { a: [x, y, z], b: [x, y, z + L], r, c: -1, s: i * 0.011 }, { a: [x, y + 0.0014, z + L], b: [x, y + 0.0014, z + L + 0.002], r: r + 0.0020, c: -1, s: i * 0.011 }); }
   return l;
 }
+// Per guardarci attraverso: un velo largo e irregolare che copre il centro, più sottile in mezzo.
+export function telo(caso = Math.random) {
+  const l = [], N = 13; let s = 0; const f = caso() * 6; for (let i = 0; i < N; i++) { const z = -0.066 + i * 0.0092, q = 1 - (i / (N - 1) * 2 - 1) ** 2, w = 0.040 + 0.022 * Math.sqrt(q) + 0.007 * Math.sin(i * 1.3 + f); for (let k = 0; k < 6; k++) { const x0 = -w + k * w / 3, c = 1 - Math.hypot((k - 2.5) / 3.2, (i - 6) / 7.5), r = 0.0062 - 0.0014 * Math.max(0, c); l.push({ a: [x0, PIANO.y + r * 0.7, z], b: [x0 + w / 3, PIANO.y + r * 0.7, z + 0.002 * Math.sin(k + i)], r, c: -1, s: s += 0.013 }); } }
+  return l;
+}
 // Copia della massa che si lascia nel contenitore: le manciate escono da qui, con i suoi colori e le sue venature.
 export function campione(scena, dose) {
   const v = scena.vol, pieni = []; if (!v || !scena.colori) return null;

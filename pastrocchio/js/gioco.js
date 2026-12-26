@@ -13,7 +13,8 @@ import { LATO, ALTO, CIOTOLA, CY, PIANO, MURO, PALA, VASCA, PASSO_GRIGLIA, BOLLE
 import { MATERIALI, quote, aCaso, contenuto, porzione, cumulo, particelle } from './miscela.js';
 import { posa } from './solidi.js';
 import { SFONDI } from './sfondo.js';
-import { PALLA, forzaLancio, lancio, schizzo, campione, manciata, lastra } from './muro.js';
+import { Telecamera } from './telecamera.js';
+import { PALLA, forzaLancio, lancio, schizzo, campione, manciata, lastra, telo } from './muro.js';
 
 const $ = s => document.querySelector(s), tela = $('canvas'), salvo = archivio('pastrocchio-1', { volume: 0.9, dettaglio: 'auto', parete: 'Chiaro', sfondo: 'Lampada' });
 // Pigmenti: quanto assorbono di rosso, verde e blu.
@@ -45,9 +46,9 @@ audio.volume = salvo.dati.volume;
 let fineAvviso = 0;
 function avvisa(t, s = 4) { const a = $('#avviso'); a.textContent = t; a.style.bottom = innerHeight > 480 && !$('footer').hidden ? $('footer').offsetHeight + 14 + 'px' : ''; a.style.opacity = 1; fineAvviso = performance.now() + s * 1000; }
 const unaVolta = (k, t) => { if (!detto[k]) { detto[k] = 1; avvisa(t, 5.5); } };
-const vuoto = () => ['Ciotola vuota', 'Piano vuoto', 'Vaschetta vuota', 'Stampo vuoto', 'Muro pulito', 'Vetro pulito'][indice()], indice = () => vetro ? 5 : muro ? 4 : piatto, comandiMuro = () => vetro ? SUL_VETRO : SUL_MURO, lato4 = () => vetro ? 'vetro' : 'muro';
+const vuoto = () => ['Ciotola vuota', 'Piano vuoto', 'Vaschetta vuota', 'Stampo vuoto', 'Muro pulito', 'Vetro pulito'][indice()], indice = () => vetro ? 5 : muro ? 4 : piatto, comandiMuro = () => vetro ? cam.accesa ? { ...SUL_VETRO, luce: ['gira', 'cambia', 'spegni'] } : SUL_VETRO : SUL_MURO, lato4 = () => vetro ? 'vetro' : 'muro';
 const occupate = () => sim.n - (sim.liberi || 0);
-const tema = () => document.documentElement.classList.toggle('scuro', vetro ? SFONDI[scena.nomeSfondo].scuro !== 0 : muro && Math.max(...scena.smalto) < 0.4);
+const tema = () => document.documentElement.classList.toggle('scuro', vetro ? cam.accesa || SFONDI[scena.nomeSfondo].scuro !== 0 : muro && Math.max(...scena.smalto) < 0.4);
 function descrivi() {
   if (occupate() < 40) return muro ? [vuoto(), 'Trascina e lascia: parte il lancio'] : [vuoto(), 'Scegli un materiale o versa la colla'];
   const d = stat.dose ?? 1, c = sim.carica, [[a, qa] = ['Lucido', 1], [b, qb] = ['', 0]] = Object.entries(insieme.q).sort((x, y) => y[1] - x[1]);
@@ -364,7 +365,7 @@ function mostra(dt) {
   // I giocattoli stanno nello stesso elenco di vaschetta e strumenti.
   const vivi = new Set([...punti.values()].map(p => p.modo)), g = mobili.griglia; if (!vivi.has('frusta')) delete mobili.frusta; if (!vivi.has('pennello')) delete mobili.pennello;
   if (g && !vivi.has('griglia')) { g.sale = (g.sale || 0) + dt; g.p[1] += dt * (0.1 + g.sale * 1.2); g.M = posa(g.p); if (g.sale > 0.5) delete mobili.griglia; }
-  scena.oggetti = giochi.filter(g => g.M).flatMap(g => { const l = [[g.nome, ambiente.posa(g, GIOCHI[g.nome].alto), g.velo, g.vc]]; if (g.goccia > 0.05) { const q = piede(g), k = Math.min(1, g.goccia), M = posa(q); for (const i of [0, 2, 8, 10]) M[i] *= 0.4 + 0.6 * k; for (const i of [4, 5, 6]) M[i] *= 0.3 + 1.0 * k * k; l.push(['goccia', M, [2, 1, 1, 0], g.vc]); } return l; }); for (const o of gocceVelo) scena.oggetti.push(['goccia', posa([o.x, o.y + 0.003, o.z]), [2, 1, 1, 0], o.vc]); if (muro) scena.oggetti.push(['mensola', posa([0, 0, 0])]); if (piatto > 1) scena.oggetti.push([piatto > 2 ? 'stampo' : 'vasca', posa([0, 0, 0])]); if (mobili.cucchiaio) scena.oggetti.push(['cucchiaio', mobili.cucchiaio]); for (const k of ['frusta', 'griglia', 'pennello']) if (mobili[k]) scena.oggetti.push([k, mobili[k].M]);
+  scena.oggetti = giochi.filter(g => g.M).flatMap(g => { const l = [[g.nome, ambiente.posa(g, GIOCHI[g.nome].alto), g.velo, g.vc]]; if (g.goccia > 0.05) { const q = piede(g), k = Math.min(1, g.goccia), M = posa(q); for (const i of [0, 2, 8, 10]) M[i] *= 0.4 + 0.6 * k; for (const i of [4, 5, 6]) M[i] *= 0.3 + 1.0 * k * k; l.push(['goccia', M, [2, 1, 1, 0], g.vc]); } return l; }); for (const o of gocceVelo) scena.oggetti.push(['goccia', posa([o.x, o.y + 0.003, o.z]), [2, 1, 1, 0], o.vc]); if (muro && !cam.accesa) scena.oggetti.push(['mensola', posa([0, 0, 0])]); if (piatto > 1) scena.oggetti.push([piatto > 2 ? 'stampo' : 'vasca', posa([0, 0, 0])]); if (mobili.cucchiaio) scena.oggetti.push(['cucchiaio', mobili.cucchiaio]); for (const k of ['frusta', 'griglia', 'pennello']) if (mobili[k]) scena.oggetti.push([k, mobili[k].M]);
 }
 const ATTREZZI = { lancia: tieni, impasta: mano, spalma: spatola, frusta, griglia, pennello };
 function dita(dt) {
@@ -451,12 +452,12 @@ function suona(dt, r) {
 
 // ---- simulazione
 // 1 il muro, con il peso intero; sul vetro il peso è un terzo, così la lastra resta da guardare.
-const quotaMuro = () => vetro ? 1.66 : muro ? 1 : 0;
+const quotaMuro = () => vetro ? cam.accesa ? 1.88 : 1.66 : muro ? 1 : 0;
 async function nuovaSim(come) {
   sim?.distruggi(); sim = null;
   if (come !== 'cpu') { try { sim = await SimGPU.crea(come === 'auto' ? (matchMedia('(pointer:coarse)').matches ? 'medio' : 'alto') : come); } catch (e) { console.warn('WebGPU non utilizzabile: ' + e.message); } }
   sim ||= new SimCPUPagina(); sim.alPerso = () => { avvisa('La scheda grafica si è fermata. Riparto.'); nuovaSim('cpu').then(pronto); };
-  sim.muro = quotaMuro(); scena.muro = muro; sim.piatto = scena.piatto = piatto; azzera(); $('#motore').textContent = `Pastrocchio 0.3.1 · simulazione: ${sim.nome}, dettaglio ${sim.livello}`;
+  sim.muro = quotaMuro(); scena.muro = muro; sim.piatto = scena.piatto = piatto; azzera(); $('#motore').textContent = `Pastrocchio 0.3.2 · simulazione: ${sim.nome}, dettaglio ${sim.livello}`;
 }
 function azzera() { coda = []; voli = []; lento = 1; cucchiaio = null; mobili = {}; insieme = { q: {}, media: [0, 0, 0, 0], n: 0 }; sim.vuota(); fili.vuota(); scena.nFili = 0; ric = null; giochi = []; gocceVelo = []; if (sim) sim.giochi = null; bolle = []; gocce.length = 0; punti.clear(); volPerle = nBrilli = 0; suonoPerle = {}; stat = {}; ultimaTasca = 0; }
 const unPasso = dt => new Promise(ok => { const d = dita(dt), vai = () => sim.passo(dt, d, r => { scena.carica(r); stat = r.stat; ok(); }) || setTimeout(vai, 1); vai(); });
@@ -476,7 +477,7 @@ function fotogramma(dt, ora, ms) {
   }
   lento += ((voli.length ? VOLO : 1) - lento) * Math.min(1, dt * (voli.length ? 60 : 9));
   const pala = [...punti.values()].some(p => p.modo === 'spalma'); scena.palaOn += ((pala ? 1 : 0) - scena.palaOn) * Math.min(1, dt * 14); if (scena.palaOn < 0.01) scena.palaOn = 0;
-  if (vetro) giraLastra(dt); mostra(dt); scena.disegna(ora / 1000, ms);
+  if (vetro) giraLastra(dt); if (cam.accesa) { const v = cam.pronto(); if (v) scena.sfondo?.vivo(v, cam.specchio, ora); } mostra(dt); scena.disegna(ora / 1000, ms);
   if (tasti.size || conTasti) tastiera(dt);
   if (ora > fineAvviso && fineAvviso) { $('#avviso').style.opacity = 0; fineAvviso = 0; setTimeout(() => { if (!fineAvviso) $('#avviso').textContent = ''; }, 400); }
   if (turno % 15 === 0) { ascoltaMuro(); insieme = contenuto(scena); sim.attrito = attritoDi(insieme.media[0], insieme.media[1]); }
@@ -492,7 +493,7 @@ const figura = d => `#fffdf6 url("data:image/svg+xml,${encodeURIComponent(`<svg 
   Pony: figura("<path fill='#a86130' d='M7 13h9l3-6 5 4-3 2-2 5v6h-3v-5H11v5H8z'/><path fill='#f2e0b8' d='M15 13l3-7 1 2-2 6zM7 13l-3 7 1-7z'/>"),
   Paperella: figura("<circle cx='17' cy='10' r='5' fill='#fac214'/><path fill='#fac214' d='M4 14c4 2 6 1 9 0h8c1 6-4 9-9 9s-8-4-8-9z'/><path fill='#f26b0f' d='M21 9l5 1-5 2z'/><circle cx='18.500' cy='9' r='1'/>"),
   Dinosauro: figura("<path fill='#388f4d' d='M2 20c4 0 4-7 10-7 5 0 5-3 6-8 4-1 7 1 7 3h-4c0 6-1 9-3 10v5h-3v-4h-4v4H8v-4c-2 1-4 1-6 1z'/><path fill='#e6732e' d='M8 13l2-4 2 4zM12 12l2-4 1 4z'/>") };
-let scheda = 'mani'; const LUCI = { Lampada: 'radial-gradient(circle at 50% 42%,#fff 24%,#d9c7a6 34%,#0b0d10 72%)', Chiaro: 'radial-gradient(circle,#fff,#aebac0)', Finestra: 'linear-gradient(#4a4037 14%,#dff0ff 15% 46%,#4a4037 47% 53%,#9fc3a2 54% 84%,#4a4037 85%)', Luci: 'radial-gradient(circle at 30% 35%,#ffb347 16%,#0000 18%),radial-gradient(circle at 68% 30%,#6fc3ff 13%,#0000 15%),radial-gradient(circle at 60% 68%,#ff8fc8 17%,#0000 19%),#0d0b16' };
+let scheda = 'mani'; const LUCI = { Telecamera: figura("<rect x='4' y='8' width='20' height='13' rx='3' fill='#22303a'/><path d='M10 8l2-3h4l2 3z' fill='#22303a'/><circle cx='14' cy='14.5' r='4' fill='#7fd0f0'/>"), Lampada: 'radial-gradient(circle at 50% 42%,#fff 24%,#d9c7a6 34%,#0b0d10 72%)', Chiaro: 'radial-gradient(circle,#fff,#aebac0)', Finestra: 'linear-gradient(#4a4037 14%,#dff0ff 15% 46%,#4a4037 47% 53%,#9fc3a2 54% 84%,#4a4037 85%)', Luci: 'radial-gradient(circle at 30% 35%,#ffb347 16%,#0000 18%),radial-gradient(circle at 68% 30%,#6fc3ff 13%,#0000 15%),radial-gradient(circle at 60% 68%,#ff8fc8 17%,#0000 19%),#0d0b16' };
 // Una riga di scelte: [nome, sfondo, misura, è quella attiva, che cosa fa].
 function scelte(l) {
   const s = $('#scelte'), prima = s.scrollLeft; s.hidden = !l; s.replaceChildren(); const attiva = l?.find(q => q[3])?.[0] || ''; $('#nome-scelta').textContent = attiva; $('#nome-scelta').hidden = !attiva;
@@ -505,7 +506,7 @@ function apriScheda(n) {
   requestAnimationFrame(() => { if ($('#avviso').style.bottom) $('#avviso').style.bottom = $('footer').offsetHeight + 14 + 'px'; }); // la scheda aperta può essere più alta
   if (n === 'materiali') scelte([...(muro && massa ? [['La tua massa', giro(massa.tinte), 0, !inMano, () => aggiungiMateriale(null)]] : []), ...Object.entries(MATERIALI).map(([k, m]) => [k, m.p[3] ? 'conic-gradient(#2b3f9c,#1f8f8a,#7a3fae,#2f7fd0,#2b3f9c)' : m.p[2] ? BRILLI[k][1] : giro(m.c[0].map(t => TINTE[t].map(x => Math.exp(-x * 1.6)))), 0, muro ? k === inMano : k === materiale, () => aggiungiMateriale(k)])]);
   else if (n === 'decorazioni') scelte([...Object.entries(PERLINE).map(([k, p]) => [k, giro(p.c), Math.min(30, Math.round(p.r * 8000 + 6)), attrezzo === 'perline' && k === perle, () => { perle = k; scegli('perline'); }]), ...Object.entries(BRILLI).map(([k, b]) => [k, b[1], 0, attrezzo === 'brilli' && k === brillo, () => { brillo = k; scegli('brilli'); }])]);
-  else if (n === 'luce') scelte(vetro ? Object.keys(SFONDI).map(k => [k, LUCI[k], 0, k === salvo.dati.sfondo, () => { salvo.dati.sfondo = scena.nomeSfondo = k; salvo.scrivi(); scena.sfondo.scegli(k); tema(); apriScheda('luce'); }]) : Object.entries(PARETI).map(([k, c]) => [k, css(c.map(x => x ** 0.45)), 0, k === salvo.dati.parete, () => { salvo.dati.parete = k; salvo.scrivi(); scena.smalto = c; tema(); apriScheda('luce'); }]));
+  else if (n === 'luce') scelte(vetro ? [['Telecamera', LUCI.Telecamera, 0, cam.accesa, () => { if (!cam.accesa) chiediCam(); }], ...Object.keys(SFONDI).map(k => [k, LUCI[k], 0, !cam.accesa && k === salvo.dati.sfondo, () => { cam.ferma('scelta'); salvo.dati.sfondo = scena.nomeSfondo = k; salvo.scrivi(); scena.sfondo.scegli(k); tema(); apriScheda('luce'); }])] : Object.entries(PARETI).map(([k, c]) => [k, css(c.map(x => x ** 0.45)), 0, k === salvo.dati.parete, () => { salvo.dati.parete = k; salvo.scrivi(); scena.smalto = c; tema(); apriScheda('luce'); }]));
   else if (n === 'giocattoli') scelte(Object.keys(GIOCHI).map(k => [k, FIGURE[k], 0, k === gioco && attrezzo === 'gioco', () => { gioco = k; scegli('gioco'); avvisa(`${k}. ${GIOCHI[k].t}.`, 2.5); }]));
   else if (attrezzo === 'pigmento' || attrezzo === 'pennello') scelte(Object.entries(PIGMENTI).map(([k, c]) => [k, dipinto(c), 0, k === pigmento, () => { pigmento = k; scegli(attrezzo); }]));
   else if (attrezzo === 'colla') scelte(Object.entries(COLLE).map(([k, c]) => [k, c, 0, k === colla, () => { colla = k; scegli('colla'); }]));
@@ -521,7 +522,7 @@ function scegli(a) {
   if (a === 'colla' || VERSATI.includes(a)) unaVolta('versa', 'Tieni premuto per versare.');
 }
 document.querySelectorAll('#schede button').forEach(b => { b.onclick = () => { const n = b.dataset.s; if (muro && n === 'mani') scegli(comandiMuro().mani.includes(attrezzo) ? attrezzo : vetro ? 'premi' : 'lancia'); else if (muro && n === 'strumenti') scegli(SUL_MURO.strumenti.includes(attrezzo) ? attrezzo : 'spalma'); else if (n !== 'materiali' && n !== 'giocattoli' && SCHEDE[n] && !SCHEDE[n].includes(attrezzo)) scegli(ultimo[n]); else if (n === 'giocattoli' && attrezzo !== 'gioco') scegli('gioco'); else if (n === 'decorazioni' && !['perline', 'brilli'].includes(attrezzo)) scegli('perline'); else apriScheda(n); }; });
-document.querySelectorAll('#barra button').forEach(b => { b.onclick = () => b.dataset.a === 'svuota' ? svuota() : b.dataset.a === 'dosi' ? apriDosi() : b.dataset.a === 'togli' ? togliGioco() : scegli(b.dataset.a); });
+document.querySelectorAll('#barra button').forEach(b => { b.onclick = () => b.dataset.a === 'svuota' ? svuota() : b.dataset.a === 'cambia' ? cambiaCam() : b.dataset.a === 'spegni' ? cam.ferma('scelta') : b.dataset.a === 'dosi' ? apriDosi() : b.dataset.a === 'togli' ? togliGioco() : scegli(b.dataset.a); });
 tela.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); try { tela.setPointerCapture(e.pointerId); } catch { /* puntatore già finito */ } finisciTasti(); giu(e.pointerId, e.clientX, e.clientY); });
 tela.addEventListener('pointermove', e => muovi(e.pointerId, e.clientX, e.clientY));
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) tela.addEventListener(t, e => su(e.pointerId));
@@ -549,7 +550,7 @@ function ricomincia() { if (muro) base(0); massa = null; azzera(); detto = { ver
 
 // ---- ciotola o piano di lavoro
 function scriviBase() { $('#b-base').textContent = BASI[indice()]; $('#b-base').setAttribute('aria-label', `Contenitore: ${BASI[indice()].toLowerCase()}. Cambia`); document.querySelectorAll('#d-base [data-b]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.b === indice())); }
-function base(p) { vetro = p === 5; muro = p >= 4; piatto = muro ? 1 : p; if (vetro) { scena.vetro = true; scena.preparaVetro(); } scena.vetro = vetro; mira3[0] = mira3[1] = 0; scena.gira = [0, 0]; scena.smalto = PARETI[salvo.dati.parete] || PARETI.Chiaro; sim.muro = quotaMuro(); scena.muro = muro; sim.piatto = scena.piatto = piatto; tema(); scriviBase(); }
+function base(p) { if (p !== 5) cam.ferma('uscita'); vetro = p === 5; muro = p >= 4; piatto = muro ? 1 : p; if (vetro) { scena.vetro = true; scena.preparaVetro(); } scena.vetro = vetro; mira3[0] = mira3[1] = 0; scena.gira = [0, 0]; scena.smalto = PARETI[salvo.dati.parete] || PARETI.Chiaro; sim.muro = quotaMuro(); scena.muro = muro; sim.piatto = scena.piatto = piatto; tema(); scriviBase(); }
 // La massa e le decorazioni passano da un contenitore all'altro. Lo stampo vuoto o pieno di solo slime si riempie cella per cella.
 function vaiSu(b) {
   if (!giocando || b === indice()) return; const daMuro = muro; for (const k of [...punti.keys()]) su(k); coda = []; cucchiaio = null; mobili = {};
@@ -568,8 +569,19 @@ function vaiSu(b) {
   else if (b !== 1 || daMuro) { sim.travasa(b, daMuro); if (b !== 1) for (let i = 0; i < scena.nCorpi; i++) { const o = i * 8, r = c[o + 3]; if (!(r > 0)) continue; if (b > 1) sim.bolla(i, Math.max(r - VASCA.x, Math.min(VASCA.x - r, c[o] * 0.76)), Math.min(0.12, PIANO.y + (c[o + 1] - PIANO.y) * 1.5), Math.max(r - VASCA.z, Math.min(VASCA.z - r, c[o + 2] * 0.54)), r); else { const l = Math.hypot(c[o], c[o + 2]), s = Math.min(l, 0.066 * (1 - Math.exp(-l / 0.05))), k = s / Math.max(l, 1e-5); sim.bolla(i, c[o] * k, Math.min(0.12, c[o + 1] + CY - Math.sqrt(CIOTOLA.R ** 2 - s * s) - PIANO.y + r * 0.3), c[o + 2] * k, r); } } }
   audio.di('raffica', 'palmo', { forza: 0.9 }); scegli(b === 1 ? 'spalma' : b === 2 ? 'griglia' : 'premi'); avvisa(['Tutto nella ciotola.', 'Trascina la spatola per spalmare.', 'Premi la griglia sulla massa.', 'Buca le celle una a una.'][b]);
 }
+// ---- telecamera: si chiede solo dopo un tocco, e si spegne appena non serve.
+const cam = new Telecamera((si, perche) => {
+  $('#cam').hidden = !si; sim.muro = quotaMuro(); if (!si && scena.sfondo) { scena.sfondo.scegli(scena.nomeSfondo); if (perche === 'sfondo' || perche === 'persa') avvisa('Telecamera spenta. In Luce la riaccendi.', 5); } tema(); if (vetro) apriScheda(scheda);
+}), MOTIVI = { negata: 'Senza permesso la telecamera resta spenta. Usa gli sfondi disegnati.', occupata: 'La telecamera è usata da un’altra app. Usa gli sfondi disegnati.', assente: 'Qui non trovo una telecamera. Usa gli sfondi disegnati.', una: 'C’è una sola telecamera.' };
+function chiediCam() { $('#d-cam').showModal(); }
+async function accendiCam(lato) {
+  $('#d-cam').close(); if (!vetro) { const daMuro = muro; vaiSu(5); if (!daMuro && massa) { sim.vuota(); stendi(telo()); } }
+  const e = await cam.accendi(lato); if (e) { if (MOTIVI[e]) avvisa(MOTIVI[e], 6); } else { scegli('premi'); apriScheda('luce'); avvisa('Guarda attraverso lo slime. Punta una luce o una finestra.', 6); }
+}
+let cambio = false; async function cambiaCam() { if (cambio) return; cambio = true; const e = await cam.cambia(); cambio = false; if (MOTIVI[e]) avvisa(MOTIVI[e], 5); }
+$('#cam-dietro').onclick = () => accendiCam('environment'); $('#cam-davanti').onclick = () => accendiCam('user'); $('#b-attraverso').onclick = () => { $('#d-base').close(); chiediCam(); };
 // Una parte della massa, stesa sulla lastra di vetro.
-function stendi() { const m = manciata(massa, LATO / massa.vx * 0.9); sim.aggiungi(particelle(lastra(), sim.L.passo, dentroBase, (x, y, z) => ({ x, y, z, ...m(x * 0.55, y - 0.012, (z + 0.04) * 0.55) }))); }
+function stendi(forma = lastra()) { const m = manciata(massa, LATO / massa.vx * 0.9); sim.aggiungi(particelle(forma, sim.L.passo, dentroBase, (x, y, z) => ({ x, y, z, ...m(x * 0.55, y - 0.012, (z + 0.04) * 0.55) }))); }
 $('#b-base').onclick = () => $('#d-base').showModal(); document.querySelectorAll('#d-base [data-b]').forEach(b => { b.onclick = () => { $('#d-base').close(); vaiSu(+b.dataset.b); }; });
 
 // ---- finestra delle dosi
@@ -632,5 +644,5 @@ $('#pronto').onclick = () => comincia('pronto'); $('#alpiano').onclick = () => {
 $('#schede').hidden = false;
 comandi({ dove: 'header', nascondi: 'header,footer,#stato,#avviso,#mira', attivo: () => giocando });
 // Per le prove automatiche.
-window.pastrocchio = { get sim() { return sim; }, get scena() { return scena; }, get stat() { return stat; }, get simMs() { return simMs; }, get bolle() { return bolle.filter(Boolean).length; }, get voli() { return voli; }, get massa() { return massa; }, get muro() { return muro; }, set inMano(k) { inMano = k; }, fili, audio, punti, gonfia, scoppia, scegli, apriScheda, aggiungiMateriale, svuota, vaiSu, faiRicetta, apriDosi, get giochi() { return giochi; }, get gocceVelo() { return gocceVelo; }, get ric() { return ric; }, get piatto() { return piatto; }, get mobili() { return mobili; }, get insieme() { return insieme; }, get coda() { return coda.length; }, get cucchiaio() { return cucchiaio; }, occupate, MATERIALI, LIVELLI };
+window.pastrocchio = { cam, get sim() { return sim; }, get scena() { return scena; }, get stat() { return stat; }, get simMs() { return simMs; }, get bolle() { return bolle.filter(Boolean).length; }, get voli() { return voli; }, get massa() { return massa; }, get muro() { return muro; }, set inMano(k) { inMano = k; }, fili, audio, punti, gonfia, scoppia, scegli, apriScheda, aggiungiMateriale, svuota, vaiSu, faiRicetta, apriDosi, get giochi() { return giochi; }, get gocceVelo() { return gocceVelo; }, get ric() { return ric; }, get piatto() { return piatto; }, get mobili() { return mobili; }, get insieme() { return insieme; }, get coda() { return coda.length; }, get cucchiaio() { return cucchiaio; }, occupate, MATERIALI, LIVELLI };
 avvia().catch(e => { console.error(e); $('#carico').textContent = 'Qualcosa non è partito: ' + e.message; });

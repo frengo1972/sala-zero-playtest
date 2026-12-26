@@ -22,7 +22,7 @@ export class Sfondo {
     for (const [t, m] of [[this.t, gl.LINEAR_MIPMAP_LINEAR], [this.d, gl.LINEAR]]) { gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, m], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
     this.lampi = new Float32Array(12); this.colori = new Float32Array(9); this.amb = 0.3; this.rif = 1; this.asp = 1;
   }
-  scegli(nome) { const L = 512, c = Object.assign(document.createElement('canvas'), { width: L, height: L }); dipingi(c.getContext('2d'), nome, L); this.nome = nome; this.carica(c, L, L); this.leggi(c); Object.assign(this, SFONDI[nome]); }
+  scegli(nome) { const L = 512, c = Object.assign(document.createElement('canvas'), { width: L, height: L }); dipingi(c.getContext('2d'), nome, L); this.nome = nome; this.telecamera = false; this.lampi.fill(0.5); this.colori.fill(0); this.carica(c, L, L); this.leggi(c); Object.assign(this, SFONDI[nome]); }
   carica(fonte, w, h) { const { gl } = this; this.asp = w / h; gl.bindTexture(gl.TEXTURE_2D, this.t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, fonte); gl.generateMipmap(gl.TEXTURE_2D); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); }
   // Copia di 24x24 punti: da qui la luce sparsa e le tre zone più chiare. Non resta niente dell'immagine.
   leggi(fonte, piano = 1) {
@@ -37,6 +37,11 @@ export class Sfondo {
       const L = w ? [(x / w + 0.5) / N, (y / w + 0.5) / N] : [this.lampi[k * 4], this.lampi[k * 4 + 1]]; for (let e = 0; e < 2; e++) this.lampi[k * 4 + e] += (L[e] - this.lampi[k * 4 + e]) * piano; for (let e = 0; e < 3; e++) this.colori[k * 3 + e] += (Math.min(6, c[e]) - this.colori[k * 3 + e]) * piano;
     }
   }
+  // Fotogramma della telecamera: si disegna subito; la copia piccola per luci e ambiente si rilegge otto volte al secondo.
+  vivo(v, specchio, ora) {
+    const prima = !this.telecamera; this.telecamera = true; this.specchio = specchio; this.carica(v, v.videoWidth, v.videoHeight);
+    if (prima || ora - this.letto > 120) { this.letto = ora; this.leggi(v, prima ? 1 : 0.3); const m = Math.min(1, this.media); this.amb = 0.16 + 0.62 * m; this.rif = 1.35 - 0.4 * m; }
+  }
   // L'immagine riempie lo schermo senza deformarsi.
-  dati(asp) { const s = [Math.min(1, asp / this.asp), Math.min(1, this.asp / asp)], l = this.lampi.slice(); for (let k = 0; k < 3; k++) for (let e = 0; e < 2; e++) l[k * 4 + e] = (l[k * 4 + e] - 0.5) / s[e] + 0.5; return { uSfondo: { tex: this.t }, uDiffuso: { tex: this.d }, uCopri: s, uAmb: this.amb, uRif: this.rif, uPicco: PICCO, uLampi: l, uLampiC: this.colori, uBordo: this.telecamera ? 0 : 1 }; }
+  dati(asp) { const s = [Math.min(1, asp / this.asp) * (this.telecamera && this.specchio ? -1 : 1), Math.min(1, this.asp / asp)], l = this.lampi.slice(); for (let k = 0; k < 3; k++) for (let e = 0; e < 2; e++) l[k * 4 + e] = (l[k * 4 + e] - 0.5) / s[e] + 0.5; return { uSfondo: { tex: this.t }, uDiffuso: { tex: this.d }, uCopri: s, uAmb: this.amb, uRif: this.rif, uPicco: PICCO, uLampi: l, uLampiC: this.colori, uBordo: this.telecamera ? 0 : 1 }; }
 }
