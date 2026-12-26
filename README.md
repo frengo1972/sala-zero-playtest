@@ -8,16 +8,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/orpelli/?v=0.1.1) del 26 dicembre 2026, origine `6aa2ee6`, gioco `36e1280`. Si addobba un albero di Natale, lo si accende e gli si gira intorno. Giro completo riuscito con Chromium a 390×844, 844×390 e 1366×768 sulla 0.1.0; la 0.1.1 aggiunge solo i crediti nel menu. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/orpelli/?v=0.1.1), commit `4b89d91`, su richiesta del proprietario. Da provare: telefoni veri, Safari, Firefox, somiglianza con un albero vero, comodità nello stendere le lucine, musica.
 
-### APEX GP 2 3.0.0
-
-[APEX GP 2](https://frengo1972.github.io/sala-zero-playtest/apex-gp-2/?v=3.0.0) del 26 dicembre 2026, origine `25227e5`, giochi `5047fb9`. Diventa una corsa di notte in quattro città inventate, per distinguersi da PIEGA!: muri vicini, gallerie, pioggia, moto senza carena, spinta caricata dal rischio. Le impostazioni restano; record e campionato ripartono perché le piste sono nuove.
-
-### PIEGA! 2.0.0 (e APEX GP 2 2.1.0, sostituita)
-
-[PIEGA!](https://frengo1972.github.io/sala-zero-playtest/piega/?v=2.0.0) e [APEX GP 2](https://frengo1972.github.io/sala-zero-playtest/apex-gp-2/?v=2.1.0) del 26 dicembre 2026, origine `81c06d8`, giochi `c51c00d`. Le due corse in moto sono rifatte: moto e piloti, piste con salite e colline, vista dal casco o da dietro, impennate, scia, cadute, aiuti alla guida in tre livelli. Salvataggi compatibili con le versioni precedenti.
-
-Prova automatica con Chromium a 1280×720 e 844×390: le pagine pubblicate partono e la gara comincia. Provati prima dell'invio giro contro il fantasma, campionato, pausa, impostazioni e comandi nascosti. Da provare: telefoni veri e sensori, Safari, Firefox, difficoltà, suoni.
-
 ### Fuochino · 0.1.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/fuochino/?v=0.1.0) del 26 dicembre 2026, origine `9fb36d2`, gioco `ca9fe65`. Flipper in una sagra di notte, con la piazza da costruire. Giro completo riuscito con Chromium a 390×844 e 1366×768 sulla pagina pubblicata. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/fuochino/?v=0.1.0), commit `d2487ec`, su richiesta del proprietario. Da provare: telefoni veri, Safari, Firefox, difficoltà e suoni.
@@ -92,6 +82,15 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 [Gioca a Impero a luci rosse V2](https://frengo1972.github.io/sala-zero-playtest/impero-luci-rosse-v2/) e prova la classifica ospite. Il sito di test viene pubblicato dal ramo `playtest`. Le partite e i profili ospite di prova hanno chiavi di salvataggio dedicate.
 
 ## Esiti
+
+### PIEGA! 2.0.1 e APEX GP 2 3.0.1 · rilasciate il 26 dicembre 2026
+
+[PIEGA!](https://frengo1972.github.io/sala-zero-playtest/piega/?v=2.0.1) e [APEX GP 2](https://frengo1972.github.io/sala-zero-playtest/apex-gp-2/?v=3.0.1), origine `fd1b56f`, giochi `931b5a1`, catalogo `35b708e`. PIEGA! è la corsa di giorno sui circuiti veri, APEX GP 2 quella di notte in quattro città inventate. Rispetto alle versioni 2.0.0 e 3.0.0 cambiano solo nomi e numeri dei piloti avversari, ora inventati.
+
+- Il proprietario ne chiede la pubblicazione.
+- Riusciti con Chromium, a misura di computer e di telefono simulato: gara, giro contro il fantasma, campionato, pausa, impostazioni e comandi nascosti.
+- Salvataggi: PIEGA! compatibili, anche a campionato iniziato. APEX GP 2 conserva le impostazioni; record e campionato ripartono sulle piste nuove.
+- Non provati: telefoni veri e sensori, Safari, Firefox, ascolto dei suoni.
 
 ### Sgorbio 0.1.0 · rilasciata il 26 dicembre 2026
 
