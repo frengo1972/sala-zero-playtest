@@ -5,9 +5,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 ## Versioni da provare
 
 
-### Pastrocchio · versione 0.3.3
+### Pastrocchio · versione 0.3.4
 
-[Gioca a Pastrocchio](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.3.3), inviato il 26 dicembre 2026 (laboratorio `58b6ca1`, ramo `playtest` `da65251`), sostituisce la 0.3.2. Novità: le scritte. Lo stecco scava un solco, la sacca depone un cordone colorato, Liscia prepara il foglio e Annulla toglie l'ultimo tratto. Sul muro la scritta resta ferma finché scrivi, poi cola.
+[Gioca a Pastrocchio](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.3.4), inviato il 26 dicembre 2026 (laboratorio `5348a7f`, ramo `playtest` `9cdd55e`), sostituisce la 0.3.3. Novità: il ricettario. Salva dosi, materiali, colori e decorazioni con un nome automatico e una miniatura. Puoi riaprire, modificare ed eliminare ogni ricetta, o portarla altrove con un file.
 
 ### Bolide · versione 0.2.1
 
