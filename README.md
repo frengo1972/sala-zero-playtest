@@ -85,6 +85,12 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 [Pubblicazione](https://frengo1972.github.io/sala-zero/bolide/?v=0.2.1) del 26 dicembre 2026 con commit `4ba773e`, stessi file. I salvataggi di prova restano separati da quelli pubblici.
 
+### Banda di uno 0.1.0 · in prova dal 26 dicembre 2026
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/banda-di-uno/?v=0.1.0) del 26 dicembre 2026, laboratorio `d250571`, gioco `08d8280`. Rompicapo d'azione in squadra con le proprie copie, per tutti.
+
+**Da provare:** si capisce il riavvolgimento nel secondo colpo; la difficoltà dal quarto in poi; la musica che si riempie a ogni ladro; la leva e i pulsanti su un telefono vero; il video del colpo; Safari e Firefox.
+
 ### Slancio 0.1.0 · rilasciata il 26 dicembre 2026
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/slancio/?v=0.1.0) del 26 dicembre 2026, laboratorio `3f7ccb3`, gioco `a7d8a57`. Volo a un dito tra le campane di una città sospesa, per tutti.
