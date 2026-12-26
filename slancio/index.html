@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Slancio</title>
+<meta name="description" content="Vola con una fune tra le campane di una città sospesa e ridalle suono e colore. Gioco gratuito per telefono e computer.">
+<meta name="theme-color" content="#f7c9a8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff4f5e'/%3E%3Cpath d='M16 6c5 0 6 4 6 8 0 5 3 5 3 8H7c0-3 3-3 3-8 0-4 1-8 6-8ZM13 25h6' fill='none' stroke='%23fff4e2' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/slancio.css">
+</head>
+<body>
+<canvas id="tela" aria-label="Slancio, area di gioco"></canvas>
+<div id="quadro" hidden>
+  <div id="sinistra"><div id="punti"></div><div id="barre" aria-hidden="true"></div></div>
+  <div id="destra"><div id="borsa"></div><button id="ferma" class="tondo" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div id="distacco" role="img" aria-label="Distacco dalla Quiete"><i></i><b></b></div>
+  <div id="miei"></div><div id="rivale" hidden></div><div id="detti" aria-live="polite"></div><div id="aiuto" aria-live="assertive"></div>
+</div>
+<div id="cartello" aria-live="polite"></div>
+<main id="schermata"></main>
+<div id="avviso" role="status"></div>
+<div id="carica">Slancio</div>
+<noscript>Questo gioco ha bisogno di JavaScript.</noscript>
+<script type="module" src="js/gioco.js"></script>
+</body>
+</html>

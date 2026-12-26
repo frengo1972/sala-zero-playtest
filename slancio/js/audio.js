@@ -1,0 +1,72 @@
+// Musica e suoni, tutti calcolati. Gli strati della musica entrano con lo Slancio; le campane suonano le note dell'accordo.
+import { QUARTIERI } from './quartieri.js';
+const hz = m => 440 * 2 ** ((m - 69) / 12);
+export class Suono {
+  constructor() { this.vol = { musica: .8, effetti: .9 }; this.liv = 0; this.quart = 0; this.modo = 'menu'; this.timbro = 'bronzo'; this.quiete = 0; }
+  avvia() {
+    if (this.c) { if (this.c.state !== 'running') this.c.resume().catch(() => {}); return; }
+    const K = window.AudioContext || window.webkitAudioContext; if (!K) return; const c = this.c = new K({ latencyHint: 'interactive' }), g = (v, a) => { const n = c.createGain(); n.gain.value = v; n.connect(a); return n; };
+    const fin = this.fin = c.createDynamicsCompressor(); fin.threshold.value = -11; fin.ratio.value = 5; fin.attack.value = .004; fin.release.value = .16; this.master = g(.85, c.destination); fin.connect(this.master);
+    this.filtro = c.createBiquadFilter(); this.filtro.type = 'lowpass'; this.filtro.frequency.value = 18000; this.filtro.Q.value = .4; this.filtro.connect(fin); this.mus = g(this.vol.musica, this.filtro); this.eff = g(this.vol.effetti, fin); this.pompa = g(1, this.mus);
+    const N = c.sampleRate * 2.4 | 0, b = c.createBuffer(2, N, c.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let y = 0; for (let i = 0; i < N; i++) { const t = i / N; y += ((Math.random() * 2 - 1) - y) * (.75 - .6 * t); d[i] = y * (1 - t) ** 2.6 * (i < 400 ? i / 400 : 1); } } const rv = c.createConvolver(); rv.buffer = b; const ru = g(.42, fin); rv.connect(ru); this.sala = g(1, rv);
+    this.ritardo = c.createDelay(1); this.ritardo.delayTime.value = .26; const fb = g(.36, this.ritardo), hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500; this.ritardo.connect(hp); hp.connect(fb); hp.connect(g(.5, this.eff)); hp.connect(g(.3, this.sala)); this.eco = this.ritardo;
+    this.campioni(); this.vento(); this.passo = 0; this.battuta = 0; this.pross = c.currentTime + .08; this.orologio = setInterval(() => this.programma(), 25); document.addEventListener('visibilitychange', () => document.hidden ? c.suspend() : c.resume());
+  }
+  volume(m, e) { this.vol = { musica: m, effetti: e }; if (this.c) { this.mus.gain.setTargetAtTime(m, this.c.currentTime, .05); this.eff.gain.setTargetAtTime(e, this.c.currentTime, .05); } }
+  buf(sec, f) { const { c } = this, n = c.sampleRate * sec | 0, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let pk = 0; for (let i = 0; i < n; i++) { d[i] = f(i / c.sampleRate, i); pk = Math.max(pk, Math.abs(d[i])); } for (let i = 0; i < n; i++) d[i] *= .95 / (pk || 1) * Math.min(1, (n - i) / 300); return b; }
+  campioni() {
+    const S = Math.sin, E = Math.exp, P = 6.28318, r = () => Math.random() * 2 - 1; let f = 0, y = 0, z = 0; this.B = {};
+    this.B.cassa = this.buf(.34, t => { f += P * (46 + 150 * E(-t * 42)) / this.c.sampleRate; return Math.tanh(S(f) * 1.7) * E(-t * 9) + r() * .16 * E(-t * 220); });
+    this.B.rullante = this.buf(.26, t => { const n = r(); y += (n - y) * .55; return (n - y * .4) * E(-t * 19) * .75 + S(P * 188 * t) * E(-t * 26) * .7 + S(P * 331 * t) * E(-t * 34) * .35; });
+    const cap = (d, k) => this.buf(d, t => { const n = r(); z = n - (y += (n - y) * .72); return z * E(-t * k) + .22 * Math.sign(S(P * 7300 * t) * S(P * 5100 * t)) * z * E(-t * k); }); this.B.piatto = cap(.08, 62); this.B.aperto = cap(.30, 13); this.B.crash = cap(1.8, 2.6);
+    this.B.soffio = this.buf(2, (t, i) => { y += (r() - y) * .16; return y; });
+    // campane: parziali veri per il bronzo, più pulite per gli altri timbri; nota di riferimento re5 (74)
+    const F = hz(74), par = (l, dur, att = .002) => this.buf(dur, t => { let s = 0; for (const [q, a, d] of l) s += S(P * F * q * t) * a * E(-t * d); return s * Math.min(1, t / att); });
+    this.B.bronzo = par([[.5, .55, 1.3], [1, 1, 2.0], [1.003, .5, 2.2], [1.19, .34, 3], [1.5, .26, 3.6], [2, .62, 3.2], [2.51, .22, 5], [3.01, .30, 6], [4.1, .16, 9], [5.4, .10, 14]], 2.6); this.B.vetro = par([[1, 1, 2.4], [2.002, .32, 3.4], [2.76, .30, 6], [5.4, .22, 10], [8.9, .10, 18]], 2);
+    this.B.legno = par([[1, 1, 5], [2, .16, 9], [3.98, .30, 22], [6.1, .2, 40], [.5, .16, 5]], 1.1); this.B.neon = this.buf(1.3, t => { let s = 0; for (let k = 1; k < 14; k++) s += S(P * F * k * t + k * S(P * 5 * t) * .06) / k * E(-t * (1.8 + k * 1.3)); return s * Math.min(1, t / .004); });
+    this.B.coro = this.buf(2.2, t => { let s = 0; for (const d of [-.006, 0, .005]) for (const [k, a] of [[1, 1], [2, .55], [3, .34], [4, .12], [5, .08]]) s += S(P * F * k * (1 + d) * t + S(P * 5.2 * t) * .22) * a; return s * Math.min(1, t / .045) * E(-t * 1.6); });
+  }
+  suona(b, { t = 0, vol = 1, rate = 1, a = this.eff, sala = 0, eco = 0, pan = 0 } = {}) { const { c } = this; if (!c || !this.B[b]) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.B[b]; s.playbackRate.value = rate; g.gain.value = vol; let n = g; if (pan && c.createStereoPanner) { n = c.createStereoPanner(); n.pan.value = pan; g.connect(n); } s.connect(g); n.connect(a); if (sala) { const q = c.createGain(); q.gain.value = sala; n.connect(q); q.connect(this.sala); } if (eco) { const q = c.createGain(); q.gain.value = eco; n.connect(q); q.connect(this.eco); } s.start(Math.max(c.currentTime, t)); return s; }
+  tono(m, { t = 0, dur = .2, vol = .2, tipo = 'triangle', a = this.eff, taglio = 0, sala = 0, eco = 0, da = 0, att = .004 } = {}) { const { c } = this; if (!c) return; t = Math.max(c.currentTime, t); const o = c.createOscillator(), g = c.createGain(); o.type = tipo; o.frequency.value = hz(m); if (da) { o.frequency.setValueAtTime(hz(da), t); o.frequency.exponentialRampToValueAtTime(hz(m), t + dur * .4); } g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0008, t + dur); let n = o; if (taglio) { n = c.createBiquadFilter(); n.type = 'lowpass'; n.frequency.setValueAtTime(taglio, t); n.frequency.exponentialRampToValueAtTime(Math.max(120, taglio * .25), t + dur); n.Q.value = 2; o.connect(n); } n.connect(g); g.connect(a); if (sala) { const q = c.createGain(); q.gain.value = sala; g.connect(q); q.connect(this.sala); } if (eco) { const q = c.createGain(); q.gain.value = eco; g.connect(q); q.connect(this.eco); } o.start(t); o.stop(t + dur + .03); }
+  get Q() { return QUARTIERI[this.quart]; }
+  get sedici() { return 60 / this.Q.bpm / 4; }
+  accordoOra() { return this.Q.accordi[(this.battuta >> 1) % 4]; }
+  programma() { const { c } = this; if (c.state !== 'running') return; if (this.pross < c.currentTime - .2) this.pross = c.currentTime + .05; while (this.pross < c.currentTime + .12) { this.nota16(this.passo, this.pross); this.pross += this.sedici * (this.passo % 2 ? .94 : 1.06); if (++this.passo === 16) { this.passo = 0; this.battuta++; } } }
+  nota16(p, t) {
+    const L = this.modo === 'gioco' ? this.liv : this.modo === 'fine' ? -1 : -2, A = this.accordoOra(), b = this.battuta, M = this.pompa, s = this.sedici;
+    if (p === 0 && b % 2 === 0) this.tappeto(A, t, s * 32);
+    if (p === 0 && b % 2 === 0) this.ritardo.delayTime.setTargetAtTime(s * 3, t, .05);
+    if (L >= 0) {
+      const cassa = L >= 2 ? [0, 10].includes(p) || (b % 4 === 3 && p === 7) : L >= 1 ? p === 0 || p === 10 : p === 0, rul = L >= 1 && (p === 4 || p === 12);
+      if (cassa) { this.suona('cassa', { t, vol: .62, a: this.mus }); M.gain.cancelScheduledValues(t); M.gain.setValueAtTime(.42, t); M.gain.linearRampToValueAtTime(1, t + s * 3.2); } if (rul) this.suona('rullante', { t, vol: .40, a: this.mus, sala: .10 });
+      if (L >= 3 && (p === 7 || p === 9 || (b % 2 && p === 15))) this.suona('rullante', { t, vol: .11, rate: 1.12, a: this.mus });
+      if (L >= 2 && p % 2 === 0) this.suona('piatto', { t, vol: p % 4 === 2 ? .20 : .11, a: this.mus, pan: .2 }); if (L >= 4 && p % 2) this.suona('piatto', { t, vol: .07, rate: 1.1, a: this.mus, pan: -.25 }); if (L >= 5 && p % 8 === 2) this.suona('aperto', { t, vol: .13, a: this.mus });
+      const f = [0, 3, 6, 10, 13]; if (f.includes(p) && (L >= 1 || p === 0)) { const m = A[0] + (p === 13 ? 12 : 0) - (A[0] > 45 ? 12 : 0) + (A[0] < 38 ? 12 : 0); this.tono(m, { t, dur: s * (p === 0 ? 3 : 2.3), vol: .34, tipo: 'sine', a: M, att: .006 }); if (L >= 2) this.tono(m, { t, dur: s * 2.2, vol: .085, tipo: 'sawtooth', taglio: 380 + 150 * L, a: M }); }
+    }
+    if (L >= 3 || (L === -2 && p % 4 === 0)) { const o = [1, 3, 2, 4, 3, 1, 4, 2][(p + b * 3) % 8]; if (L !== 3 || p % 2 === 0) this.tono(A[o] + 12 * (p % 8 > 4 ? 1 : 0) + (L < 0 ? 12 : 0), { t, dur: L < 0 ? .5 : .16, vol: L < 0 ? .055 : .045 + .008 * L, tipo: L < 0 ? 'sine' : 'square', taglio: L < 0 ? 0 : 900 + 420 * L, a: M, eco: .28, sala: .25 }); }
+    if (L >= 6) { const S = this.Q.scala, k = [0, 2, 4, 3, 1, 4, 2, 0][(b * 3 + (p >> 1)) % 8]; if ([0, 3, 6, 8, 11, 14].includes(p)) this.tono(S[k] + 12, { t, dur: s * 2.4, vol: .070, tipo: 'sawtooth', taglio: 3600, a: M, eco: .35, sala: .3 }); }
+  }
+  tappeto(A, t, d) { const { c } = this, f = c.createBiquadFilter(), g = c.createGain(), v = this.modo === 'gioco' ? .030 + .003 * this.liv : .036; f.type = 'lowpass'; f.Q.value = .6; const F = this.modo === 'gioco' ? 700 + 330 * this.liv : 950; f.frequency.setValueAtTime(F * .7, t); f.frequency.linearRampToValueAtTime(F * 1.25, t + d * .5); f.frequency.linearRampToValueAtTime(F * .7, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .18); g.gain.setValueAtTime(v, t + d - .1); g.gain.linearRampToValueAtTime(0, t + d + .5); f.connect(g); g.connect(this.pompa); const q = c.createGain(); q.gain.value = .5; g.connect(q); q.connect(this.sala); for (const m of A.slice(1)) for (const k of [-6, 6]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = k; o.connect(f); o.start(t); o.stop(t + d + .6); } }
+  vento() { const { c } = this, s = c.createBufferSource(); s.buffer = this.B.soffio; s.loop = true; this.vf = c.createBiquadFilter(); this.vf.type = 'bandpass'; this.vf.frequency.value = 500; this.vf.Q.value = .7; this.vg = c.createGain(); this.vg.gain.value = 0; s.connect(this.vf); this.vf.connect(this.vg); this.vg.connect(this.eff); s.start(); }
+  // ogni fotogramma: velocità 0..1, vicinanza della Quiete 0..1
+  segui(vel, quiete, fune) { if (!this.c) return; const t = this.c.currentTime; this.vg.gain.setTargetAtTime(this.modo === 'gioco' ? .03 + .20 * vel * vel : .02, t, .12); this.vf.frequency.setTargetAtTime(350 + 1100 * vel, t, .12); this.filtro.frequency.setTargetAtTime(quiete > .02 ? 16000 * Math.pow(.022, quiete) : 18000, t, .12); }
+  raffica(da, a, dur, vol, q = 1.2) { const { c } = this; if (!c) return; const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.B.soffio; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(da, t); f.frequency.exponentialRampToValueAtTime(a, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + dur * .18); g.gain.linearRampToValueAtTime(0, t + dur); s.connect(f); f.connect(g); g.connect(this.eff); s.start(t, Math.random()); s.stop(t + dur + .05); }
+  campana(serie, forte, pan = 0) { if (!this.c) return; const S = this.Q.scala, k = serie % 8, m = S[k % 5] + 12 * Math.floor(k / 5) + (this.timbro === 'legno' ? 0 : 0), r = 2 ** ((m - 74) / 12); this.suona(this.timbro, { vol: .52, rate: r, sala: .45, eco: .26, pan }); if (forte) { this.suona('bronzo', { vol: .75, rate: r / 4, sala: .8 }); this.suona('crash', { vol: .22, sala: .3 }); } }
+  evento(e, serie) {
+    if (!this.c) return; const s = this.sedici, t = this.c.currentTime, S = this.Q.scala;
+    switch (e.tipo) {
+      case 'campana': this.campana(serie, e.grande, Math.max(-.6, Math.min(.6, e.c.x / 14))); this.raffica(2600, 900, .16, .5); if (e.rara) S.forEach((m, i) => this.suona('vetro', { t: t + i * s, rate: 2 ** ((m + 12 - 74) / 12), vol: .22, sala: .4 })); break;
+      case 'grande': this.suona('bronzo', { vol: 1, rate: .25, sala: 1 }); this.suona('bronzo', { vol: .8, rate: .125, sala: 1 }); this.suona('crash', { vol: .5, sala: .6 }); S.concat(S.map(m => m + 12)).forEach((m, i) => this.suona('vetro', { t: t + .2 + i * s * 2, rate: 2 ** ((m - 74) / 12), vol: .28, sala: .6, eco: .3 })); break;
+      case 'perfetto': { const A = this.accordoOra(), q = this.pross; for (let i = 0; i < 3; i++) this.suona('vetro', { t: q + i * s, rate: 2 ** ((A[2 + i] + 12 - 74) / 12), vol: .17 + .015 * Math.min(6, e.serie), sala: .3, eco: .3 }); this.raffica(500, 3200, .34, .55); break; }
+      case 'lancio': this.raffica(500, 1500, .28, .38); break;
+      case 'nota': { const k = Math.min(14, e.f - 1); this.tono(S[k % 5] + 12 + 12 * Math.floor(k / 5), { dur: .20, vol: .10, tipo: 'triangle', sala: .2 }); this.tono(S[k % 5] + 24 + 12 * Math.floor(k / 5), { dur: .08, vol: .035, tipo: 'square' }); break; }
+      case 'accordo': S.slice(1).forEach((m, i) => this.tono(m + 12, { t: t + i * .045, dur: .5, vol: .075, sala: .5, eco: .2 })); break;
+      case 'telone': this.tono(67, { da: 43, dur: .34, vol: .32, tipo: 'sine' }); this.raffica(300, 1400, .3, .4); break;
+      case 'urto': this.suona('cassa', { vol: .8, rate: .8 }); this.suona('rullante', { vol: .25, rate: .5 }); break; case 'striscia': this.raffica(1800, 1200, .22, .35, 3); break;
+      case 'atterra': this.suona('cassa', { vol: e.forte ? .55 : .3, rate: 1.4 }); break; case 'salto': this.raffica(700, 1600, .2, .3); break; case 'cavo': this.raffica(1400, 3400, .5, .4, 5); this.tono(S[2] + 24, { dur: .3, vol: .08, sala: .3 }); break; case 'corrente': this.raffica(260, 900, .9, .8); break;
+      case 'nuvole': this.raffica(700, 160, .8, 1.3, .6); if (!e.salvo) this.tono(38, { da: 57, dur: .7, vol: .3, tipo: 'sine' }); break; case 'sfiorato': this.raffica(3000, 700, .22, .6, 1.5); break;
+      case 'quartiere': this.suona('crash', { vol: .3, sala: .3 }); break; case 'fine': this.tono(33, { da: 57, dur: 1.6, vol: .4, tipo: 'sine' }); this.raffica(1200, 90, 1.5, 1.2, .6); break;
+      case 'clic': this.tono(74, { dur: .07, vol: .10 }); break; case 'potere': [62, 69, 74, 78, 81].forEach((m, i) => this.tono(m, { t: t + i * .05, dur: .4, vol: .10, sala: .4 })); break; case 'compra': [74, 78, 81, 86].forEach((m, i) => this.tono(m, { t: t + i * .07, dur: .3, vol: .11, sala: .3 })); break;
+    }
+  }
+}
