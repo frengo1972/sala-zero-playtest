@@ -4,6 +4,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Fuochino · 0.1.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/fuochino/?v=0.1.0) del 26 dicembre 2026, origine `9fb36d2`, gioco `ca9fe65`. Flipper in una sagra di notte, con la piazza da costruire. Giro completo riuscito con Chromium a 390×844 e 1366×768 sulla pagina pubblicata. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/fuochino/?v=0.1.0), commit `d2487ec`, su richiesta del proprietario. Da provare: telefoni veri, Safari, Firefox, difficoltà e suoni.
+
 ### Sgorbio · 0.1.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/sgorbio/?v=0.1.0) del 26 dicembre 2026, origine `4981121`, gioco `3550cb1`. Il giocatore disegna un mostro e le sue armi, poi affronta quattro pagine di cancelleria. Provare su telefono fisico il disegno con il dito, la leva e lo scatto, la fluidità con molti nemici, la difficoltà, il numero di pause e l'audio. Serve WebGL2. Primo rilascio: nessun salvataggio precedente.
