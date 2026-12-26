@@ -7,24 +7,15 @@ import { SimCPUPagina } from './sim-cpu.js';
 import { Audio_ } from './audio.js';
 import { Fili } from './fili.js';
 import { tasche } from './aria.js';
-import { CIOTOLA, CY, PIANO, PALA, BOLLE, LIVELLI, FISICA } from './materia.js';
+import { CIOTOLA, CY, PIANO, PALA, BOLLE, LIVELLI, attritoDi } from './materia.js';
+import { MATERIALI, quote, aCaso, contenuto, porzione, cumulo, particelle } from './miscela.js';
+import { posa } from './solidi.js';
 
 const $ = s => document.querySelector(s), tela = $('canvas'), salvo = archivio('pastrocchio-1', { volume: 0.9, dettaglio: 'auto' });
 // Pigmenti: quanto assorbono di rosso, verde e blu.
 const PIGMENTI = { Rosa: [0.03, 0.72, 0.32], Giallo: [0.01, 0.16, 0.92], Turchese: [0.82, 0.14, 0.12], Viola: [0.48, 0.78, 0.08], Verde: [0.62, 0.06, 0.78], Blu: [0.95, 0.6, 0.05] };
 // Assorbimenti usati solo dai materiali: metalli, creme, crete.
 const TINTE = { ...PIGMENTI, Notte: [0.95, 0.62, 0.22], Petrolio: [0.98, 0.4, 0.42], Prugna: [0.6, 0.9, 0.3], Oro: [0, 0.25, 0.95], Rame: [0.02, 0.5, 1], Argento: [0.10, 0.08, 0.06], Panna: [0, 0.04, 0.16], Pesca: [0, 0.24, 0.34], Lilla: [0.2, 0.32, 0.03], Menta: [0.34, 0.03, 0.2], Cielo: [0.34, 0.12, 0.01], Confetto: [0, 0.28, 0.14], Bianco: [0, 0, 0], Rosso: [0.02, 0.92, 0.8], Arancio: [0, 0.5, 0.92] };
-// Materiali: fisica (vedi FISICA), aspetto (metallo, cangiante, ruvidezza, grana; velluto, passo della grana), bianco, colori, colore del suono.
-const MATERIALI = {
-  Lucido: { f: FISICA, a: [0, 0, 0.012, 0], b: [0, 1, 0, 0], w: 0.22, c: [['Rosa', 'Turchese', 'Giallo'], ['Viola', 'Rosa', 'Turchese'], ['Blu', 'Verde', 'Giallo'], ['Turchese', 'Viola', 'Rosa']], t: 'Elastico e lucido' },
-  Cangiante: { f: [0.8, 1.4, 1.5, 1, 1e6, 1], a: [1, 1, 0.02, 0], b: [0, 1, 0, 0], w: 1, c: [['Notte', 'Petrolio', 'Prugna'], ['Petrolio', 'Verde', 'Notte']], v: 'cangio', g: 'cangiante', t: 'Cambia colore con la luce' },
-  Oro: { f: [0.35, 0.35, 2, 1, 1e6, 0.6], a: [1, 0, 0.03, 0], b: [0, 1, 0, 0], w: 1, c: [['Oro', 'Oro', 'Rame'], ['Oro', 'Oro', 'Oro']], v: 'oro', g: 'oro', t: 'Quasi liquido, cola' },
-  Burroso: { f: [1.9, 14, 1, 0.9, 0.05, 1.2], a: [0, 0, 0.22, 0.10], b: [0.55, 420, 0, 0], w: 1, c: [['Pesca', 'Panna', 'Confetto'], ['Menta', 'Panna', 'Cielo'], ['Lilla', 'Confetto', 'Panna']], v: 'burro', g: 'burroso', t: 'Si spalma e resta fermo' },
-  Nuvola: { f: [0.9, 3, 0.4, 0.75, 0.3, 1], a: [0, 0, 0.35, 0.45], b: [1, 520, 0, 0], w: 1, c: [['Bianco', 'Confetto', 'Cielo'], ['Bianco', 'Lilla', 'Menta']], v: 'nube', g: 'nuvola', t: 'Soffice, si apre in fibre' },
-  Neve: { f: [1.5, 20, 0.3, 0.1, 0.03, 1.4], a: [0, 0, 0.4, 0.95], b: [0.8, 900, 0, 0], w: 1, c: [['Bianco', 'Bianco', 'Bianco'], ['Bianco', 'Cielo', 'Bianco']], v: 'neve', g: 'neve', t: 'Si sgretola' },
-  Argilla: { f: [3.2, 25, 0.8, 0.9, 0.05, 1.4], a: [0, 0, 0.3, 0.14], b: [0.4, 700, 0, 0], w: 1, c: [['Rosso', 'Giallo', 'Blu'], ['Arancio', 'Viola', 'Verde']], v: 'creta', g: 'argilla', t: 'Tiene ogni impronta' },
-  Argento: { f: [1.7, 6, 0.7, 0.9, 0.08, 1.2], a: [1, 0, 0.12, 0.09], b: [0, 700, 0, 0], w: 1, c: [['Argento', 'Argento', 'Argento'], ['Argento', 'Argento', 'Lilla']], v: 'latta', g: 'argento', t: 'Pasta di metallo con glitter', brilli: 1 }
-};
 // Perline: colori, raggio in metri, materiale per il disegno (alfa) e colore del suono.
 const PASTELLO = [[1, 0.3, 0.5], [0.2, 0.68, 0.95], [1, 0.78, 0.2], [0.95, 0.95, 0.93]];
 const PERLINE = {
@@ -42,40 +33,75 @@ const SUONI = [['Premere', 'raffica', 'premere'], ['Tirare', 'raffica', 'tirare'
 const VOCI = { lucido: 'Slime trasparente', pasta: 'Slime bianco', perline: 'Perline' };
 
 const audio = new Audio_(), fili = new Fili(), punti = new Map(), gocce = [];
-let scena, sim, attrezzo = 'premi', pigmento = 'Rosa', perle = 'Plastica mista', brillo = 'Oro', colla = 'Trasparente', piatto = false, materiale = 'Lucido', volPerle = 0, nBrilli = 0, giocando = false, stat = {}, bolle = [], avanzo = 0, turno = 0, attesaBolle = 0, simMs = [], detto = {}, bianco = 0, versato = 0, ultimaTasca = 0;
+let scena, sim, attrezzo = 'premi', pigmento = 'Rosa', perle = 'Plastica mista', brillo = 'Oro', colla = 'Trasparente', piatto = false, materiale = 'Lucido', volPerle = 0, insieme = { q: {}, media: [0, 0, 0, 0], n: 0 }, coda = [], cucchiaio = null, nBrilli = 0, giocando = false, stat = {}, bolle = [], avanzo = 0, turno = 0, attesaBolle = 0, simMs = [], detto = {}, ultimaTasca = 0;
 audio.volume = salvo.dati.volume;
 
 // ---- messaggi e stato
 let fineAvviso = 0;
-function avvisa(t, s = 4) { const a = $('#avviso'); a.textContent = t; a.style.opacity = 1; fineAvviso = performance.now() + s * 1000; }
+function avvisa(t, s = 4) { const a = $('#avviso'); a.textContent = t; a.style.bottom = innerHeight > 480 && !$('footer').hidden ? $('footer').offsetHeight + 14 + 'px' : ''; a.style.opacity = 1; fineAvviso = performance.now() + s * 1000; }
 const unaVolta = (k, t) => { if (!detto[k]) { detto[k] = 1; avvisa(t, 5.5); } };
+const occupate = () => sim.n - (sim.liberi || 0);
 function descrivi() {
-  if (stat.dose === undefined && sim.n) return [materiale === 'Lucido' ? 'Slime' : materiale, MATERIALI[materiale].t];
-  const d = stat.dose || 0, c = sim.carica; if (!sim.n) return ['Ciotola vuota', 'Versa la colla'];
-  if (d > 0.4 && c > 0.05) return c > 0.24 ? ['Si sbriciola', 'Troppe perline'] : ['Slime croccante', 'Premi e ascolta'];
-  if (d < 0.18) return ['Liquido', 'Serve attivatore']; if (d < 0.6) return ['Appiccicoso', 'Ancora qualche goccia']; if (d < 1.35) return [materiale === 'Lucido' ? 'Slime' : materiale, MATERIALI[materiale].t]; if (d < 1.9) return ['Duro', 'Attivatore abbondante']; return ['Gommoso', 'Troppo attivatore: si strappa'];
+  if (occupate() < 40) return [piatto ? 'Piano vuoto' : 'Ciotola vuota', 'Scegli un materiale o versa la colla'];
+  const d = stat.dose ?? 1, c = sim.carica, [[a, qa] = ['Lucido', 1], [b, qb] = ['', 0]] = Object.entries(insieme.q).sort((x, y) => y[1] - x[1]);
+  if (qb > 0.07) return [`${a} e ${b.toLowerCase()}`, 'Impasta: si uniscono'];
+  if (d > 0.4 && c > 0.05) return c > 0.24 ? ['Si sbriciola', 'Troppe perline'] : [a === 'Lucido' ? 'Slime croccante' : a + ' croccante', 'Premi e ascolta'];
+  if (a !== 'Lucido') return [a, MATERIALI[a].t];
+  if (d < 0.18) return ['Liquido', 'Serve attivatore']; if (d < 0.6) return ['Appiccicoso', 'Ancora qualche goccia']; if (d < 1.35) return ['Slime', MATERIALI.Lucido.t]; if (d < 1.9) return ['Duro', 'Attivatore abbondante']; return ['Gommoso', 'Troppo attivatore: si strappa'];
 }
 
 // ---- ingredienti
 const suSlime = (x, z, da = 0.14) => { for (let y = da; y > 0.009; y -= 0.0015) if (scena.densita(x, y, z) > scena.iso) return y; return 0.009; };
-function versa(dt, p, colBianco) {
-  const L = sim.L, v = 0.55, R = 0.0068, flusso = Math.PI * R * R * v, y0 = Math.min(0.128, Math.max(0.075, suSlime(p.x, p.z) + 0.05));
+function versa(dt, p, fai) {
+  const L = sim.L, v = fai ? 0.32 : 0.55, R = fai ? 0.0105 : 0.0068, flusso = Math.PI * R * R * v, y0 = Math.min(0.128, Math.max(0.075, suSlime(p.x, p.z) + 0.05));
   avanzo += flusso * dt / L.passo ** 3; const n = Math.floor(avanzo); avanzo -= n; const l = [];
-  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * R; l.push({ x: p.x + Math.cos(a) * q, y: y0 + Math.random() * v * dt * 1.12, z: p.z + Math.sin(a) * q, vy: -v, chim: 0, col: [0, 0, 0, colBianco ? 1 : 0] }); }
-  const k = sim.aggiungi(l); if (colBianco) bianco += k; versato += k;
-  if (k < n) unaVolta('piena', 'La ciotola è piena.');
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * R, x = p.x + Math.cos(a) * q, y = y0 + Math.random() * v * dt * 1.12, z = p.z + Math.sin(a) * q; l.push({ ...(fai ? fai(x, y, z, Math.floor(a / 2.0944) % 3) : { x, y, z, chim: 0, col: [0, 0, 0, colla === 'Bianca' ? 1 : 0] }), vy: -v }); }
+  const k = sim.aggiungi(l); if (k < n && !fai) unaVolta('piena', 'Non ci sta altro. Svuota, oppure scegli un materiale: faccio posto io.');
   if ((turno & 7) === 0 && k) audio.di('goccia', p.x * 6);
+  return n;
 }
-// Slime pronto: colori vivi a spirale, a strisce o a spicchi. Si cambia combinazione a ogni giro.
+// ---- materiali: ognuno si posa sopra a quello che c'è. In una ciotola vuota arriva un cumulo intero.
 const giri = {}; let motivo = 0;
-function pronto() {
-  const M = MATERIALI[materiale], g = giri[materiale] = (giri[materiale] ?? -1) + 1, colori = M.c[g % M.c.length].map(n => TINTE[n]), come = motivo++ % 3, base = g * 0.7;
-  const spicchio = (x, z) => { const a = Math.atan2(z, x) / 6.2832 + 4 + base, q = come === 0 ? (a + 1.43 * Math.hypot(x, z) / 0.066) * 3 : come === 1 ? (x * 0.8 + z * 0.6 + 0.2) / 0.0145 : a * 6; return [...colori[Math.floor(q) % 3], M.w]; };
-  const P = sim.L.passo, l = [], dove = piatto ? (x, y, z) => (x * x + z * z) / 0.0022 + ((y - 0.011) / 0.036) ** 2 < 1 : (x, y, z) => Math.hypot(x, y - CY, z) < CIOTOLA.R - 0.0015;
-  for (let x = -0.08; x < 0.08; x += P) for (let z = -0.08; z < 0.08; z += P) for (let y = 0.0115; y < 0.047; y += P) if (dove(x, y, z)) l.push({ x: x + (Math.random() - 0.5) * P * 0.5, y, z: z + (Math.random() - 0.5) * P * 0.5, chim: 1, col: spicchio(x, z) });
-  versato += sim.aggiungi(l); if (M.w > 0.5) bianco = versato;
-  if (M.brilli) { for (const [x, z] of [[-0.03, 0], [0.03, 0], [0, 0.03], [0, -0.03], [0, 0]]) sim.brillantini(x, 0.028, z, 0.06, 1, 0.16); nBrilli = 60; }
+const dentroBase = (x, y, z) => piatto ? Math.hypot(x, z) < PIANO.r - 0.003 && y > PIANO.y + 0.001 : y > CIOTOLA.orlo ? Math.hypot(x, z) < 0.078 : Math.hypot(x, y - CY, z) < CIOTOLA.R - 0.0015;
+// La ricetta di una particella: colori della volta, dose, composizione e, per l'argento, qualche brillantino.
+function ingrediente(k) { const M = MATERIALI[k], g = giri[k] = (giri[k] ?? -1) + 1, col = M.c[g % M.c.length].map(n => [...TINTE[n], M.w]); return (x, y, z, c) => ({ x, y, z, chim: M.d, col: col[c], pasta: M.p, brillo: M.brilli && Math.random() < 0.16 * (sim.L.passo / 0.0023) ** 3 ? 1 : 0 }); }
+function pronto(k = materiale) {
+  const come = ['Neve', 'Nuvola'].includes(k) ? 'palle' : ['treccia', 'tratti', 'palle'][motivo++ % 3];
+  sim.aggiungi(particelle(cumulo(come, piatto), sim.L.passo, dentroBase, ingrediente(k))); if (MATERIALI[k].brilli) nBrilli += 60; insieme = { q: { [k]: 1 }, media: MATERIALI[k].p, n: 1 };
 }
+const PORZIONE = 50e-6, quante = () => PORZIONE / sim.L.passo ** 3, posti = () => sim.max - sim.n + (sim.liberi || 0);
+function aggiungiMateriale(k) {
+  materiale = k; if (!A_MANO.includes(attrezzo)) segna(ultimaMano); apriScheda('materiali');
+  if (!coda.length && occupate() < 40) { pronto(k); suonaArrivo(k, 0); avvisa(`${k}. ${MATERIALI[k].t}.`, 3); return; }
+  if (coda.length > 2) return; coda.push({ k, t: 0 }); avvisa(posti() < quante() * coda.length ? `Tolgo una cucchiaiata e aggiungo: ${k.toLowerCase()}.` : `Aggiungo: ${k.toLowerCase()}. Impasta per unirli.`, 3.5);
+}
+const suonaArrivo = (k, x) => audio.di('raffica', MATERIALI[k].g || 'premere', { forza: 0.7, durata: 0.8, pan: x * 6, colore: MATERIALI[k].v || 'lucido' });
+let giroAggiunte = 0;
+function aggiunte(dt) {
+  const q = coda[0]; if (!q || cucchiaio) return;
+  if (!q.via) {
+    if (sim.inViaggio) return;
+    if (posti() < quante() * 0.92 && (q.prove = (q.prove || 0) + 1) < 4) { cucchiaio = { t: 0, giro: giroAggiunte * 2.1 }; return; }
+    const a = giroAggiunte++ * 2.4, R = 0.020; q.via = 1; q.x = Math.cos(a) * R; q.z = Math.sin(a) * R; q.fai = ingrediente(q.k); q.resta = Math.min(posti(), quante());
+    if (MATERIALI[q.k].brilli) nBrilli += 25;
+    if (MATERIALI[q.k].forma !== 'colata') { let su = 0.02; for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) su = Math.max(su, suSlime(q.x + i * 0.018, q.z + j * 0.018)); const l = particelle(porzione(MATERIALI[q.k].forma, q.x, Math.min(0.112, su + 0.024), q.z), sim.L.passo, dentroBase, q.fai).map(p => ({ ...p, vy: -0.35 })); sim.aggiungi(l); q.resta = 0; }
+  }
+  q.t += dt;
+  if (q.resta > 0) { q.resta -= versa(dt, { x: q.x + 0.008 * Math.cos(q.t * 9), z: q.z + 0.008 * Math.sin(q.t * 9) }, q.fai); if (q.resta <= 0) q.t = 0; return; }
+  if (!q.suono && q.t > 0.12) { q.suono = 1; suonaArrivo(q.k, q.x); }
+  if (q.t > 0.55) coda.shift();
+}
+// Ciotola piena: un cucchiaio porta via un po' di quello che c'è, e quelle particelle diventano il materiale nuovo.
+function muoviCucchiaio(dt, u) {
+  const c = cucchiaio; if (c.dito === undefined) { const i = primoLibero(); if (i < 0) return; c.dito = i; const R = piatto ? 0.030 : 0.040; c.x0 = Math.cos(c.giro) * R; c.z0 = Math.sin(c.giro) * R; c.y0 = Math.max(0.030, suSlime(c.x0, c.z0) - 0.008); c.p = { x: c.x0 * 1.3, y: 0.128, z: c.z0 * 1.3 }; }
+  c.t += dt; const p = c.p, f = c.t < 0.32 ? [c.x0, c.y0, c.z0] : [c.x0 * 1.5, 0.30, c.z0 * 1.5], giu = c.t < 0.32, k = giu ? Math.min(1, dt / Math.max(dt, 0.32 - c.t + dt)) : 0, vy = giu ? (f[1] - p.y) * k / dt : Math.min(0.42, (c.t - 0.32) * 1.1);
+  const v = giu ? [(f[0] - p.x) * k / dt, vy, (f[2] - p.z) * k / dt] : [(f[0] - p.x) * 1.2, vy, (f[2] - p.z) * 1.2];
+  if (!giu && !c.presa) { c.presa = 1; audio.di('raffica', 'premere', { forza: 0.8, pan: p.x * 6, colore: tono(p) }); } else if (c.presa === 1 && c.t > 0.5) { c.presa = 2; audio.di('raffica', 'tirare', { forza: 0.8, durata: 0.8, pan: p.x * 6, colore: tono(p) }); }
+  if (p.y < 0.134 || giu) u[c.dito] = { x: p.x, y: p.y, z: p.z, r: 0.027, vx: v[0], vy: v[1], vz: v[2], modo: giu ? 0 : c.preso ? 2 : 3 }; if (!giu) c.preso = 1;
+  scena.oggetti = [['cucchiaio', posa([p.x, p.y + 0.006, p.z], [0, 1, 0], -Math.atan2(p.z, p.x))]];
+  c.mosso = () => { p.x += v[0] * dt; p.y += v[1] * dt; p.z += v[2] * dt; if (p.y > 0.119 && !giu && !c.tolto) { c.tolto = 1; sim.togli(c.dito); audio.di('raffica', 'strappo', { forza: 0.5, pan: p.x * 6 }); } if (p.y > 0.24) { cucchiaio = null; scena.oggetti = []; } };
+}
+function svuota() { azzera(); avvisa(piatto ? 'Piano vuoto.' : 'Ciotola vuota.', 3); audio.di('raffica', 'aria', { forza: 0.5 }); }
 function lascia(p) { // una goccia o una perlina ogni tanto, finché si tiene premuto
   const x = p.x + (Math.random() - 0.5) * 0.012, z = p.z + (Math.random() - 0.5) * 0.012, l = Math.hypot(x, z), k = l > 0.066 ? 0.066 / l : 1;
   if (attrezzo === 'perline') {
@@ -103,9 +129,9 @@ function cadute(dt) {
 // ---- gesti. Ogni puntatore ha un dito con posizione vera nella ciotola.
 const piano = (px, py, y) => { const { o, d } = scena.raggio(px, py), t = (y - o[1]) / d[1]; return { x: o[0] + d[0] * t, z: o[2] + d[2] * t }; };
 const dentro = (p, m = 0.074) => { const l = Math.hypot(p.x, p.z); if (l > m) { p.x *= m / l; p.z *= m / l; } return p; };
-const primoLibero = () => { for (let i = 0; i < 4; i++) if (![...punti.values()].some(p => p.dito === i)) return i; return -1; };
+const primoLibero = () => { for (let i = 0; i < 4; i++) if (!(cucchiaio?.dito === i) && ![...punti.values()].some(p => p.dito === i)) return i; return -1; };
 function giu(id, px, py) {
-  if (!giocando || punti.size > 3 || punti.size && ['impasta', 'spalma'].includes(attrezzo)) return;
+  if (!giocando || punti.size > (cucchiaio ? 2 : 3) || cucchiaio && attrezzo === 'impasta' || punti.size && ['impasta', 'spalma'].includes(attrezzo)) return;
   const b = bollaSotto(px, py); if (b >= 0) { scoppia(b, 1); }
   const t = scena.tocco(px, py); if (!t) return;
   const p = { id, dito: primoLibero(), px, py, x0: t.x, z0: t.z, sy: t.y, slime: t.slime, d: t.d, t: 0, x: t.x, y: t.y + 0.012, z: t.z, vx: 0, vy: 0, vz: 0, vel: 0, modo: attrezzo, preso: false };
@@ -115,16 +141,18 @@ function giu(id, px, py) {
 function muovi(id, px, py) { const p = punti.get(id); if (p) { p.px = px; p.py = py; } }
 function su(id) {
   const p = punti.get(id); if (!p) return; punti.delete(id);
-  if (p.preso) { fili.lascia(p.id); if (p.modo === 'piega') { audio.di('raffica', 'premere', { forza: 0.8, durata: 1.2, pan: p.x * 6, colore: tono() }); } }
-  else if (p.toccato) audio.di('raffica', MATERIALI[materiale].g || (p.modo === 'impasta' ? 'impastare' : 'tirare'), { forza: 0.5 + 0.3 * collosita(), durata: 0.7, pan: p.x * 6, colore: tono() });
+  if (p.preso) { fili.lascia(p.id); if (p.modo === 'piega') { audio.di('raffica', 'premere', { forza: 0.8, durata: 1.2, pan: p.x * 6, colore: tono(p) }); } }
+  else if (p.toccato) audio.di('raffica', quale(p).g || (p.modo === 'impasta' ? 'impastare' : 'tirare'), { forza: 0.5 + 0.3 * collosita(), durata: 0.7, pan: p.x * 6, colore: tono(p) });
 }
 const collosita = () => { const d = stat.dose || 0; return d < 0.15 ? 0.7 : d < 0.7 ? 1 : d < 1.4 ? 0.55 : 0.2; };
-const tono = () => MATERIALI[materiale].v || (bianco > versato * 0.5 ? 'pasta' : 'lucido');
+// Che cosa c'è sotto il dito: ogni suono pesca tra i materiali secondo quanto ce n'è lì.
+const sotto = p => scena.impastoIn(p.x, p.y, p.z) || scena.impastoIn(p.x, p.y - 0.012, p.z) || [...insieme.media, 0.3], quale = p => MATERIALI[aCaso(quote(sotto(p)))];
+const tono = p => { const m = sotto(p); return MATERIALI[aCaso(quote(m))].v || (m[4] > 0.5 ? 'pasta' : 'lucido'); };
 const fondo = (x, z, r) => piatto ? PIANO.y + r + 0.001 : CY - Math.sqrt(Math.max(1e-6, (CIOTOLA.R - r - 0.0015) ** 2 - x * x - z * z));
 const verso = (p, X, Y, Z, dt, max) => { let vx = (X - p.x) / dt, vy = (Y - p.y) / dt, vz = (Z - p.z) / dt; const l = Math.hypot(vx, vy, vz), k = l > max ? max / l : 1, a = 1 - Math.exp(-dt * 30); p.vx += (vx * k - p.vx) * a; p.vy += (vy * k - p.vy) * a; p.vz += (vz * k - p.vz) * a; };
 // Mano intera: tre dita e un pollice si chiudono sulla massa, la strizzano, si alzano e ruotano di un poco.
 function mano(p, dt, u) {
-  const q = dentro(piano(p.px, p.py, p.sy), piatto ? 0.055 : 0.042); p.x += (q.x - p.x) * Math.min(1, dt * 9); p.z += (q.z - p.z) * Math.min(1, dt * 9); p.fase = (p.fase ?? 0) + dt * 0.95; p.vel = 0;
+  const q = dentro(piano(p.px, p.py, p.sy), piatto ? 0.058 : 0.054); p.x += (q.x - p.x) * Math.min(1, dt * 9); p.z += (q.z - p.z) * Math.min(1, dt * 9); p.fase = (p.fase ?? 0) + dt * 0.95; p.vel = 0;
   const giro = Math.floor(p.fase), f = p.fase - giro, k = f < 0.55 ? 0.5 - 0.5 * Math.cos(Math.PI * f / 0.55) : 0.5 + 0.5 * Math.cos(Math.PI * (f - 0.55) / 0.45), sale = f < 0.55 ? 1 - Math.min(1, f / 0.22) : (f - 0.55) / 0.45, R = 0.036 - 0.023 * k;
   p.h ||= [0, 1, 2, 3].map(() => ({ x: p.x, y: p.sy + 0.03, z: p.z, vx: 0, vy: 0, vz: 0 }));
   p.h.forEach((h, i) => {
@@ -168,6 +196,7 @@ function dita(dt) {
     u[p.dito] = { x: p.x, y: p.y, z: p.z, r, vx: p.vx, vy: p.vy, vz: p.vz, modo };
     p.mosso = () => { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.nuovo = false; };
   }
+  if (cucchiaio) muoviCucchiaio(dt, u);
   for (let i = 0; i < 4; i++) u[i] ||= { x: 0, y: -1, z: 0, r: 0.001, vx: 0, vy: 0, vz: 0, modo: 0 };
   return u;
 }
@@ -195,22 +224,22 @@ function ariaChiusa(dt) {
 // ---- suoni dagli eventi della simulazione
 let quieteStrappi = 0, suonoPerle = {};
 function suona(dt, r) {
-  const s = r.stat, nP = sim.m - BOLLE, col = tono();
+  const s = r.stat, nP = sim.m - BOLLE;
   for (const p of punti.values()) {
-    const f = p.modo === 'impasta' ? s.dita.reduce((a, b) => a + b, 0) : s.dita[p.dito] || 0, tocca = ['tira', 'piega'].includes(p.modo) ? p.preso : f > 1.5, pan = p.x * 6;
+    const f = p.modo === 'impasta' ? s.dita.reduce((a, b) => a + b, 0) : s.dita[p.dito] || 0, tocca = ['tira', 'piega'].includes(p.modo) ? p.preso : f > 1.5, pan = p.x * 6, col = tocca || p.toccato ? tono(p) : 'lucido';
     if (tocca && !p.toccato) { p.toccato = true; if (p.modo === 'impasta' || p.modo === 'spalma') audio.di('raffica', 'palmo', { forza: 0.8, pan }); else audio.di('raffica', 'premere', { forza: 0.55 + Math.min(0.6, p.vel), pan, colore: col }); if (nP > 60) audio.di('raffica', suonoPerle.schiuma > nP / 2 ? 'polistirolo' : 'perline', { forza: Math.min(1, nP / 500), durata: 0.6, pan }); }
-    if (!p.toccato) continue;
+    if (!p.toccato) continue; const chi = quale(p);
     const v = p.vel, q = p.modo === 'premi' ? 1 : 0.75;
     if (nBrilli && v > 0.02) audio.di('getto', 'b' + p.dito, { colore: 'brilli', ritmo: Math.min(150, nBrilli * 0.12 * Math.min(1, v * 5)), forza: Math.min(0.2, 0.05 + v * 0.35), pan, pausa: 0.05, vita: 0.12 });
-    if (p.modo === 'spalma') { audio.di('getto', 'd' + p.dito, { colore: Math.random() < 0.5 && MATERIALI[materiale].v || 'spalmo', ritmo: f < 1 || v < 0.012 ? 0 : Math.min(420, 60 + v * 1500), forza: Math.min(0.36, 0.08 + v * 0.9), pan, pausa: 0.03, taglio: 0.4 + Math.min(0.6, v * 2.5), vita: 0.12 }); continue; }
+    if (p.modo === 'spalma') { audio.di('getto', 'd' + p.dito, { colore: Math.random() < 0.5 && chi.v || 'spalmo', ritmo: f < 1 || v < 0.012 ? 0 : Math.min(420, 60 + v * 1500), forza: Math.min(0.36, 0.08 + v * 0.9), pan, pausa: 0.03, taglio: 0.4 + Math.min(0.6, v * 2.5), vita: 0.12 }); continue; }
     if (p.modo === 'impasta') { // una presa: il palmo si posa, le dita stringono, la massa si stacca
-      const t = p.apre ? 2 : p.stretta > 0.3 ? 1 : 0; if (t !== p.tempo && f > 0.5) { if (t === 1) audio.di('raffica', MATERIALI[materiale].g || 'impastare', { forza: 0.75 + 0.35 * Math.random(), durata: 0.8 + 0.7 * Math.random(), pan }); else if (t === 2) audio.di('raffica', 'tirare', { forza: 0.4 + 0.6 * collosita(), pan, colore: MATERIALI[materiale].v || (Math.random() < 0.5 ? 'pasta' : 'impasto') }); else audio.di('raffica', 'palmo', { forza: 0.5 + 0.4 * Math.random(), pan }); } p.tempo = t;
-      audio.di('getto', 'd0', { colore: MATERIALI[materiale].v || 'impasto', ritmo: f < 0.5 ? 0 : 40 + 160 * p.stretta, forza: 0.1 + 0.14 * p.stretta, pan, pausa: 0.14, vita: 0.12 }); continue;
+      const t = p.apre ? 2 : p.stretta > 0.3 ? 1 : 0; if (t !== p.tempo && f > 0.5) { if (t === 1) audio.di('raffica', chi.g || 'impastare', { forza: 0.75 + 0.35 * Math.random(), durata: 0.8 + 0.7 * Math.random(), pan }); else if (t === 2) audio.di('raffica', 'tirare', { forza: 0.4 + 0.6 * collosita(), pan, colore: chi.v || (Math.random() < 0.5 ? 'pasta' : 'impasto') }); else audio.di('raffica', 'palmo', { forza: 0.5 + 0.4 * Math.random(), pan }); } p.tempo = t;
+      audio.di('getto', 'd0', { colore: chi.v || 'impasto', ritmo: f < 0.5 ? 0 : 40 + 160 * p.stretta, forza: 0.1 + 0.14 * p.stretta, pan, pausa: 0.14, vita: 0.12 }); continue;
     }
-    audio.di('getto', 'd' + p.dito, { colore: p.modo === 'tira' && !MATERIALI[materiale].v ? 'pasta' : col, ritmo: v < 0.012 ? 0 : Math.min(260, 30 + v * 620) * q, forza: Math.min(0.42, 0.1 + v * 0.7) * (0.6 + 0.5 * collosita()), pan, pausa: 0.09 + 0.1 / (1 + v * 12), taglio: 0.5 + Math.min(0.5, v * 1.6), vita: 0.12 });
+    audio.di('getto', 'd' + p.dito, { colore: p.modo === 'tira' && !chi.v ? 'pasta' : col, ritmo: v < 0.012 ? 0 : Math.min(260, 30 + v * 620) * q, forza: Math.min(0.42, 0.1 + v * 0.7) * (0.6 + 0.5 * collosita()), pan, pausa: 0.09 + 0.1 / (1 + v * 12), taglio: 0.5 + Math.min(0.5, v * 1.6), vita: 0.12 });
   }
   if (nP > 0 && s.urti > 0) { const m = Math.min(1, s.forzaUrti * 5); audio.di('getto', 'perline', { colore: Object.entries(suonoPerle).sort((a, b) => b[1] - a[1])[0]?.[0] || 'perline', ritmo: Math.min(190, s.urti * 2.4 * (0.4 + m)), forza: 0.12 + 0.36 * m, pan: s.xUrti * 6, pausa: 0.05, vita: 0.1 }); }
-  quieteStrappi -= dt; if (s.strappi > 25 * (sim.n / 46000) && quieteStrappi < 0) { quieteStrappi = 0.11; audio.di('raffica', 'strappo', { forza: Math.min(1, 0.25 + s.strappi / 900), pan: s.xStrappo * 6 }); }
+  quieteStrappi -= dt; if (s.strappi > 25 * (occupate() / 46000) && quieteStrappi < 0) { quieteStrappi = 0.11; audio.di('raffica', 'strappo', { forza: Math.min(1, 0.25 + s.strappi / 900), pan: s.xStrappo * 6 }); }
   const capi = new Map(); for (const p of punti.values()) if (p.preso && p.modo === 'tira') capi.set(p.id, { x: p.x, y: p.y, z: p.z, r: p.r });
   const suolo = (x, z, y) => { let j = y - 0.004, aria = false; for (; j > 0.009; j -= 0.0014) { const pieno = scena.densita(x, j, z) > scena.iso; if (!pieno) aria = true; else if (aria) return j; } return aria ? 0.01 : y - 0.012; };
   for (const f of fili.passo(dt, capi, suolo, s.dose || 0, sim.carica)) audio.di('raffica', 'strappo', { forza: 0.3 + 0.7 * f.forza, durata: f.principale ? 1 : 0.5, pan: f.x * 6 });
@@ -222,9 +251,9 @@ async function nuovaSim(come) {
   sim?.distruggi(); sim = null;
   if (come !== 'cpu') { try { sim = await SimGPU.crea(come === 'auto' ? (matchMedia('(pointer:coarse)').matches ? 'medio' : 'alto') : come); } catch (e) { console.warn('WebGPU non utilizzabile: ' + e.message); } }
   sim ||= new SimCPUPagina(); sim.alPerso = () => { avvisa('La scheda grafica si è fermata. Riparto.'); nuovaSim('cpu').then(pronto); };
-  sim.piatto = scena.piatto = piatto; azzera(); $('#motore').textContent = `Pastrocchio 0.2.1 · simulazione: ${sim.nome}, dettaglio ${sim.livello}`;
+  sim.piatto = scena.piatto = piatto; azzera(); $('#motore').textContent = `Pastrocchio 0.2.2 · simulazione: ${sim.nome}, dettaglio ${sim.livello}`;
 }
-function azzera() { const M = MATERIALI[materiale]; sim.fisica = M.f; scena.mat = M.a; scena.mat2 = M.b; sim.vuota(); fili.vuota(); scena.nFili = 0; bolle = []; gocce.length = 0; punti.clear(); bianco = versato = volPerle = nBrilli = 0; suonoPerle = {}; stat = {}; ultimaTasca = 0; }
+function azzera() { coda = []; cucchiaio = null; scena.oggetti = []; insieme = { q: {}, media: [0, 0, 0, 0], n: 0 }; sim.vuota(); fili.vuota(); scena.nFili = 0; bolle = []; gocce.length = 0; punti.clear(); volPerle = nBrilli = 0; suonoPerle = {}; stat = {}; ultimaTasca = 0; }
 const unPasso = dt => new Promise(ok => { const d = dita(dt), vai = () => sim.passo(dt, d, r => { scena.carica(r); stat = r.stat; ok(); }) || setTimeout(vai, 1); vai(); });
 
 let accumulo = 0;
@@ -232,22 +261,24 @@ function fotogramma(dt, ora, ms) {
   turno++; if (!sim || !scena.vol) return;
   accumulo = Math.min(accumulo + dt, { alto: 1 / 45, medio: 1 / 45, basso: 1 / 30, cpu: 1 / 24 }[sim.livello]);
   if (!inProva && accumulo >= 1 / 130) {
-    const h = accumulo, volB = volPerle, volS = sim.n * sim.L.passo ** 3;
+    const h = accumulo, volB = volPerle, volS = occupate() * sim.L.passo ** 3;
     sim.carica = Math.min(0.45, sim.L.peso * volB / (volB + volS + 1e-7)); sim.colla = 0.15 + collosita(); sim.scambio = 0.004 + 0.04 * Math.min(1, (stat.moto || 0) / 3); sim.spinta = (stat.dose || 0) < 0.5 ? 0.004 + 0.2 * (stat.dose || 0) ** 2 : 0.4;
-    const d = dita(h);
-    if (sim.passo(h, d, r => { scena.carica(r); stat = r.stat; suona(r.dt, r); ariaChiusa(r.dt); })) { accumulo = 0; for (const p of punti.values()) p.mosso?.(); }
-    if (giocando) for (const p of punti.values()) { if (p.modo === 'colla') { const q = dentro(piano(p.px, p.py, 0.03), 0.055); versa(h, q, colla === 'Bianca'); } else if (VERSATI.includes(p.modo)) { p.rit = (p.rit || 0) - h; if (p.rit <= 0) { p.rit = p.modo === 'pigmento' ? 0.16 : p.modo === 'perline' ? (PERLINE[perle].r > 0.005 ? 0.3 : 0.045) : 0.13; lascia(dentro(piano(p.px, p.py, 0.035), 0.066)); } } }
-    cadute(h);
+    const d = dita(h), pugno = [...punti.values()].find(p => p.modo === 'impasta' && p.toccato);
+    sim.pugno = pugno ? scena.impastoIn(pugno.x, Math.max(0.022, pugno.y - 0.012), pugno.z, 0.016)?.slice(0, 4) : null;
+    if (sim.passo(h, d, r => { scena.carica(r); stat = r.stat; suona(r.dt, r); ariaChiusa(r.dt); })) { accumulo = 0; for (const p of punti.values()) p.mosso?.(); cucchiaio?.mosso?.(); }
+    if (giocando) for (const p of punti.values()) { if (p.modo === 'colla') { const q = dentro(piano(p.px, p.py, 0.03), 0.055); versa(h, q); } else if (VERSATI.includes(p.modo)) { p.rit = (p.rit || 0) - h; if (p.rit <= 0) { p.rit = p.modo === 'pigmento' ? 0.16 : p.modo === 'perline' ? (PERLINE[perle].r > 0.005 ? 0.3 : 0.045) : 0.13; lascia(dentro(piano(p.px, p.py, 0.035), 0.066)); } } }
+    cadute(h); aggiunte(h);
   }
   const pala = [...punti.values()].some(p => p.modo === 'spalma'); scena.palaOn += ((pala ? 1 : 0) - scena.palaOn) * Math.min(1, dt * 14); if (scena.palaOn < 0.01) scena.palaOn = 0;
   scena.disegna(ora / 1000, ms);
   if (tasti.size || conTasti) tastiera(dt);
   if (ora > fineAvviso && fineAvviso) { $('#avviso').style.opacity = 0; fineAvviso = 0; setTimeout(() => { if (!fineAvviso) $('#avviso').textContent = ''; }, 400); }
+  if (turno % 15 === 0) { insieme = contenuto(scena); sim.attrito = attritoDi(insieme.media[0], insieme.media[1]); }
   if (giocando && turno % 15 === 0) { const [a, b] = descrivi(), s = $('#stato'); if (s.dataset.t !== a) { s.dataset.t = a; s.children[0].textContent = a; s.children[1].textContent = b; if (a === 'Slime' && detto.partita === 'colla') unaVolta('fatto', 'Ecco lo slime. Ora tiralo piano.'); } }
 }
 
 // ---- comandi a schermo
-const SCHEDE = { mani: A_MANO, ricetta: ['colla', 'attivatore', 'pigmento'] };
+const SCHEDE = { mani: A_MANO, ricetta: ['colla', 'attivatore', 'pigmento', 'svuota'], materiali: ['svuota'] };
 const css = v => `rgb(${v.map(x => Math.round(255 * Math.min(1, x))).join(' ')})`, giro = c => c.length > 1 ? `conic-gradient(${c.map((v, i) => `${css(v)} ${i / c.length * 100}% ${(i + 1) / c.length * 100}%`).join(',')})` : css(c[0]), dipinto = c => css(c.map(x => Math.exp(-x * 2) ** 0.75));
 let scheda = 'mani';
 // Una riga di scelte: [nome, sfondo, misura, è quella attiva, che cosa fa].
@@ -259,21 +290,20 @@ function scelte(l) {
 function apriScheda(n) {
   scheda = n; document.querySelectorAll('#schede button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === n));
   const l = SCHEDE[n]; $('#barra').hidden = !l; document.querySelectorAll('#barra button').forEach(b => { b.hidden = !l?.includes(b.dataset.a); });
-  if (n === 'materiali') scelte(Object.entries(MATERIALI).map(([k, m]) => [k, m.a[1] ? 'conic-gradient(#2b3f9c,#1f8f8a,#7a3fae,#2f7fd0,#2b3f9c)' : m.a[0] ? BRILLI[k][1] : giro(m.c[0].map(t => TINTE[t].map(x => Math.exp(-x * 1.6)))), 0, k === materiale, () => nuovoMateriale(k)]));
+  if (n === 'materiali') scelte(Object.entries(MATERIALI).map(([k, m]) => [k, m.p[3] ? 'conic-gradient(#2b3f9c,#1f8f8a,#7a3fae,#2f7fd0,#2b3f9c)' : m.p[2] ? BRILLI[k][1] : giro(m.c[0].map(t => TINTE[t].map(x => Math.exp(-x * 1.6)))), 0, k === materiale, () => aggiungiMateriale(k)]));
   else if (n === 'decorazioni') scelte([...Object.entries(PERLINE).map(([k, p]) => [k, giro(p.c), Math.min(30, Math.round(p.r * 8000 + 6)), attrezzo === 'perline' && k === perle, () => { perle = k; scegli('perline'); }]), ...Object.entries(BRILLI).map(([k, b]) => [k, b[1], 0, attrezzo === 'brilli' && k === brillo, () => { brillo = k; scegli('brilli'); }])]);
   else if (attrezzo === 'pigmento') scelte(Object.entries(PIGMENTI).map(([k, c]) => [k, dipinto(c), 0, k === pigmento, () => { pigmento = k; scegli('pigmento'); }]));
   else if (attrezzo === 'colla') scelte(Object.entries(COLLE).map(([k, c]) => [k, c, 0, k === colla, () => { colla = k; scegli('colla'); }]));
   else scelte(null);
 }
-function nuovoMateriale(k) { materiale = k; azzera(); pronto(); if (!A_MANO.includes(attrezzo)) segna('premi'); apriScheda('materiali'); avvisa(MATERIALI[k].t + '.', 3); }
 let ultimaMano = 'premi';
 function segna(a) { attrezzo = a; if (A_MANO.includes(a)) ultimaMano = a; document.querySelectorAll('#barra button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === a)); }
 function scegli(a) {
   segna(a); apriScheda(a === 'perline' || a === 'brilli' ? 'decorazioni' : SCHEDE.ricetta.includes(a) ? 'ricetta' : 'mani');
   if (a === 'colla' || VERSATI.includes(a)) unaVolta('versa', 'Tieni premuto per versare.');
 }
-document.querySelectorAll('#schede button').forEach(b => { b.onclick = () => { const n = b.dataset.s; if (SCHEDE[n] && !SCHEDE[n].includes(attrezzo)) scegli(n === 'mani' ? ultimaMano : 'colla'); else if (n === 'decorazioni' && !['perline', 'brilli'].includes(attrezzo)) scegli('perline'); else apriScheda(n); }; });
-document.querySelectorAll('#barra button').forEach(b => { b.onclick = () => scegli(b.dataset.a); });
+document.querySelectorAll('#schede button').forEach(b => { b.onclick = () => { const n = b.dataset.s; if (n !== 'materiali' && SCHEDE[n] && !SCHEDE[n].includes(attrezzo)) scegli(n === 'mani' ? ultimaMano : 'colla'); else if (n === 'decorazioni' && !['perline', 'brilli'].includes(attrezzo)) scegli('perline'); else apriScheda(n); }; });
+document.querySelectorAll('#barra button').forEach(b => { b.onclick = () => b.dataset.a === 'svuota' ? svuota() : scegli(b.dataset.a); });
 tela.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); try { tela.setPointerCapture(e.pointerId); } catch { /* puntatore già finito */ } finisciTasti(); giu(e.pointerId, e.clientX, e.clientY); });
 tela.addEventListener('pointermove', e => muovi(e.pointerId, e.clientX, e.clientY));
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) tela.addEventListener(t, e => su(e.pointerId));
@@ -301,8 +331,11 @@ function ricomincia() { azzera(); detto = { versa: 1 }; detto.partita = 'colla';
 
 // ---- ciotola o piano di lavoro
 function scriviBase() { $('#b-base').textContent = piatto ? 'Ciotola' : 'Piano'; $('#b-base').setAttribute('aria-label', piatto ? 'Passa alla ciotola' : 'Passa al piano di lavoro'); }
-function base(p) { piatto = p; sim.piatto = scena.piatto = p; scriviBase(); azzera(); }
-function cambiaBase() { if (!giocando) return; base(!piatto); pronto(); scegli(piatto ? 'spalma' : 'premi'); avvisa(piatto ? 'Trascina la spatola per spalmare.' : 'Slime nuovo nella ciotola.'); }
+function base(p) { piatto = p; sim.piatto = scena.piatto = p; scriviBase(); }
+function cambiaBase() { if (!giocando) return; for (const k of [...punti.keys()]) su(k);
+  // La massa e le decorazioni passano da una parte all'altra.
+  base(!piatto); if (!piatto) { sim.travasa(); const c = scena.corpi; for (let i = 0; i < scena.nCorpi; i++) { const o = i * 8, r = c[o + 3]; if (!(r > 0)) continue; const l = Math.hypot(c[o], c[o + 2]), s = Math.min(l, 0.066 * (1 - Math.exp(-l / 0.05))), k = s / Math.max(l, 1e-5); sim.bolla(i, c[o] * k, Math.min(0.12, c[o + 1] + CY - Math.sqrt(CIOTOLA.R ** 2 - s * s) - PIANO.y + r * 0.3), c[o + 2] * k, r); } }
+  audio.di('raffica', 'palmo', { forza: 0.9 }); scegli(piatto ? 'spalma' : 'premi'); avvisa(piatto ? 'Trascina la spatola per spalmare.' : 'Tutto nella ciotola.'); }
 $('#b-base').onclick = cambiaBase;
 
 // ---- finestre
@@ -341,9 +374,9 @@ async function avvia() {
   $('#carico').textContent = 'Un laboratorio di slime. Impasta, tira, buca le bolle e ascolta.'; $('#pronto').hidden = $('#alpiano').hidden = $('#dacolla').hidden = false; $('#pronto').focus({ preventScroll: true });
 }
 function comincia(come) { audio.accendi(); $('#inizio').hidden = true; $('footer').hidden = $('#stato').hidden = $('#b-base').hidden = false; giocando = true; scriviBase(); detto.partita = come; if (come === 'colla') { azzera(); detto.versa = 1; scegli('colla'); avvisa('Tieni premuto sulla ciotola per versare la colla.', 6); } else if (come === 'piano') { scegli('spalma'); avvisa('Trascina la spatola per spalmare.', 6); } else avvisa('Premi e trascina. Con due dita tiri.', 6); }
-$('#pronto').onclick = () => comincia('pronto'); $('#alpiano').onclick = () => { base(true); pronto(); comincia('piano'); }; $('#dacolla').onclick = () => comincia('colla');
+$('#pronto').onclick = () => comincia('pronto'); $('#alpiano').onclick = () => { base(true); azzera(); pronto(); comincia('piano'); }; $('#dacolla').onclick = () => comincia('colla');
 $('#schede').hidden = false;
 comandi({ dove: 'header', nascondi: 'header,footer,#stato,#avviso,#mira', attivo: () => giocando });
 // Per le prove automatiche.
-window.pastrocchio = { get sim() { return sim; }, get scena() { return scena; }, get stat() { return stat; }, get simMs() { return simMs; }, get bolle() { return bolle.filter(Boolean).length; }, fili, audio, punti, gonfia, scoppia, scegli, apriScheda, nuovoMateriale, MATERIALI, LIVELLI };
+window.pastrocchio = { get sim() { return sim; }, get scena() { return scena; }, get stat() { return stat; }, get simMs() { return simMs; }, get bolle() { return bolle.filter(Boolean).length; }, fili, audio, punti, gonfia, scoppia, scegli, apriScheda, aggiungiMateriale, svuota, get insieme() { return insieme; }, get coda() { return coda.length; }, get cucchiaio() { return cucchiaio; }, occupate, MATERIALI, LIVELLI };
 avvia().catch(e => { console.error(e); $('#carico').textContent = 'Qualcosa non è partito: ' + e.message; });

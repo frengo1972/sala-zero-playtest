@@ -6,6 +6,8 @@ export const DITA = 4, BOLLE = 32;                  // le prime BOLLE voci dell'
 export const RAGGIO_PERLINA = 0.0024;
 export const PIANO = { y: 0.009, r: 0.0885 };          // superficie piana: quota e raggio utile
 export const PALA = { mezza: 0.031, r: 0.006, alta: 0.03 }; // spatola: mezza larghezza, raggio del bordo, altezza
+export const VASCA = { x: 0.070, z: 0.050, y: 0.009, alta: 0.027 }; // vaschetta: mezze misure interne, fondo e orlo
+export const PASSO_GRIGLIA = 0.016;                 // lato dei quadretti di griglia e stampo
 export const MAX_BRILLI = 4096;                     // brillantini e pagliuzze disegnati
 export const VOLUME_MAX = 330e-6;                   // slime, in metri cubi
 
@@ -14,14 +16,22 @@ const liscio = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x
 // G è diviso per la densità (m²/s²); tau in secondi; limite è quanto può allungarsi (traccia di b) prima di strapparsi.
 export function legge(x) {
   const s = liscio(x), d = Math.max(0, x - 1);
-  return { G: 0.012 + 0.888 * s + 1.1 * d, tau: 0.02 + 0.38 * s + 0.9 * d, limite: 60 - 38 * s - 17 * Math.min(1, d) };
+  return { G: 0.012 + 0.888 * s + 1.1 * d, tau: 0.02 + 1.08 * s + 1.4 * d, limite: 60 - 38 * s - 17 * Math.min(1, d) };
 }
 export const LEGGE_WGSL = `
-fn legge(x:f32)->vec3f{let s=smoothstep(0.,1.,x);let d=max(0.,x-1.);return vec3f(.012+.888*s+1.1*d,.02+.38*s+.9*d,60.-38.*s-17.*min(1.,d));}`;
+fn legge(x:f32)->vec3f{let s=smoothstep(0.,1.,x);let d=max(0.,x-1.);return vec3f(.012+.888*s+1.1*d,.02+1.08*s+1.4*d,60.-38.*s-17.*min(1.,d));}`;
 
-// Fisica di un materiale, rispetto allo slime: rigidezza, tempo di rilassamento, allungamento a rottura, coesione,
-// deformazione oltre cui cede e resta com'è (plastico), attrito con la superficie.
-export const FISICA = [1, 1, 1, 1, 1e6, 1];
+// Ogni particella porta quattro quantità tra 0 e 1: argilla, neve, metallo, cangiante. Mescolando si fa la media, quindi
+// metà argilla e metà slime è burroso, metà neve e metà slime è nuvola. Argilla e neve decidono la fisica.
+// Rispetto allo slime: rigidezza, tempo di rilassamento, allungamento a rottura, coesione; e 1/deformazione oltre cui
+// la pasta cede e resta com'è.
+export const FISICA_WGSL = `
+struct Fis{G:f32,tau:f32,lim:f32,coes:f32,ced:f32}
+fn fisica(m:vec2f)->Fis{let a=m.x;let n=m.y;let n2=n*n;let n3=n2*n;return Fis((1.+1.6*a+.6*a*a)*(1.-.7*n+1.2*n2),1.+24.*a+19.*n3,(1.-.2*a)*(1.-1.7*n+n2),(1.-.1*a)*(1.-.2*n-.7*n2),20.*smoothstep(.1,.5,a)+33.*n3);}`;
+const _f = [0, 0, 0, 0, 0];
+export function fisica(a, n) { const n2 = n * n, n3 = n2 * n; _f[0] = (1 + 1.6 * a + 0.6 * a * a) * (1 - 0.7 * n + 1.2 * n2); _f[1] = 1 + 24 * a + 19 * n3; _f[2] = (1 - 0.2 * a) * (1 - 1.7 * n + n2); _f[3] = (1 - 0.1 * a) * (1 - 0.2 * n - 0.7 * n2); _f[4] = 20 * liscio((a - 0.1) / 0.4) + 33 * n3; return _f; }
+// Attrito con la superficie: si usa la composizione media della ciotola.
+export const attritoDi = (a, n) => 1 + 0.4 * a + 0.4 * n ** 4;
 export const LIVELLI = {
   // peso: con meno perline disponibili ognuna carica di più, così lo slime si sbriciola in ogni dettaglio
   // maglia della simulazione, distanza tra le particelle, passo di tempo, maglia del disegno

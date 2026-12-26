@@ -35,6 +35,7 @@ const vec3 CHIAVE=vec3(${CHIAVE.map(f)});
 float sat(float x){return clamp(x,0.,1.);}
 float casuale(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float rumore(vec2 p){vec2 i=floor(p),g=fract(p);g=g*g*(3.-2.*g);return mix(mix(casuale(i),casuale(i+vec2(1.,0.)),g.x),mix(casuale(i+vec2(0.,1.)),casuale(i+vec2(1.,1.)),g.x),g.y);}
+float grana(vec3 p){float i=floor(p.z),g=p.z-i;g=g*g*(3.-2.*g);return mix(rumore(p.xy+i*17.31),rumore(p.xy+(i+1.)*17.31),g);}
 uniform sampler3D uStudio;
 // Luci dello studio lette da una mappa ottaedrica pronta: scriverle qui per esteso costava 18 s di compilazione su Windows.
 vec3 studio(vec3 d,float s){d/=abs(d.x)+abs(d.y)+abs(d.z);vec2 q=d.y>=0.?d.xz:(1.-abs(d.zx))*vec2(d.x>=0.?1.:-1.,d.z>=0.?1.:-1.);return textureLod(uStudio,vec3(q*.5+.5,(log(max(s,.015)/.015)+.5)/4.),0.).rgb;}
@@ -67,7 +68,7 @@ export const SCENA_F = LUCI + `
 in vec2 vUv;out vec4 o;
 uniform vec3 uOcchio,uDx,uSu,uAv;uniform vec2 uCampo,uPx;uniform float uTempo,uIso,uPassi,uCima,uPieno;uniform vec3 uCella;
 uniform sampler3D uDens,uCol;uniform sampler2D uSf0,uSf1;
-uniform vec4 uFA[${MAX_FILI}],uFB[${MAX_FILI}];uniform int uNF,uUno;uniform vec4 uFCol;uniform vec4 uGoccia,uGocciaT;uniform float uFm;uniform bool uPiatto;uniform vec4 uPala;uniform float uPalaOn;uniform vec4 uMat,uMat2;
+uniform vec4 uFA[${MAX_FILI}],uFB[${MAX_FILI}];uniform int uNF,uUno;uniform vec4 uFCol;uniform vec4 uGoccia,uGocciaT;uniform float uFm;uniform bool uPiatto;uniform vec4 uPala;uniform float uPalaOn;uniform sampler3D uPasta,uNato;
 const vec3 BMIN=vec3(-${f(LATO / 2)},0.,-${f(LATO / 2)}),BDIM=vec3(${f(LATO)},${f(ALTO)},${f(LATO)});
 
 float gFilo;
@@ -90,6 +91,10 @@ float rapido(vec3 p){return conFili(grezza(lungoVetro(p)),p);}
 // uUno vale sempre 1: con un limite non costante il compilatore di Windows non prova a srotolare i cicli.
 vec3 normale(vec3 p,float e){vec3 n=vec3(1e-9);for(int i=0;i<4*uUno;i++){vec3 k=vec3(float(((i+3)>>1)&1),float((i>>1)&1),float(i&1))*2.-1.;n+=k*campo(p+k*e*.75);}return -normalize(n);}
 vec4 pigmento(vec3 p){vec4 c=textureLod(uCol,(p-BMIN)/BDIM,0.);float d=grezza(p);return d>.02?c:uFCol;}
+
+// Che cosa c'è in quel punto: argilla, neve, metallo, cangiante. E il posto di nascita, a cui è attaccata la grana.
+vec4 pasta(vec3 p){return textureLod(uPasta,(p-BMIN)/BDIM,0.);}
+vec3 nato(vec3 p){vec4 c=textureLod(uNato,(p-BMIN)/BDIM,0.);return c.w>.02?c.xyz/c.w*${f(LATO)}:p;}
 
 vec2 sfera(vec3 a,vec3 d,vec3 c,float r){vec3 q=a-c;float b=dot(q,d),h=b*b-dot(q,q)+r*r;if(h<0.)return vec2(1e9,-1e9);h=sqrt(h);return vec2(-b-h,-b+h);}
 // Ombra morbida della ciotola e della massa sul piano, senza raggi: basta un disco spostato dalla luce.
@@ -166,7 +171,9 @@ void main(){
   if(dot(n,d)>-.02)n=normalize(n-d*(dot(n,d)+.03));
   vec4 pg=pigmento(p-n*.0022);
   float bianco=smoothstep(.03,.6,pg.a);
-  if(uMat.w>0.){vec3 g=p*uMat2.y;n=normalize(n+uMat.w*(vec3(rumore(g.yz+g.x*.7),rumore(g.zx+g.y*.7),rumore(g.xy+g.z*.7))-.5+.6*(vec3(rumore(g.yz*2.3),rumore(g.zx*2.3),rumore(g.xy*2.3))-.5)));}
+  vec4 pa=pasta(p-n*.0025);float A=pa.x,Nv=pa.y; // da qui l'aspetto: ruvidezza, grana, velluto
+  float ruv=.012+(.30*sat(A*1.5)*(1.-.55*pa.z)+.38*sat(Nv*1.9))*(1.-.4*pa.w),gr=min(.15,A*.22)+.92*Nv,vel=sat(max(A*(1.65-1.25*A),Nv*(3.-2.2*Nv)))*(1.-pa.z);
+  if(gr>.01){vec3 g=nato(p-n*.0015)*680.;n=normalize(n+gr*1.5*(vec3(grana(g),grana(g.yzx*1.9+31.),grana(g.zxy*1.35+67.))-.5));}
   float cosv=sat(dot(-d,n));float F=contro?0.:.032+.968*pow(1.-cosv,5.);
   // Dentro: raggio rifratto che assorbe, diffonde, incontra perline e bolle, ed esce verso il vetro.
   vec3 e=contro?d:refract(d,n,1./1.41);vec3 T=vec3(1.),L=vec3(0.);float ds=.0021,x=ds*(.35+.6*r0);
@@ -189,11 +196,11 @@ void main(){
   vec3 tin=exp(-pg.rgb*1.75);vec3 pelle=tin*mix(vec3(1.),vec3(.93,.92,.9),.5)*(ld*w*w*.76*vec3(1.,.97,.92)+occ*mix(vec3(.27,.275,.29),vec3(.33,.345,.37),n.y*.5+.5));
   float velo=bianco*.93,zl=0.;if(urto&&b1.w>.1){float z=1.-smoothstep(b1.w<.3?.0016:.0006,b1.w<.3?.0070:.0048,prof);velo*=1.-z;if(b1.w<.3)zl=z;} // ciò che affiora si vede anche nel bianco
   c=mix(fondo*T+L,pelle,velo);sfK*=(1.-velo)*(1.-F);if(zl>0.){c*=1.-.92*zl;sfK=max(sfK,exp(-pg.rgb*prof*90.)*.95*zl);}
-  float vis=occ;vec3 lu=studio(reflect(d,n),uMat.z);F*=1.-.85*uMat2.x;
-  c+=tin*uMat2.x*.22*pow(1.-cosv,2.)*(1.-zl); // velluto: i bordi si schiariscono
-  if(uMat.x>0.){float h=cosv*1.3+dot(n,vec3(.55,.1,.35))+dot(p,vec3(6.,3.,5.));vec3 a1=.5+.5*cos(6.283*(h*vec3(1.,1.,.5)+vec3(.62,.12,.0)));vec3 mt=mix(tin*sqrt(tin),mix(tin*tin,vec3(.10+.55*a1.x*a1.x,.08+.72*a1.y,.42+.55*a1.z),.8),uMat.y);
+  float vis=occ;vec3 lu=studio(reflect(d,n),ruv);F*=1.-.85*vel;
+  c+=tin*vel*.22*pow(1.-cosv,2.)*(1.-zl); // velluto: i bordi si schiariscono
+  if(pa.z>.01){float h=cosv*1.3+dot(n,vec3(.55,.1,.35))+dot(p,vec3(6.,3.,5.));vec3 a1=.5+.5*cos(6.283*(h*vec3(1.,1.,.5)+vec3(.62,.12,.0)));vec3 mt=mix(tin*sqrt(tin),mix(tin*tin,vec3(.10+.55*a1.x*a1.x,.08+.72*a1.y,.42+.55*a1.z),.8),pa.w);
    vec3 lm=lu*1.15;lm=lm/(1.+.42*max(0.,lm.g-.4)); // lampade compresse: il metallo tiene la sua tinta anche nei riflessi
-   c=mix(c,mt*(lm*(.72+.6*(1.-cosv))+.07*ld)*mix(.30,1.,vis),uMat.x*velo*(1.-zl));F*=.35;}
+   c=mix(c,mt*(lm*(.72+.6*(1.-cosv))+.07*ld)*mix(.30,1.,vis),pa.z*velo*(1.-zl));F*=1.-.65*pa.z;}
   c=c*(1.-F)+lu*F*mix(.45,1.,vis);
  }else{
   if(!uPiatto&&hi.y>0.&&hi.y<1e8&&(a+d*hi.y).y<ORLO&&(frontei||(a+d*((ORLO-a.y)/d.y)).y>0.&&length((a+d*((ORLO-a.y)/d.y)).xz)<sqrt(RI*RI-(ORLO-CYY)*(ORLO-CYY))))sfP=a+d*max(0.,min(hi.x,hi.y));else fuori=true;

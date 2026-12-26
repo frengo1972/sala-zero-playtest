@@ -1,0 +1,74 @@
+// Oggetti solidi fatti di triangoli: strumenti, vaschetta, stampo. Ogni vertice: posizione, normale, tinta e materiale
+// (1 plastica, 0,8 opaco ruvido, 0,6 perla, 0,2 metallo). Entrano nello stesso schermo di perline e brillantini.
+import { VASCA, PASSO_GRIGLIA } from './materia.js';
+const piu = (a, b, k = 1) => a.map((x, i) => x + b[i] * k), croce = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norma = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+export class Maglia {
+  constructor() { this.v = []; }
+  tri(a, b, c, na, nb, nc, t) { this.v.push(...a, ...na, ...t, ...b, ...nb, ...t, ...c, ...nc, ...t); }
+  // Tubo lungo una serie di punti, con un raggio per punto. Le estremità sono chiuse.
+  tubo(punti, raggi, t, lati = 10) {
+    const anelli = punti.map((p, i) => { const d = norma(piu(punti[Math.min(i + 1, punti.length - 1)], punti[Math.max(i - 1, 0)], -1)), u = norma(croce(d, Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), w = croce(d, u), r = Array.isArray(raggi) ? raggi[i] : raggi; return { p, d, r, n: Array.from({ length: lati + 1 }, (_, k) => { const a = k / lati * 2 * Math.PI; return u.map((x, j) => x * Math.cos(a) + w[j] * Math.sin(a)); }) }; });
+    for (let i = 0; i + 1 < anelli.length; i++) { const A = anelli[i], B = anelli[i + 1]; for (let k = 0; k < lati; k++) { const q = [[A, k], [B, k], [B, k + 1], [A, k + 1]].map(([z, j]) => [piu(z.p, z.n[j], z.r), z.n[j]]); this.tri(q[0][0], q[1][0], q[2][0], q[0][1], q[1][1], q[2][1], t); this.tri(q[0][0], q[2][0], q[3][0], q[0][1], q[2][1], q[3][1], t); } }
+    for (const [z, s] of [[anelli[0], -1], [anelli.at(-1), 1]]) { const n = z.d.map(x => x * s); for (let k = 0; k < lati; k++) this.tri(z.p, piu(z.p, z.n[k], z.r), piu(z.p, z.n[k + 1], z.r), n, n, n, t); }
+    return this;
+  }
+  // Scatola con gli spigoli che prendono luce: la normale piega vicino al bordo.
+  scatola(c, m, t) {
+    for (let a = 0; a < 3; a++) for (const s of [-1, 1]) { const u = (a + 1) % 3, w = (a + 2) % 3, P = (i, j) => { const p = [...c]; p[a] += s * m[a]; p[u] += i * m[u]; p[w] += j * m[w]; return p; }, N = (i, j) => { const n = [0, 0, 0]; n[a] = s; n[u] = i * 0.28; n[w] = j * 0.28; return norma(n); }; this.tri(P(-1, -1), P(1, -1), P(1, 1), N(-1, -1), N(1, -1), N(1, 1), t); this.tri(P(-1, -1), P(1, 1), P(-1, 1), N(-1, -1), N(1, 1), N(-1, 1), t); }
+    return this;
+  }
+}
+const LEGNO = [0.62, 0.40, 0.21, 1], ACCIAIO = [0.80, 0.82, 0.85, 0.2], ROSA = [0.86, 0.30, 0.42, 1], CREMA = [0.93, 0.91, 0.86, 1];
+const FORME = {
+  // Origine in basso, asse verso l'alto.
+  frusta() {
+    const m = new Maglia();
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4, l = []; for (let i = 0; i <= 28; i++) { const s = i / 28 * 2 - 1, y = Math.abs(s), r = 0.0165 * Math.sin(Math.PI * Math.min(1, y * 0.5 + 0.5 * y ** 0.55)) + 0.004 * y; l.push([Math.sign(s) * r * Math.cos(a), 0.064 * y ** 1.25, Math.sign(s) * r * Math.sin(a)]); } m.tubo(l, 0.00085, ACCIAIO, 7); }
+    return m.tubo([[0, 0.060, 0], [0, 0.074, 0]], 0.0054, ACCIAIO, 16).tubo([[0, 0.073, 0], [0, 0.080, 0], [0, 0.11, 0], [0, 0.145, 0], [0, 0.151, 0]], [0.0052, 0.0066, 0.0056, 0.0072, 0.0048], LEGNO, 18);
+  },
+  griglia() {
+    const m = new Maglia(), P = PASSO_GRIGLIA, H = P * 2;
+    for (let i = -2; i <= 2; i++) { const r = Math.abs(i) === 2 ? 0.0019 : 0.0012; m.tubo([[i * P, 0, -H], [i * P, 0, H]], r, ACCIAIO, 9).tubo([[-H, 0, i * P], [H, 0, i * P]], r, ACCIAIO, 9); }
+    return m.tubo([[-0.012, 0, H], [-0.006, 0.012, H + 0.012], [0, 0.020, H + 0.022]], 0.0017, ACCIAIO, 9).tubo([[0.012, 0, H], [0.006, 0.012, H + 0.012], [0, 0.020, H + 0.022]], 0.0017, ACCIAIO, 9).tubo([[0, 0.019, H + 0.020], [0, 0.026, H + 0.032], [0, 0.052, H + 0.075], [0, 0.055, H + 0.080]], [0.0045, 0.0062, 0.0068, 0.0045], ROSA, 18);
+  },
+  pennello() {
+    const m = new Maglia();
+    for (let i = 0; i < 46; i++) { const a = i * 2.4, q = Math.sqrt(i / 46), x = Math.cos(a) * q, z = Math.sin(a) * q; m.tubo([[x * 0.0125, 0.0005 + 0.001 * (i % 3), z * 0.004], [x * 0.0115, 0.012, z * 0.0038], [x * 0.0095, 0.026, z * 0.0034]], [0.0007, 0.0011, 0.0012], [0.80 - 0.1 * (i % 3), 0.66 - 0.1 * (i % 3), 0.46 - 0.08 * (i % 3), 0.8], 5); }
+    return m.scatola([0, 0.031, 0], [0.0115, 0.008, 0.0044], ACCIAIO).tubo([[0, 0.038, 0], [0, 0.05, 0], [0, 0.085, 0], [0, 0.125, 0]], [0.0062, 0.0048, 0.0058, 0.0032], ROSA, 16);
+  },
+  // Cucchiaio da impasto: conca in basso, manico verso l'alto e di lato.
+  cucchiaio() {
+    const m = new Maglia(), R = 0.024, N = 8, K = 24, P = (i, k) => { const a = i / N * 1.45, b = k / K * 2 * Math.PI; return [Math.sin(a) * Math.cos(b), -Math.cos(a), Math.sin(a) * Math.sin(b)]; };
+    for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) { const q = [P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1)], v = q.map(n => [n[0] * R, n[1] * R * 0.8, n[2] * R]); m.tri(v[0], v[1], v[2], q[0], q[1], q[2], ACCIAIO); m.tri(v[0], v[2], v[3], q[0], q[2], q[3], ACCIAIO); }
+    const orlo = Array.from({ length: 33 }, (_, k) => { const n = P(N, k / 32 * K); return [n[0] * R, n[1] * R * 0.8, n[2] * R]; });
+    return m.tubo(orlo, 0.0009, ACCIAIO, 8).tubo([[0.023, -0.002, 0], [0.034, 0.012, 0], [0.062, 0.055, 0], [0.095, 0.115, 0]], [0.002, 0.0024, 0.0026, 0.0045], ACCIAIO, 14);
+  },
+  vasca() {
+    const m = new Maglia(), { x, z, y, alta } = VASCA, s = 0.0016, h = (alta - y) / 2 + 0.001;
+    for (const k of [-1, 1]) m.scatola([k * (x + s), y + h - 0.002, 0], [s, h, z + 2 * s], CREMA).scatola([0, y + h - 0.002, k * (z + s)], [x + 2 * s, h, s], CREMA);
+    return m;
+  },
+  stampo() {
+    const m = FORME.vasca(), { x, z } = VASCA, P = PASSO_GRIGLIA, t = [0.95, 0.95, 0.94, 1];
+    for (let i = -4; i <= 4; i++) m.scatola([i * P, 0.0205, 0], [0.0013, 0.0055, z], t); for (let i = -3; i <= 3; i++) m.scatola([0, 0.0205, i * P], [x, 0.0055, 0.0013], t);
+    return m;
+  }
+};
+export const SOLIDI_V = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aT;uniform mat4 uVP,uM;out vec3 vP,vN;out vec4 vT;
+void main(){vP=(uM*vec4(aP,1.)).xyz;vN=mat3(uM)*aN;vT=aT;gl_Position=uVP*vec4(vP,1.);}`;
+export const SOLIDI_F = `in vec3 vP,vN;in vec4 vT;uniform vec3 uOcchio;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
+void main(){vec3 d=vP-uOcchio,n=normalize(vN);o0=vec4(dot(n,d)>0.?-n:n,length(d));o1=vT;}`;
+// Matrice: asse verticale dell'oggetto lungo k, girato di a attorno a sé, origine in p.
+export function posa(p, k = [0, 1, 0], a = 0) {
+  k = norma(k); const u = norma(croce(k, [0, 0, 1])), w = croce(u, k), c = Math.cos(a), s = Math.sin(a), x = u.map((q, i) => q * c + w[i] * s), z = croce(x, k);
+  return new Float32Array([...x, 0, ...k, 0, ...z, 0, ...p, 1]);
+}
+export class Solidi {
+  constructor(gl) { this.gl = gl; this.fatti = {}; }
+  prendi(nome) {
+    if (this.fatti[nome]) return this.fatti[nome];
+    const { gl } = this, d = new Float32Array(FORME[nome]().v), vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
+    for (const [i, n, o] of [[0, 3, 0], [1, 3, 12], [2, 4, 24]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); }
+    return this.fatti[nome] = { vao, n: d.length / 10 };
+  }
+}
