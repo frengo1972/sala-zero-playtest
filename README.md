@@ -4,6 +4,12 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### PIEGA! 2.0.0 e APEX GP 2 2.1.0
+
+[PIEGA!](https://frengo1972.github.io/sala-zero-playtest/piega/?v=2.0.0) e [APEX GP 2](https://frengo1972.github.io/sala-zero-playtest/apex-gp-2/?v=2.1.0) del 26 dicembre 2026, origine `81c06d8`, giochi `c51c00d`. Le due corse in moto sono rifatte: moto e piloti, piste con salite e colline, vista dal casco o da dietro, impennate, scia, cadute, aiuti alla guida in tre livelli. Salvataggi compatibili con le versioni precedenti.
+
+Prova automatica con Chromium a 1280×720 e 844×390: le pagine pubblicate partono e la gara comincia. Provati prima dell'invio giro contro il fantasma, campionato, pausa, impostazioni e comandi nascosti. Da provare: telefoni veri e sensori, Safari, Firefox, difficoltà, suoni.
+
 ### Fuochino · 0.1.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/fuochino/?v=0.1.0) del 26 dicembre 2026, origine `9fb36d2`, gioco `ca9fe65`. Flipper in una sagra di notte, con la piazza da costruire. Giro completo riuscito con Chromium a 390×844 e 1366×768 sulla pagina pubblicata. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/fuochino/?v=0.1.0), commit `d2487ec`, su richiesta del proprietario. Da provare: telefoni veri, Safari, Firefox, difficoltà e suoni.
