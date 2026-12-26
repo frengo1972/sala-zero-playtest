@@ -83,6 +83,10 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 
 ## Esiti
 
+### PIEGA! 2.0.2 · rilasciata il 26 dicembre 2026
+
+[PIEGA!](https://frengo1972.github.io/sala-zero-playtest/piega/?v=2.0.2), origine `d5b91d3`, gioco `0fbe8f7`, catalogo `790e976`. Corregge lo sterzo a inclinazione, che su iPhone restava bloccato da una parte se si saltava la calibrazione. Riuscita con sensore simulato: Android, iPhone, due orientamenti, permesso negato. Non provata su telefoni veri. Salvataggi compatibili.
+
 ### PIEGA! 2.0.1 e APEX GP 2 3.0.1 · rilasciate il 26 dicembre 2026
 
 [PIEGA!](https://frengo1972.github.io/sala-zero-playtest/piega/?v=2.0.1) e [APEX GP 2](https://frengo1972.github.io/sala-zero-playtest/apex-gp-2/?v=3.0.1), origine `fd1b56f`, giochi `931b5a1`, catalogo `35b708e`. PIEGA! è la corsa di giorno sui circuiti veri, APEX GP 2 quella di notte in quattro città inventate. Rispetto alle versioni 2.0.0 e 3.0.0 cambiano solo nomi e numeri dei piloti avversari, ora inventati.
