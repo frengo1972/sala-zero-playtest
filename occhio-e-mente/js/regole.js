@@ -1,0 +1,158 @@
+// Regole pure: generazione delle prove, livelli, errori e punteggi. Nessun accesso alla pagina, così si provano con Node.
+import { FASCE, DOMINI, OGGETTI, BREVI } from './parole.js';
+import { pulisci } from './fonetica.js';
+
+export const caso = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+export function mescola(v) { const r = [...v]; for (let i = r.length - 1; i > 0; i--) { const j = caso(0, i); [r[i], r[j]] = [r[j], r[i]]; } return r; }
+export const pesca = (v, n) => mescola(v).slice(0, n);
+const stringi = (x, a, b) => Math.min(b, Math.max(a, x));
+
+export const ESERCIZI = {
+  campo: { area: 'lv', nome: 'Campo visivo', segno: 'arrows-out-line-horizontal', max: 24, cosa: 'Fissa il punto al centro e cogli che cosa appare ai lati.', unita: '% di larghezza' },
+  fissita: { area: 'lv', nome: 'Punti di fissità', segno: 'path', max: 24, cosa: 'Leggi una riga con 4, 3, 2 e 1 sguardi.', unita: 'parole al minuto, comprese' },
+  lampo: { area: 'lv', nome: 'Numeri lampo', segno: 'lightning', max: 30, cosa: 'Leggi un numero che appare per un istante.', unita: 'punti' },
+  schulte: { area: 'lv', nome: 'Tabella di Schulte', segno: 'grid-nine', max: 10, cosa: 'Tocca i numeri in ordine, con lo sguardo al centro.', unita: 'numeri al minuto' },
+  lettura: { area: 'lv', nome: 'Lettura con verifica', segno: 'book-open-text', max: 1, cosa: 'Leggi un brano al tuo passo e rispondi alle domande.', unita: 'parole al minuto, comprese' },
+  parole: { area: 'm', nome: 'Parole', segno: 'text-aa', max: 20, cosa: 'Sequenze di parole, da concrete e corte ad astratte e lunghe.', unita: 'elementi al minuto' },
+  domini: { area: 'm', nome: 'Domini', segno: 'globe-hemisphere-west', max: 19, cosa: 'Città, alberi, animali e altri elenchi da ripetere in ordine.', unita: 'elementi al minuto' },
+  numeri: { area: 'm', nome: 'Numeri', segno: 'hash', max: 24, cosa: 'Da 6 a 100 cifre, a gruppi.', unita: 'cifre al minuto' },
+  carte: { area: 'm', nome: 'Carte', segno: 'cards', max: 16, cosa: 'Da 5 carte al mazzo intero.', unita: 'carte al minuto' },
+  tabelle: { area: 'm', nome: 'Tabelle', segno: 'grid-four', max: 24, cosa: 'Celle piene e vuote, poi numeri e oggetti, fino a 10×10.', unita: 'celle al minuto' },
+  metodo: { area: 'm', nome: 'Scuola del metodo', segno: 'graduation-cap', max: 1, cosa: 'Suoni, cifre e il tuo schedario da 00 a 99.', unita: 'risposte giuste al minuto' },
+};
+
+// ---- Livelli ----
+export const NOMI_FASCE = ['Concrete e corte', 'Concrete e lunghe', 'Miste', 'Astratte e corte', 'Astratte e lunghe'];
+const CONTI = [5, 10, 20, 40];
+export const TIPI_TABELLA = { posti: 'Solo celle piene o vuote', numeri: 'Numeri', oggetti: 'Oggetti' };
+export function parametri(es, liv) {
+  const e = ESERCIZI[es], l = stringi(liv, 1, e.max), i = l - 1;
+  switch (es) {
+    // ogni tre livelli la distanza cresce; a parità di distanza cambia il contenuto
+    case 'campo': { const g = Math.floor(i / 3); return { distanza: 30 + g * 9, tipo: ['cifre', 'lettere', 'parole'][i % 3], ms: Math.round(300 - g * 22), prove: 10 }; }
+    case 'fissita': { const punti = 4 - Math.floor(i / 6), k = i % 6; return { punti, parole: [170, 210, 250, 280][4 - punti] + k * [20, 25, 30, 35][4 - punti], colonna: punti === 1 ? 14 + k * 2 : 0 }; }
+    // un livello accorcia il tempo, il successivo aggiunge una cifra
+    case 'lampo': { const passi = [1000, 600]; const cifre = 3 + Math.floor(i / 2); return { cifre, ms: Math.max(100, Math.round(passi[i % 2] * Math.pow(0.93, Math.floor(i / 2)))), prove: 8 }; }
+    case 'schulte': return { lato: 3 + (i % 5), verso: i < 5 ? 1 : -1 };
+    case 'parole': return { fascia: Math.floor(i / 4), quante: CONTI[i % 4] };
+    case 'domini': return { quante: Math.min(40, 5 + i * 2) };
+    case 'numeri': return { cifre: i < 8 ? 6 + i * 2 : Math.min(100, 20 + (i - 7) * 5), gruppo: 2 };
+    case 'carte': return { quante: i < 15 ? 5 + i * 3 : 52 };
+    case 'tabelle': { const lato = 3 + Math.floor(i / 3), tipo = ['posti', 'numeri', 'oggetti'][i % 3]; const piene = tipo === 'posti' ? Math.round(lato * lato * 0.42) : Math.round(lato * lato * (lato < 5 ? 0.4 : 0.3)); return { lato, tipo, piene }; }
+    default: return {};
+  }
+}
+export function descrivi(es, p) {
+  switch (es) {
+    case 'campo': return `${{ cifre: 'Cifre', lettere: 'Lettere', parole: 'Parole' }[p.tipo]} al ${p.distanza}% della larghezza, per ${p.ms} ms`;
+    case 'fissita': return `${p.punti} ${p.punti === 1 ? 'punto' : 'punti'} per riga, ${p.parole} parole al minuto`;
+    case 'lampo': return `${p.cifre} cifre per ${p.ms < 1000 ? p.ms + ' ms' : '1 secondo'}`;
+    case 'schulte': return `${p.lato}×${p.lato}, ${p.verso > 0 ? 'dal più piccolo al più grande' : 'dal più grande al più piccolo'}`;
+    case 'parole': return `${p.quante} parole. ${NOMI_FASCE[p.fascia]}`;
+    case 'domini': return `${p.quante} elementi${p.dominio ? '. ' + p.dominio : ''}`;
+    case 'numeri': return `${p.cifre} cifre a gruppi di ${p.gruppo}`;
+    case 'carte': return `${p.quante} carte`;
+    case 'tabelle': return `${p.lato}×${p.lato}, ${p.piene} celle piene. ${TIPI_TABELLA[p.tipo]}`;
+    default: return '';
+  }
+}
+
+// ---- Generazione ----
+export function paroleDi(fascia, n) {
+  const F = FASCE, gruppi = [[F.concrete], [F.concreteLunghe], [F.concrete, F.concreteLunghe, F.astratte], [F.astratte], [F.astratteLunghe]][fascia];
+  return pesca(gruppi.flatMap(g => pesca(g, Math.ceil(n / gruppi.length))), n);
+}
+export const elementiDi = (dominio, n) => pesca(DOMINI[dominio], n);
+export const cifreCasuali = n => Array.from({ length: n }, () => caso(0, 9)).join('');
+export const gruppi = (s, n) => s.match(new RegExp(`.{1,${n}}`, 'g')) || [];
+export const SEMI = { francesi: ['picche', 'cuori', 'fiori', 'quadri'], italiani: ['spade', 'coppe', 'bastoni', 'denari'] };
+export function mazzo(tipo) { const n = tipo === 'italiani' ? 10 : 13; return SEMI[tipo].flatMap((_, s) => Array.from({ length: n }, (_, v) => s * 100 + v + 1)); }
+export const nomeValore = (c, tipo) => { const v = c % 100; return tipo === 'italiani' ? (v < 8 ? String(v) : ['F', 'C', 'R'][v - 8]) : v === 1 ? 'A' : v < 11 ? String(v) : ['J', 'Q', 'K'][v - 11]; };
+// Ogni carta ha un numero dello schedario: seme 1-4 come prima cifra, valore come seconda (il 10 vale 0). Figure in 5, 6, 7.
+export const numeroCarta = (c, tipo) => { const s = Math.floor(c / 100) + 1, v = c % 100, prima = tipo === 'italiani' ? 8 : 11; return v >= prima ? `${5 + v - prima}${s}` : `${s}${v % 10}`; };
+export function tabella({ lato, tipo, piene }) {
+  const celle = Array(lato * lato).fill(null), posti = pesca([...celle.keys()], piene), nomi = Object.keys(OGGETTI);
+  const cosa = tipo === 'oggetti' ? pesca(nomi, Math.min(piene, nomi.length)) : [];
+  posti.forEach((p, i) => { celle[p] = tipo === 'posti' ? 1 : tipo === 'numeri' ? String(caso(0, 99)).padStart(2, '0') : cosa[i % cosa.length]; });
+  return celle;
+}
+export const LETTERE = [...'BCDFHLMNRS'];
+export function lampoLaterale(tipo) {
+  if (tipo === 'parole') { const s = pesca(BREVI, 2); return s; }
+  const uno = () => tipo === 'cifre' ? String(caso(10, 99)) : pesca(LETTERE, 2).join('');
+  return [uno(), uno()];
+}
+export function simili(parola, n) { // alternative che somigliano: stessa iniziale o stessa finale
+  const voto = w => (w[0] === parola[0] ? 2 : 0) + (w.at(-1) === parola.at(-1) ? 1 : 0) + (w[2] === parola[2] ? 1 : 0) + Math.random();
+  return mescola([parola, ...BREVI.filter(w => w !== parola).sort((a, b) => voto(b) - voto(a)).slice(0, n - 1)]);
+}
+
+// ---- Errori ----
+export function distanza(a, b) {
+  let r = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { let d = r[0]; r[0] = i; for (let j = 1; j <= b.length; j++) { const t = r[j]; r[j] = Math.min(r[j] + 1, r[j - 1] + 1, d + (a[i - 1] === b[j - 1] ? 0 : 1)); d = t; } }
+  return r[b.length];
+}
+// Battitura: una lettera di differenza dalle 5 lettere in su, due dalle 9, purché la parola scritta non sia un'altra della lista.
+export function battitura(scritta, giusta, lista) {
+  const a = pulisci(scritta), b = pulisci(giusta);
+  if (a === b || !a || lista.some(x => pulisci(x) === a)) return false;
+  return distanza(a, b) <= (b.length >= 9 ? 2 : b.length >= 5 ? 1 : 0);
+}
+// Esiti: giusto, battitura, posto (elemento della sequenza in un'altra posizione), mancante, sbagliato.
+export function confronta(giuste, date, parole = false) {
+  const n = x => x == null ? '' : parole ? pulisci(String(x)) : String(x), tutte = new Set(giuste.map(n));
+  return giuste.map((g, i) => { const d = n(date[i]); if (!d) return 'mancante'; if (d === n(g)) return 'giusto'; if (parole && battitura(date[i], g, giuste)) return 'battitura'; return tutte.has(d) ? 'posto' : 'sbagliato'; });
+}
+export function conta(esiti) { const c = { giusto: 0, battitura: 0, posto: 0, mancante: 0, sbagliato: 0 }; for (const e of esiti) if (e) c[e]++; return c; }
+// Regola delle gare: riga intera giusta = tutti i punti, un errore = metà, due o più = zero.
+export function puntiGara(esiti, riga) {
+  let t = 0;
+  for (let i = 0; i < esiti.length; i += riga) { const r = esiti.slice(i, i + riga), male = r.filter(e => e !== 'giusto' && e !== 'battitura').length, b = r.filter(e => e === 'battitura').length; t += Math.max(0, (male === 0 ? r.length : male === 1 ? r.length / 2 : 0) - b); }
+  return Math.round(t);
+}
+// Elementi giusti al minuto: il tempo di richiamo pesa un quarto di quello di memorizzazione. Una battitura toglie mezzo punto.
+export const punteggioM = (giusti, tm, tr) => Math.round(600 * giusti / Math.max(1, tm + 0.25 * tr)) / 10;
+export const punteggioLV = (parole, secondi, comprensione) => Math.round(parole / Math.max(1, secondi) * 60 * comprensione);
+
+// ---- Adattamento ----
+export const SOGLIE = { campo: [0.85, 0.6], fissita: [0.75, 0.5], lampo: [0.75, 0.5], schulte: [0.99, 0.5], parole: [0.9, 0.6], domini: [0.9, 0.6], numeri: [0.9, 0.6], carte: [0.9, 0.6], tabelle: [0.9, 0.6] };
+// Due prove buone di fila alzano il livello, due cattive lo abbassano. Contano solo le prove fatte al livello corrente.
+export function adatta(stato, es, liv, resa) {
+  const s = { liv: 1, buone: 0, cattive: 0, ...stato }, so = SOGLIE[es];
+  if (!so || liv !== s.liv) return s;
+  if (resa >= so[0]) { s.buone++; s.cattive = 0; } else if (resa < so[1]) { s.cattive++; s.buone = 0; } else s.buone = s.cattive = 0;
+  if (s.buone >= 2) { s.liv = Math.min(ESERCIZI[es].max, s.liv + 1); s.buone = 0; } else if (s.cattive >= 2) { s.liv = Math.max(1, s.liv - 1); s.cattive = 0; }
+  return s;
+}
+// Prova iniziale: esercizi e livelli fissi, poi il livello di partenza dipende dalla resa.
+export const INIZIALE = [['lettura', 1], ['lampo', 5], ['schulte', 3], ['parole', 2], ['numeri', 5], ['tabelle', 4]];
+export const livelloIniziale = (es, liv, resa) => stringi(resa >= SOGLIE[es][0] ? liv + 2 : resa >= SOGLIE[es][1] ? liv : liv - 2, 1, ESERCIZI[es].max);
+
+// ---- Testi ----
+export const quanteParole = t => (t.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) || []).length;
+// Riga divisa in gruppi di parole di larghezza simile, uno per punto di fissità.
+export function dividi(parole, punti) {
+  const tot = parole.join(' ').length, r = Array.from({ length: punti }, () => []); let x = 0;
+  for (const w of parole) { r[Math.min(punti - 1, Math.floor((x + w.length / 2) / tot * punti))].push(w); x += w.length + 1; }
+  return r.filter(g => g.length).map(g => g.join(' '));
+}
+const VUOTE = new Set('questo questa quello quella quando dove come perche anche ancora sempre della delle degli dello nella nelle negli nello alla alle agli allo dalla dalle dagli dallo sulla sulle sono erano stato stata essere aveva avevano hanno abbia molto poco tutto tutti tutta tutte altro altra altri altre ogni senza dopo prima verso mentre pero quindi dunque proprio cosi loro suoi sue miei mie tuoi tue nostro vostro qualche qualcuno niente nulla quasi forse appena sopra sotto contro fino intanto'.split(' '));
+const frasi = t => t.replace(/\s+/g, ' ').match(/[^.!?…]+[.!?…]+[»”"]?/g)?.map(s => s.trim()).filter(s => /^[«“”"—–\s]*\p{Lu}/u.test(s)) || [];
+// Domande ricavate dal testo: la parola mancante, e la frase che c'era davvero tra frasi di altri brani.
+export function domandeAutomatiche(testo, altri, n = 4) {
+  const buone = frasi(testo).filter(f => { const k = quanteParole(f); return k >= 6 && k <= 34; }), fuori = altri.flatMap(frasi).filter(f => { const k = quanteParole(f); return k >= 7 && k <= 20 && !/[—–]/.test(f); });
+  const piene = f => (f.match(/(?<!\p{L})\p{Ll}{5,}(?!\p{L})/gu) || []).filter(w => !VUOTE.has(pulisci(w))), tutte = [...new Set(frasi(testo).flatMap(piene))], r = [], scelte = mescola(buone);
+  while (r.length < n && scelte.length) {
+    const f = scelte.pop();
+    if (r.length % 2 && fuori.length >= 3 && quanteParole(f) <= 20) { r.push({ d: 'Quale di queste frasi era nel brano?', o: mescola([f, ...pesca(fuori, 3)]), g: f }); continue; }
+    const c = piene(f); if (!c.length) continue;
+    const g = pesca(c, 1)[0], fine = w => w.slice(-1), vicine = tutte.filter(w => w !== g && !f.includes(w)), alt = [...mescola(vicine.filter(w => fine(w) === fine(g))), ...mescola(vicine.filter(w => fine(w) !== fine(g)))].slice(0, 3);
+    if (alt.length < 3) continue;
+    r.push({ d: 'Quale parola manca?', f: f.replace(new RegExp(`(?<!\\p{L})${g}(?!\\p{L})`, 'u'), '_____'), o: mescola([g, ...alt]), g });
+  }
+  // brani brevi o tutti a dialogo: si chiede quale parola c'era davvero
+  const estranee = [...new Set(altri.flatMap(frasi).flatMap(piene))].filter(w => !testo.toLowerCase().includes(w)), usate = new Set(r.map(x => x.g)), viste = mescola(tutte.filter(w => !usate.has(w)));
+  while (r.length < n && viste.length && estranee.length >= 3) { const g = viste.pop(); r.push({ d: 'Quale parola compariva nel brano?', o: mescola([g, ...pesca(estranee, 3)]), g }); }
+  return r;
+}
