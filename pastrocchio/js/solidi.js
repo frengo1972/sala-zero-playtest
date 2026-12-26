@@ -62,11 +62,19 @@ const FORME = {
     return m;
   }
 };
-export const SOLIDI_V = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aT;uniform mat4 uVP,uM;out vec3 vP,vN;out vec4 vT;
-void main(){vP=(uM*vec4(aP,1.)).xyz;vN=mat3(uM)*aN;vT=aT;gl_Position=uVP*vec4(vP,1.);}`;
-Object.assign(FORME, modelli(Maglia));
-export const SOLIDI_F = `in vec3 vP,vN;in vec4 vT;uniform vec3 uOcchio;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
-void main(){vec3 d=vP-uOcchio,n=normalize(vN);o0=vec4(dot(n,d)>0.?-n:n,length(d));o1=vT;}`;
+export const SOLIDI_V = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aT;uniform mat4 uVP,uM;out vec3 vP,vN,vL;out vec4 vT;
+void main(){vL=aP;vP=(uM*vec4(aP,1.)).xyz;vN=mat3(uM)*aN;vT=aT;gl_Position=uVP*vec4(vP,1.);}`;
+Object.assign(FORME, modelli(Maglia), { goccia: () => new Maglia().tubo([[0, 0.0012, 0], [0, 0, 0], [0, -0.0018, 0], [0, -0.0036, 0], [0, -0.0050, 0], [0, -0.0060, 0], [0, -0.0064, 0]], [0.0004, 0.0007, 0.0012, 0.0019, 0.0021, 0.0014, 0.0003], [1, 1, 1, 1], 14) });
+// uVelo: quanto slime è rimasto, altezza dell'oggetto, fin dove si era bagnato, seme. uVeloC: pigmenti e bianco.
+export const SOLIDI_F = `in vec3 vP,vN,vL;in vec4 vT;uniform vec3 uOcchio;uniform vec4 uVelo,uVeloC;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;
+float ca(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float mo(vec3 p){vec3 i=floor(p),g=fract(p);g=g*g*(3.-2.*g);vec2 e=vec2(0.,1.);return mix(mix(mix(ca(i),ca(i+e.yxx),g.x),mix(ca(i+e.xyx),ca(i+e.yyx),g.x),g.y),mix(mix(ca(i+e.xxy),ca(i+e.yxy),g.x),mix(ca(i+e.xyy),ca(i+e.yyy),g.x),g.y),g.z);}
+float spesso(vec3 l){vec3 q=l*vec3(260.,95.,260.)+uVelo.w;float h=l.y/uVelo.y;return uVelo.x*1.6-h*.55-(.65*mo(q)+.35*mo(q*2.3))*.75-6.*max(0.,h-uVelo.z);}
+void main(){vec3 d=vP-uOcchio,n=normalize(vN);n=dot(n,d)>0.?-n:n;o1=vT;
+ if(uVelo.x>.001){float s=uVelo.x>1.5?1.:spesso(vL),k=smoothstep(0.,.10,s);if(k>0.){
+  if(uVelo.x<1.5){float e=.0006;vec3 g=vec3(spesso(vL+vec3(e,0.,0.)),spesso(vL+vec3(0.,e,0.)),spesso(vL+vec3(0.,0.,e)))-s;n=normalize(n-clamp(g*2.2,-.55,.55)*k*(1.-smoothstep(.1,.7,s)*.6));}
+  float op=uVelo.x>1.5?1.:(.68+.25*smoothstep(.03,.6,uVeloC.a))*(.65+.35*smoothstep(.0,.4,s));vec3 t=exp(-uVeloC.rgb*2.1);o1=vec4(mix(vT.rgb*exp(-uVeloC.rgb*.45),t*.95,op)*k+vT.rgb*(1.-k),mix(vT.a,1.,k));}}
+ o0=vec4(n,length(d));}`;
 // Matrice: asse verticale dell'oggetto lungo k, girato di a attorno a sé, origine in p.
 export function posa(p, k = [0, 1, 0], a = 0) {
   k = norma(k); const u = norma(croce(k, [0, 0, 1])), w = croce(u, k), c = Math.cos(a), s = Math.sin(a), x = u.map((q, i) => q * c + w[i] * s), z = croce(x, k);

@@ -13,7 +13,7 @@ export class Scena {
   constructor(tela) {
     this.tela = tela; const c = creaGL(tela); if (!c) throw new Error('WebGL2 assente');
     this.gl = c.gl; this.c = c; this.q = new Qualita(c.gl, { min: 0.4, max: Math.min(1.5, devicePixelRatio || 1), inizio: Math.min(1, devicePixelRatio || 1) });
-    this.iso = 0.34; this.cima = 0.05; this.tinte = new Uint8Array(4 * 4096); this.nCorpi = 0; this.zoom = 1;
+    this.iso = 0.34; this.cima = 0.05; this.tinte = new Uint8Array(4 * 4096); this.nCorpi = 0; this.zoom = 1; this.margini = [0, 0]; // pixel coperti sopra e sotto dai comandi
     this.A = new Float32Array(MAX_FILI * 4); this.B = new Float32Array(MAX_FILI * 4); this.nFili = 0; this.goccia = [0, 0, 0, 0]; this.gocciaT = [1, 1, 1, 1]; this.piatto = 0; this.oggetti = []; // [nome, matrice]
     this.conPasta = true; this.ric = [0, 0, 0]; this.pala = [0, 0, 0, 0]; this.palaOn = 0; this.nBrilli = 0;
     this.prepara();
@@ -69,8 +69,11 @@ export class Scena {
     // La ciotola occupa sempre la larghezza o l'altezza disponibile; in verticale resta spazio per tirare verso l'alto.
     const asp = w / h, alt = asp < 1 ? 2.0 : 0.93, // in verticale si guarda più dall'alto: la ciotola riempie lo schermo
       tan = Math.tan(0.27), mira = [0, asp < 1 ? 0.036 : 0.038, asp < 1 ? 0.012 : this.piatto ? 0.024 : 0.003], dir = norma([0, alt, 0.92]);
-    const dist = Math.max((asp < 1 ? 0.083 : 0.093) / (tan * asp) + 0.05, 0.088 / tan) / this.zoom;
+    const H = this.tela.clientHeight || h, [sopra, sotto] = this.margini, libero = Math.max(0.4, 1 - (sopra + sotto) / H);
+    const dist = Math.max((asp < 1 ? 0.083 : 0.093) / (tan * asp) + 0.05, 0.088 / tan) * (asp < 1 ? 1 : Math.max(1, 1 / (1.2 * libero))) / this.zoom;
     const o = mira.map((m, i) => m + dir[i] * dist), av = dir.map(x => -x), dx = norma(croce(av, [0, 1, 0])), su = croce(dx, av), n = 0.05, f = 3;
+    // La ciotola sta al centro dello spazio libero: la camera si sposta in verticale, parallela a sé stessa.
+    if (asp >= 1) for (let i = 0; i < 3; i++) o[i] -= su[i] * (sotto - sopra) / H * tan * dist;
     const P = [1 / (tan * asp), 0, 0, 0, 0, 1 / tan, 0, 0, 0, 0, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0];
     const V = [dx[0], su[0], -av[0], 0, dx[1], su[1], -av[1], 0, dx[2], su[2], -av[2], 0, -punto(dx, o), -punto(su, o), punto(av, o), 1], M = new Float32Array(16);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += P[k * 4 + r] * V[c * 4 + k]; M[c * 4 + r] = s; }
@@ -99,7 +102,7 @@ export class Scena {
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sf.fb); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (this.nCorpi) { gl.bindVertexArray(this.vao); if (this.tinteNuove) { gl.bindBuffer(gl.ARRAY_BUFFER, this.bT); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.tinte); this.tinteNuove = false; } this.pS.usa({ uVP: c.VP, uDx: c.dx, uSu: c.su, uAv: c.av, uOcchio: c.o }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nCorpi); }
-    for (const [nome, M] of this.oggetti) { const g = this.solidi.prendi(nome); gl.bindVertexArray(g.vao); this.pO.usa({ uVP: c.VP, uOcchio: c.o, uM: M }); gl.drawArrays(gl.TRIANGLES, 0, g.n); }
+    for (const [nome, M, velo, vc] of this.oggetti) { const g = this.solidi.prendi(nome); gl.bindVertexArray(g.vao); this.pO.usa({ uVP: c.VP, uOcchio: c.o, uM: M, uVelo: velo || [0, 0, 0, 0], uVeloC: vc || [0, 0, 0, 0] }); gl.drawArrays(gl.TRIANGLES, 0, g.n); }
     if (this.nBrilli) { gl.bindVertexArray(this.vaoL); this.pL.usa({ uVP: c.VP, uOcchio: c.o, uMin: c.campo[1] * 1.5 / h }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nBrilli); }
     gl.disable(gl.DEPTH_TEST); this.luce.scena(w, h); gl.bindVertexArray(this.vuoto); const v = this.vol;
     this.pC.usa({ uOcchio: c.o, uDx: c.dx, uSu: c.su, uAv: c.av, uCampo: c.campo, uPx: [1 / w, 1 / h], uTempo: tempo, uIso: this.iso, uRic: this.ric, uPassi: 62, uCima: this.cima, uPieno: this.n ? 1 : 0, uCella: [LATO / v.vx, ALTO / v.vy, LATO / v.vz], uDens: { tex: v.d }, uCol: { tex: v.c }, uSf0: { tex: this.sf.a }, uSf1: { tex: this.sf.b }, uFA: this.A, uFB: this.B, uNF: this.nFili, uUno: 1, uPiatto: this.piatto ? 1 : 0, uPala: this.pala, uPalaOn: this.palaOn, uPasta: { tex: v.p }, uNato: { tex: v.g }, uStudio: { tex: this.studio }, uFm: Math.hypot(...c.o) * c.campo[1] * 1.3 / h, uFCol: this.coloreFili || [0, 0, 0, 0], uGoccia: this.goccia, uGocciaT: this.gocciaT });

@@ -90,7 +90,9 @@ float campo(vec3 p){return conFili(cubica(lungoVetro(p)),p);}
 float rapido(vec3 p){return conFili(grezza(lungoVetro(p)),p);}
 // uUno vale sempre 1: con un limite non costante il compilatore di Windows non prova a srotolare i cicli.
 vec3 normale(vec3 p,float e){vec3 n=vec3(1e-9);for(int i=0;i<4*uUno;i++){vec3 k=vec3(float(((i+3)>>1)&1),float((i>>1)&1),float(i&1))*2.-1.;n+=k*campo(p+k*e*.75);}return -normalize(n);}
-vec4 pigmento(vec3 p){vec4 c=textureLod(uCol,(p-BMIN)/BDIM,0.);float d=grezza(p);return d>.02?c:uFCol;}
+// Pigmenti mescolati a lungo darebbero grigio: si toglie parte della quota comune e si tiene la stessa forza.
+vec4 vivo(vec4 c){float a=max(c.r,max(c.g,c.b)),b=min(c.r,min(c.g,c.b));if(a<.02)return c;float s=b*.72*smoothstep(.14,.32,a);return vec4((c.rgb-s)*a/(a-s),c.a);}
+vec4 pigmento(vec3 p){vec4 c=textureLod(uCol,(p-BMIN)/BDIM,0.);float d=grezza(p);return vivo(d>.02?c:uFCol);}
 
 // Che cosa c'è in quel punto: argilla, neve, metallo, cangiante. E il posto di nascita, a cui è attaccata la grana.
 vec4 pasta(vec3 p){return textureLod(uPasta,(p-BMIN)/BDIM,0.);}
@@ -170,7 +172,7 @@ void main(){
   float dw=RI-length(p-CC);bool contro=frontei&&dw<.0035;if(contro)n=normalize(p-CC);
   if(dot(n,d)>-.02)n=normalize(n-d*(dot(n,d)+.03));
   vec4 pg=pigmento(p-n*.0022);
-  pg.a=max(pg.a,max(.62*uRic.y,.5*uRic.z));pg.rgb*=1.-.38*uRic.z; // amido e aria rendono opaco, l'aria schiarisce
+  pg.a=max(pg.a,max(.62*uRic.y,.5*uRic.z));pg.rgb*=1.+.30*uRic.z; // amido e aria rendono opaco; il velluto schiarisce già, il colore compensa
   float bianco=smoothstep(.03,.6,pg.a);
   vec4 pa=pasta(p-n*.0025);float A=pa.x,Nv=pa.y; // da qui l'aspetto: ruvidezza, grana, velluto
   float ruv=.012+(.30*sat(A*1.5)*(1.-.55*pa.z)+.38*sat(Nv*1.9))*(1.-.4*pa.w),gr=min(.15,A*.22)+.92*Nv,vel=sat(max(A*(1.65-1.25*A),Nv*(3.-2.2*Nv)))*(1.-pa.z);ruv=ruv*(1.-.7*uRic.x)+.20*uRic.y+.14*uRic.z;vel=max(vel,.45*uRic.z+.25*uRic.y); // olio, amido di mais, aria

@@ -234,7 +234,7 @@ fn vic(i:vec3i)->u32{return cella(clamp(i,vec3i(0),vec3i(VX-1,VY-1,VZ-1)));}
  if(m>.05){let z=p[id.x];let mosso=min(1.,max(0.,length(z.c0)+length(z.c1)+length(z.c2)-1.5)/14.);let k=.03*mosso;
   let vic=1.-smoothstep(.016,.036,length(z.x-(u.dita[0].p+u.dita[1].p+u.dita[2].p+u.dita[3].p)*.25));
   // Ricetta: ciò che passa tra i fili della frusta o nella mano prende anche dose e colore dell'insieme.
-  let me=select(0.,.012*vic,u.tin.x>=0.&&u.pugno.x>=0.);
+  let me=select(0.,.0025+.0095*vic,u.tin.x>=0.&&u.pugno.x>=0.);
   p[id.x].chim=mix(mix(z.chim,b[n+1u].y/m,u.scambio),u.z1,me);p[id.x].col=chiudi(mix(mix(tinta(z.col),b[n]/m,k*.4),max(u.tin,vec4f(0.)),me),mix(mix(pasta(z.col),b[n+2u]/m,k),u.pugno,select(0.,.016*vic,u.pugno.x>=0.)));}
 }`;
 

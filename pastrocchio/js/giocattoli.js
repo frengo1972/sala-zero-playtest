@@ -1,15 +1,15 @@
 // Giocattoli da affondare e ripescare. Modelli disegnati dal codice, di nostra invenzione.
-// s: sfere che la simulazione vede (x, y, z, raggio; origine alla base). alto: altezza. peso: densità rispetto allo slime.
+// piedi: punti bassi da cui cola lo slime. s: sfere che la simulazione vede (x, y, z, raggio; origine alla base). alto: altezza. peso: densità rispetto allo slime.
 import { legge, fisica } from './materia.js';
 export const MAX_GIOCHI = 4, SFERE = 3;
 export const GIOCHI = {
-  Omino: { s: [[0, 0.0080, 0, 0.0085], [0, 0.0185, 0, 0.0100], [0, 0.0335, 0, 0.0098]], alto: 0.043, peso: 1.7, t: 'Affonda piano' },
-  Pony: { s: [[-0.0070, 0.0145, 0, 0.0105], [0.0060, 0.0155, 0, 0.0100], [0.0150, 0.0300, 0, 0.0085]], alto: 0.040, peso: 1.45, t: 'Affonda piano' },
-  Paperella: { s: [[-0.0030, 0.0110, 0, 0.0120], [0.0050, 0.0110, 0, 0.0110], [0.0070, 0.0265, 0, 0.0090]], alto: 0.036, peso: 0.45, t: 'Leggera: galleggia' },
-  Dinosauro: { s: [[0, 0.0145, 0, 0.0120], [0.0150, 0.0270, 0, 0.0075], [-0.0170, 0.0100, 0, 0.0075]], alto: 0.042, peso: 2.4, t: 'Il più pesante' }
+  Omino: { piedi: [[0.0016, 0, -0.0045], [0.0016, 0, 0.0045]], s: [[0, 0.0080, 0, 0.0085], [0, 0.0185, 0, 0.0100], [0, 0.0335, 0, 0.0098]], alto: 0.043, peso: 1.7, t: 'Affonda piano' },
+  Pony: { piedi: [[-0.0092, 0, -0.0046], [0.0078, 0, 0.0046], [-0.0092, 0, 0.0046], [0.0078, 0, -0.0046]], s: [[-0.0070, 0.0145, 0, 0.0105], [0.0060, 0.0155, 0, 0.0100], [0.0150, 0.0300, 0, 0.0085]], alto: 0.040, peso: 1.45, t: 'Affonda piano' },
+  Paperella: { piedi: [[0, 0.0002, 0], [0.004, 0.0004, 0.003]], s: [[-0.0030, 0.0110, 0, 0.0120], [0.0050, 0.0110, 0, 0.0110], [0.0070, 0.0265, 0, 0.0090]], alto: 0.036, peso: 0.45, t: 'Leggera: galleggia' },
+  Dinosauro: { piedi: [[-0.0075, 0, 0.006], [0.0086, 0, -0.006], [0.0086, 0, 0.006], [-0.0075, 0, -0.006]], s: [[0, 0.0145, 0, 0.0120], [0.0150, 0.0270, 0, 0.0075], [-0.0170, 0.0100, 0, 0.0075]], alto: 0.042, peso: 2.4, t: 'Il più pesante' }
 };
 const SCALA = 0.8; // i modelli sono disegnati un po' più grandi
-for (const g of Object.values(GIOCHI)) { g.alto *= SCALA; g.s = g.s.map(q => q.map(v => v * SCALA)); }
+for (const g of Object.values(GIOCHI)) { g.alto *= SCALA; for (const k of ['s', 'piedi']) g[k] = g[k].map(q => q.map(v => v * SCALA)); }
 const NERO = [0.05, 0.05, 0.07, 1];
 const occhi = (m, x, y, z, r) => { for (const k of [-1, 1]) m.uovo([x, y, k * z], [r, r, r * 0.6], NERO, 8); return m; };
 const piccolo = m => { for (let i = 0; i < m.v.length; i += 10) for (let k = 0; k < 3; k++) m.v[i + k] *= SCALA; return m; };
