@@ -1,5 +1,5 @@
 // Materiali come quattro quantità (argilla, neve, metallo, cangiante): nomi, forme con cui si aggiungono, che cosa c'è in un punto.
-import { CIOTOLA, CY, PIANO } from './materia.js';
+import { CIOTOLA, CY, PIANO, CELLA } from './materia.js';
 // p: argilla, neve, metallo, cangiante. d: dose di attivatore. w: bianco. c: colori. v, g: schiocco e gesto del suono. forma: come arriva.
 export const MATERIALI = {
   Lucido: { p: [0, 0, 0, 0], d: 1, w: 0.22, c: [['Rosa', 'Turchese', 'Giallo'], ['Viola', 'Rosa', 'Turchese'], ['Blu', 'Verde', 'Giallo'], ['Turchese', 'Viola', 'Rosa']], forma: 'colata', t: 'Elastico e lucido' },
@@ -36,6 +36,8 @@ export function porzione(forma, x, y, z) {
 }
 // Ciotola appena preparata: un cumulo di corda arrotolata o di palline, non un disco piatto.
 export function cumulo(come, piatto) {
+  if (piatto === 3) { const l = [], L = CELLA.lato; for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) l.push({ a: [i * L, 0.0185, j * L - 0.0], b: [i * L, 0.0185, j * L], r: 0.0135, c: (i + 3 + (j + 2) * 2) % 3, s: 0, cubo: 1 }); return l; }
+  if (piatto === 2) return [0, 1, 2, 3].map(i => ({ a: [-0.055, PIANO.y + 0.0135, i * 0.0242 - 0.0363], b: [0.055, PIANO.y + 0.0135, i * 0.0242 - 0.0363], r: 0.0117, c: come === 'treccia' ? -1 : i % 3, s: i * 0.03 }));
   const l = [], posa = (x, z, r, su) => [x, pavimento(x, z, piatto) + r + 0.0015 + su, z];
   if (come === 'palle') { const r = 0.0138; let c = 0; for (const [R, n, su, f] of [[0, 1, 0, 0], [0.0295, 6, 0, 0.3], [0.0535, piatto ? 0 : 7, 0, 0], [0.017, 3, 0.0235, 0.8], [0, 1, piatto ? 0.044 : 0.042, 0], [0.044, piatto ? 5 : 0, 0.012, 0.6]]) for (let i = 0; i < n; i++) { const a = f + i / n * 6.283, p = posa(R * Math.cos(a), R * Math.sin(a), r, su); l.push({ a: p, b: p, r, c: c++ % 3, s: 0 }); } return l; }
   const r = 0.0127, tratti = piatto ? [[0.047, 0.007, 2, 0], [0.032, 0.004, 1.3, 0.021], [0.010, 0, 0.7, 0.041]] : [[0.050, 0.006, 1.8, 0], [0.027, 0.004, 1, 0.021], [0.007, 0, 0.5, 0.039]]; let s = 0, a = Math.random() * 6.28;
@@ -49,7 +51,7 @@ export function particelle(pezzi, P, dentro, fai) {
     const d = q.b.map((v, i) => v - q.a[i]), L2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, L = Math.sqrt(L2), min = q.a.map((v, i) => Math.ceil((Math.min(v, q.b[i]) - q.r) / P)), max = q.a.map((v, i) => Math.floor((Math.max(v, q.b[i]) + q.r) / P));
     const k = L > 0 ? d.map(v => v / L) : [1, 0, 0], u = Math.abs(k[1]) > 0.9 ? [1, 0, 0] : (h => [-k[2] / h, 0, k[0] / h])(Math.hypot(k[0], k[2])), w = [k[1] * u[2] - k[2] * u[1], k[2] * u[0] - k[0] * u[2], k[0] * u[1] - k[1] * u[0]];
     for (let i = min[0]; i <= max[0]; i++) for (let j = min[1]; j <= max[1]; j++) for (let m = min[2]; m <= max[2]; m++) {
-      const x = i * P, y = j * P, z = m * P, e = [x - q.a[0], y - q.a[1], z - q.a[2]], t = L2 > 0 ? Math.min(1, Math.max(0, (e[0] * d[0] + e[1] * d[1] + e[2] * d[2]) / L2)) : 0, f = e.map((v, n) => v - d[n] * t); if (f[0] ** 2 + f[1] ** 2 + f[2] ** 2 > q.r * q.r || !dentro(x, y, z)) continue;
+      const x = i * P, y = j * P, z = m * P, e = [x - q.a[0], y - q.a[1], z - q.a[2]], t = L2 > 0 ? Math.min(1, Math.max(0, (e[0] * d[0] + e[1] * d[1] + e[2] * d[2]) / L2)) : 0, f = e.map((v, n) => v - d[n] * t); if ((q.cubo ? Math.max(Math.abs(f[0]), Math.abs(f[2])) > 0.0088 : f[0] ** 2 + f[1] ** 2 + f[2] ** 2 > q.r * q.r) || !dentro(x, y, z)) continue;
       const chiave = (i + 200) * 1e6 + j * 1e3 + m + 200; if (visti.has(chiave)) continue; visti.add(chiave);
       const giro = Math.atan2(f[0] * w[0] + f[1] * w[1] + f[2] * w[2], f[0] * u[0] + f[2] * u[2]) / 6.2832 + (q.s + t * L) / 0.075 + 40;
       l.push(fai(x + (Math.random() - 0.5) * P * 0.4, y + (Math.random() - 0.5) * P * 0.4, z + (Math.random() - 0.5) * P * 0.4, q.c < 0 ? Math.floor(giro * 3) % 3 : q.c));

@@ -7,7 +7,8 @@ export const RAGGIO_PERLINA = 0.0024;
 export const PIANO = { y: 0.009, r: 0.0885 };          // superficie piana: quota e raggio utile
 export const PALA = { mezza: 0.031, r: 0.006, alta: 0.03 }; // spatola: mezza larghezza, raggio del bordo, altezza
 export const VASCA = { x: 0.070, z: 0.050, y: 0.009, alta: 0.027 }; // vaschetta: mezze misure interne, fondo e orlo
-export const PASSO_GRIGLIA = 0.016;                 // lato dei quadretti di griglia e stampo
+export const PASSO_GRIGLIA = 0.020;                 // lato dei quadretti della griglia, che ha lame alte 16 mm
+export const CELLA = { lato: 0.020, alta: 0.024 };  // stampo: celle dentro la vaschetta, con le pareti fino a questa quota
 export const MAX_BRILLI = 4096;                     // brillantini e pagliuzze disegnati
 export const VOLUME_MAX = 330e-6;                   // slime, in metri cubi
 

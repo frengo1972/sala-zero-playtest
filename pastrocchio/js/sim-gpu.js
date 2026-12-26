@@ -1,7 +1,7 @@
 // Slime viscoelastico in 3D sulla scheda grafica: MLS-MPM con particelle che ricordano la deformazione elastica (Maxwell).
 // Ogni particella: posizione e dose di attivatore, velocità e danno, matrice affine, deformazione b, pigmenti.
 // Il risultato è un volume di densità e colore, uguale a quello della riserva su processore.
-import { CIOTOLA, LATO, ALTO, CY, DITA, BOLLE, PIANO, PALA, VASCA, PASSO_GRIGLIA, MAX_BRILLI, RAGGIO_PERLINA, VOLUME_MAX, LEGGE_WGSL, FISICA_WGSL, LIVELLI } from './materia.js';
+import { CIOTOLA, LATO, ALTO, CY, DITA, BOLLE, PIANO, PALA, VASCA, PASSO_GRIGLIA, CELLA, MAX_BRILLI, RAGGIO_PERLINA, VOLUME_MAX, LEGGE_WGSL, FISICA_WGSL, LIVELLI } from './materia.js';
 
 const f = x => { const s = String(x); return /[.e]/.test(s) ? s : s + '.'; };
 const COMUNE = L => `
@@ -39,8 +39,9 @@ fn press(ro:f32,x:f32,co:f32)->f32{let r=ro/PIENO;if(r<1.){return -COES*co*(.12+
 @compute @workgroup_size(64) fn slime(@builtin(global_invocation_id) id:vec3u){
  if(id.x>=u.n){return;}
  let a=p[id.x];if(a.x.y<0.){return;}let l=legge(a.chim);let fi=fisica(unpack2x16unorm(a.col.z));
- let G=l.x*fi.G*(1.+2.5*u.carica+6.*u.carica*u.carica)*(1.-.85*a.danno)*(1.+IND*max(0.,a.bd.x+a.bd.y+a.bd.z-3.));
- let t=(a.bd.x+a.bd.y+a.bd.z)/3.;let pr=press(a.ro,a.chim,fi.coes)-KT*a.i1*(1.-.8*a.danno);
+ let duro=min(1.,fi.ced*.06); // argilla: il taglio non la rammollisce, ma i due bordi non si riprendono
+ let G=l.x*fi.G*(1.+2.5*u.carica+6.*u.carica*u.carica)*(1.-.85*a.danno*(1.-duro))*(1.+IND*max(0.,a.bd.x+a.bd.y+a.bd.z-3.));
+ let t=(a.bd.x+a.bd.y+a.bd.z)/3.;let pr=press(a.ro,a.chim,fi.coes*(1.-.9*a.danno*duro))-KT*a.i1*(1.-.8*a.danno);
  let S=mat3x3f(vec3f(a.bd.x-t,a.bo.x,a.bo.y)*G-vec3f(pr,0.,0.),vec3f(a.bo.x,a.bd.y-t,a.bo.z)*G-vec3f(0.,pr,0.),vec3f(a.bo.y,a.bo.z,a.bd.z-t)*G-vec3f(0.,0.,pr));
  versa(a.x,1.,a.v,mat3x3f(a.c0,a.c1,a.c2)-S*(u.dt*4.*INV*INV));
 }
@@ -76,9 +77,11 @@ const GRIGLIA = L => COMUNE(L) + `
     if(vn<0.){r-=nn*vn;}
     r-=(r-nn*dot(r,nn))*min(1.,u.dt*(30.+500.*u.colla));
     v=r+d.v;atomicAdd(&s[8u+k],i32(length(v-prima)*m*4096.));}
-  }else if(d.modo>5.5){ // griglia: 6 quella che si preme, 7 lo stampo fermo con le pareti più alte
-   let q=x-c;let b=max(.0021,DX*.52);let su=select((abs(q.y)<b),(q.y>-.004)&&(q.y<.006),(d.modo>6.5));let f=abs(q.xz/PG-round(q.xz/PG))*PG;
-   if(su&&max(abs(q.x),abs(q.z))<d.r+b&&min(f.x,f.y)<b){atomicAdd(&s[8u+k],i32(length(v-d.v)*m*4096.));v=d.v;}
+  }else if(d.modo>5.5){ // griglia: le lame scendono e scostano la massa dai due lati
+   let kd=k;let q=x-c;let b=DX*1.5;let g=q.xz-round(q.xz/PG)*PG;let w=1.-abs(g)/b;
+   if(q.y>-.002&&q.y<.05&&max(abs(q.x),abs(q.z))<d.r+b&&max(w.x,w.y)>0.){let prima=v;let sp=min(.05,abs(d.v.y))*clamp(g/(DX*.5),vec2f(-1.),vec2f(1.))*(.2+.8*w);
+    if(w.x>0.){v.x=sp.x;}if(w.y>0.){v.z=sp.y;}
+    atomicAdd(&s[8u+kd],i32(length(v-prima)*m*4096.));}
   }else if(d.modo>=4.){ // spatola: bordo tondo in basso, parete sopra. L'angolo sta nella parte decimale di modo
    let an=(d.modo-4.)*6.4;let ax=vec3f(cos(an),0.,sin(an));let q=x-c;var z=q-ax*clamp(dot(q,ax),-PALAM,PALAM);z.y-=clamp(z.y,0.,PALAH);let l=length(z);
    if(l<d.r){let nn=select(vec3f(0.,-1.,0.),z/l,l>1e-5);var r=v-d.v;let vn=dot(r,nn);let prima=v;if(vn<0.){r-=nn*vn;}
@@ -89,6 +92,7 @@ const GRIGLIA = L => COMUNE(L) + `
  let q=x-vec3f(0.,${f(CY)},0.);let l=length(q);let rr=length(x.xz);
  if(u.piatto>.5){
   if(x.y<=max(${f(PIANO.y)},DX*2.05)){v.y=max(v.y,0.);let f=1.-min(1.,u.dt*(12.+2200.*u.colla*u.colla)*u.mAttr);v.x*=f;v.z*=f;}
+  if(u.piatto>2.5&&x.y<${f(CELLA.alta)}){let w=x.xz/${f(CELLA.lato)}-.5;let k=abs(w-round(w))*${f(CELLA.lato)};if(min(k.x,k.y)<DX*.5){v=vec3f(0.);}}
   if(u.piatto>1.5){if(abs(x.x)>${f(VASCA.x)}&&x.x*v.x>0.){v.x=0.;}if(abs(x.z)>${f(VASCA.z)}&&x.z*v.z>0.){v.z=0.;}}
   else if(rr>${f(PIANO.r-0.002)}){let nn=vec3f(-x.x,0.,-x.z)/rr;let vn=dot(v,nn);if(vn<0.){v-=nn*vn;}}
  }else if(x.y<${f(CIOTOLA.orlo)}&&l>${f(CIOTOLA.R)}){
@@ -128,8 +132,8 @@ fn presa(a:ptr<function,P>)->f32{
  let gr=max(max(length(lm[0]),length(lm[1])),length(lm[2]))*u.dt;if(gr>.25){lm*=.25/gr;}
  var B=mat3x3f(vec3f(a.bd.x,a.bo.x,a.bo.y),vec3f(a.bo.x,a.bd.y,a.bo.z),vec3f(a.bo.y,a.bo.z,a.bd.z));
  let LB=lm*B;B=B+(LB+transpose(LB))*u.dt;
- let l=legge(a.chim);var ced=0.; // sotto la spatola e tra le dita la pasta cede: resta dove la si porta
- for(var k=0u;k<4u;k++){let d=u.dita[k];if(d.modo>5.5){if(d.modo<6.5&&max(abs(a.x.x-d.p.x),abs(a.x.z-d.p.z))<d.r+.004){ced=max(ced,45.*(1.-smoothstep(.003,.012,abs(a.x.y-d.p.y))));}}
+ let l=legge(a.chim);var ced=0.;var lama=0.; // sotto la spatola e tra le dita la pasta cede: resta dove la si porta
+ for(var k=0u;k<4u;k++){let d=u.dita[k];if(d.modo>5.5){if(d.modo<6.5&&max(abs(a.x.x-d.p.x),abs(a.x.z-d.p.z))<d.r+.004){let z=1.-smoothstep(.003,.012,abs(a.x.y-d.p.y-.025)-.025);ced=max(ced,45.*z);let g=a.x.xz-d.p.xz;let t=abs(g-round(g/PG)*PG);lama=z*(1.-smoothstep(DX*1.2,DX*2.4,min(t.x,t.y)));}}
   else if(d.modo>=4.){let an=(d.modo-4.)*6.4;let ax=vec3f(cos(an),0.,sin(an));let q=a.x-d.p;var z=q-ax*clamp(dot(q,ax),-PALAM,PALAM);z.y-=clamp(z.y,0.,PALAH);ced=max(ced,90.*(1.-smoothstep(d.r,d.r+.012,length(z))));}
   else if(d.modo>1.1&&d.modo<1.5){ced=max(ced,30.*(1.-smoothstep(d.r,d.r+.010,length(a.x-d.p))));}}
  let r=exp(-u.dt*(1./(l.y*fi.tau)+ced));
@@ -139,7 +143,7 @@ fn presa(a:ptr<function,P>)->f32{
  let det=a.bd.x*(a.bd.y*a.bd.z-a.bo.z*a.bo.z)-a.bo.x*(a.bo.x*a.bd.z-a.bo.z*a.bo.y)+a.bo.y*(a.bo.x*a.bo.z-a.bd.y*a.bo.y);
  if(det>.05){let z=pow(det,-1./3.);a.bd*=z;a.bo*=z;}else{a.bd=vec3f(1.);a.bo=vec3f(0.);}
  var t=a.bd.x+a.bd.y+a.bd.z;let lim=l.z*fi.lim*(1.-min(.86,2.1*u.carica));
- a.danno*=exp(-u.dt*2.2);
+ a.danno=max(a.danno*exp(-u.dt*2.2/(1.+.6*fi.ced)),lama); // tagliata: sul bordo non si riattacca subito, e quasi mai nell'argilla
  let mCede=1./max(fi.ced,1e-6);if(t-3.>mCede){let k=sqrt(mCede/(t-3.));a.bd=vec3f(1.)+(a.bd-1.)*k;a.bo*=k;t=3.+mCede;if(fi.coes<.4){a.danno=max(a.danno,.7);}} // plastico: oltre la soglia scorre e non torna indietro
  if(t>3.+lim){ // legami rotti tutti insieme: strappo
   a.bd=vec3f(1.);a.bo=vec3f(0.);if(a.danno<.3){atomicAdd(&s[0],1);atomicAdd(&s[1],i32(a.x.x*10000.));}a.danno=1.;}
@@ -240,9 +244,9 @@ const LAVORI = L => COMUNE(L).replace('@group(0) @binding(0) var<uniform> u:U;',
 @group(0) @binding(0) var<uniform> q:vec4f;@group(0) @binding(1) var<storage,read_write> p:array<P>;@group(0) @binding(2) var<storage,read> l:array<P>;@group(0) @binding(3) var<storage,read_write> k:atomic<u32>;
 @compute @workgroup_size(64) fn togli(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)<q.x&&floor(p[id.x].i0)==q.y+1.){p[id.x].x=vec3f(0.,-1.,0.);p[id.x].i0=0.;p[id.x].i3=0.;}}
 @compute @workgroup_size(64) fn riempi(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)<q.x&&p[id.x].x.y<0.){let i=atomicAdd(&k,1u);if(f32(i)<q.y){p[id.x]=l[i];}}}
-// Dal piano alla ciotola: la massa si raccoglie verso il centro e si alza quanto il fondo.
+// Nella ciotola la massa si raccoglie verso il centro e si alza quanto il fondo; nella vaschetta si stringe.
 @compute @workgroup_size(64) fn travasa(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)>=q.x||p[id.x].x.y<0.){return;}
- var x=p[id.x].x;let r=length(x.xz);let s=min(r,.066*(1.-exp(-r/.05)))/max(r,1e-5);x.x*=s;x.z*=s;x.y=min(.125,x.y+${f(CY)}-sqrt(${f((CIOTOLA.R - 0.002) ** 2)}-r*r*s*s)-${f(PIANO.y)});p[id.x].x=x;p[id.x].v=vec3f(0.);}`;
+ var x=p[id.x].x;if(q.y>1.5){p[id.x].x=vec3f(clamp(x.x*.76,-.067,.067),min(.125,${f(PIANO.y)}+(x.y-${f(PIANO.y)})*1.5),clamp(x.z*.54,-.047,.047));p[id.x].v=vec3f(0.);return;}let r=length(x.xz);let s=min(r,.066*(1.-exp(-r/.05)))/max(r,1e-5);x.x*=s;x.z*=s;x.y=min(.125,x.y+${f(CY)}-sqrt(${f((CIOTOLA.R - 0.002) ** 2)}-r*r*s*s)-${f(PIANO.y)});p[id.x].x=x;p[id.x].v=vec3f(0.);}`;
 const ZERO = [0, 0, 0, 0], FERMO = [-1, 0, 0, 0];
 
 export class SimGPU {
@@ -307,7 +311,7 @@ export class SimGPU {
     const enc = dev.createCommandEncoder(), c = enc.beginComputePass(); c.setPipeline(this.kL[cosa]); c.setBindGroup(0, dev.createBindGroup({ layout: this.lL, entries: [u, this.bP, this.bN, k].map((buffer, binding) => ({ binding, resource: { buffer } })) })); c.dispatchWorkgroups(Math.ceil(this.n / 64)); c.end(); dev.queue.submit([enc.finish()]);
   }
   togli(dito) { this.lavora('togli', dito); this.inViaggio = 4; }
-  travasa() { this.lavora('travasa'); }
+  travasa(dove = 0) { this.lavora('travasa', dove); }
   perlina(x, y, z, r = RAGGIO_PERLINA) { if (this.m >= this.maxCorpi) return -1; this.dev.queue.writeBuffer(this.bE, this.m * 32, new Float32Array([x, y, z, r, 0, -0.3, 0, 0])); return this.m++; }
   bolla(k, x, y, z, r) { this.dev.queue.writeBuffer(this.bE, k * 32, new Float32Array([x, y, z, r, 0, 0, 0, 1])); }
   preparaBrilli() {

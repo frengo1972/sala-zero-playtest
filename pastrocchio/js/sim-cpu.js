@@ -1,5 +1,5 @@
 // Riserva senza WebGPU: lo stesso metodo di sim-gpu.js su processore, con meno particelle e perline. Gira in un Worker.
-import { CIOTOLA, LATO, ALTO, CY, DITA, BOLLE, PIANO, PALA, VASCA, PASSO_GRIGLIA as PG, MAX_BRILLI, VOLUME_MAX, LIVELLI, legge, fisica } from './materia.js';
+import { CIOTOLA, LATO, ALTO, CY, DITA, BOLLE, PIANO, PALA, VASCA, PASSO_GRIGLIA as PG, CELLA, MAX_BRILLI, VOLUME_MAX, LIVELLI, legge, fisica } from './materia.js';
 
 const L = LIVELLI.cpu, NX = L.nx, NY = L.ny, NZ = L.nx, DX = LATO / NX, INV = 1 / DX, M = LATO / 2, PIENO = (DX / L.passo) ** 3;
 const VX = L.vx, VY = L.vy, VZ = L.vx, VINV = VX / LATO, VPIENO = (1 / VINV / L.passo) ** 3, CELLE = VX * VY * VZ;
@@ -9,10 +9,11 @@ const mezzo = (() => { const f = new Float32Array(1), i = new Int32Array(f.buffe
 const norma = (a, b, c) => Math.sqrt(a * a + b * b + c * c);
 
 // Sotto la spatola e tra le dita la pasta cede: resta dove la si porta.
+let lama = 0;
 const cede = (dita, x, y, z) => {
-  let c = 0;
+  let c = 0; lama = 0;
   for (const d of dita) {
-    if (d?.modo > 5.5) { if (d.modo < 6.5 && Math.max(Math.abs(x - d.x), Math.abs(z - d.z)) < d.r + 0.004) c = Math.max(c, 45 * (1 - Math.min(1, Math.max(0, (Math.abs(y - d.y) - 0.003) / 0.009)))); continue; }
+    if (d?.modo > 5.5) { if (d.modo < 6.5 && Math.max(Math.abs(x - d.x), Math.abs(z - d.z)) < d.r + 0.004) { const q = 1 - Math.min(1, Math.max(0, (Math.abs(y - d.y - 0.025) - 0.028) / 0.009)), t = Math.min(...[x - d.x, z - d.z].map(v => Math.abs(v - Math.round(v / PG) * PG))); c = Math.max(c, 45 * q); lama = q * Math.min(1, Math.max(0, 2 - t / (DX * 1.2))); } continue; }
     if (!d || d.modo < 1.1 || d.modo > 1.5 && d.modo < 4) continue;
     let X = x - d.x, Y = y - d.y, Z = z - d.z; const pala = d.modo >= 4;
     if (pala) { const an = (d.modo - 4) * 6.4, ca = Math.cos(an), sa = Math.sin(an), a = Math.min(PALA.mezza, Math.max(-PALA.mezza, X * ca + Z * sa)); X -= a * ca; Z -= a * sa; Y -= Math.min(PALA.alta, Math.max(0, Y)); }
@@ -34,7 +35,7 @@ export class SimCPU {
     this.piatto = piatto; this.vetro = new Float32Array(NX * NY * NZ * 4);
     for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++) {
       const n = ((i * NY + j) * NZ + k) * 4, X = i * DX - M, Y = j * DX, Z = k * DX - M, l = Math.hypot(X, Y - CY, Z), r = Math.hypot(X, Z), w = this.vetro;
-      if (piatto) { if (Y <= Math.max(PIANO.y, DX * 2.05)) { w[n + 1] = 1; w[n + 3] = 1; } else if (piatto > 1) { if (Math.abs(X) > VASCA.x) { w[n] = -Math.sign(X); w[n + 3] = 3; } else if (Math.abs(Z) > VASCA.z) { w[n + 2] = -Math.sign(Z); w[n + 3] = 3; } } else if (r > PIANO.r - 0.002) { w[n] = -X / r; w[n + 2] = -Z / r; w[n + 3] = 3; } }
+      if (piatto) { if (Y <= Math.max(PIANO.y, DX * 2.05)) { w[n + 1] = 1; w[n + 3] = 1; } else if (piatto > 2 && Y < CELLA.alta && Math.min(...[X, Z].map(v => Math.abs(v / CELLA.lato - 0.5 - Math.round(v / CELLA.lato - 0.5)) * CELLA.lato)) < DX * 0.4) w[n + 3] = 4; else if (piatto > 1) { if (Math.abs(X) > VASCA.x) { w[n] = -Math.sign(X); w[n + 3] = 3; } else if (Math.abs(Z) > VASCA.z) { w[n + 2] = -Math.sign(Z); w[n + 3] = 3; } } else if (r > PIANO.r - 0.002) { w[n] = -X / r; w[n + 2] = -Z / r; w[n + 3] = 3; } }
       else if (Y < CIOTOLA.orlo && l > CIOTOLA.R) { w[n] = -X / l; w[n + 1] = -(Y - CY) / l; w[n + 2] = -Z / l; w[n + 3] = 1; }
       else if (Y >= CIOTOLA.orlo && r > 0.0835) { w[n] = -X / r; w[n + 2] = -Z / r; w[n + 3] = 2; }
     }
@@ -50,7 +51,7 @@ export class SimCPU {
     }
   }
   togli(dito) { for (let p = 0; p < this.n; p++) if (Math.floor(this.preso[p]) === dito + 1) { this.x[p * 3 + 1] = -1; this.preso[p] = 0; this.tipo[p] = 0; } }
-  travasa() { const { x } = this; for (let o = 0; o < this.n * 3; o += 3) { if (x[o + 1] < 0) continue; const r = Math.hypot(x[o], x[o + 2]), t = Math.min(r, 0.066 * (1 - Math.exp(-r / 0.05))), k = t / Math.max(r, 1e-5); x[o] *= k; x[o + 2] *= k; x[o + 1] = Math.min(0.125, x[o + 1] + CY - Math.sqrt((CIOTOLA.R - 0.002) ** 2 - t * t) - PIANO.y); this.v.fill(0, o, o + 3); } }
+  travasa(dove) { const { x } = this; if (dove > 1) { for (let o = 0; o < this.n * 3; o += 3) if (x[o + 1] >= 0) { x[o] = Math.min(0.067, Math.max(-0.067, x[o] * 0.76)); x[o + 1] = Math.min(0.125, PIANO.y + (x[o + 1] - PIANO.y) * 1.5); x[o + 2] = Math.min(0.047, Math.max(-0.047, x[o + 2] * 0.54)); this.v.fill(0, o, o + 3); } return; } for (let o = 0; o < this.n * 3; o += 3) { if (x[o + 1] < 0) continue; const r = Math.hypot(x[o], x[o + 2]), t = Math.min(r, 0.066 * (1 - Math.exp(-r / 0.05))), k = t / Math.max(r, 1e-5); x[o] *= k; x[o + 2] *= k; x[o + 1] = Math.min(0.125, x[o + 1] + CY - Math.sqrt((CIOTOLA.R - 0.002) ** 2 - t * t) - PIANO.y); this.v.fill(0, o, o + 3); } }
   perlina(x, y, z, r) { if (this.m < MAXC) this.e.set([x, y, z, r, 0, -0.3, 0, 0], this.m++ * 8); }
   bolla(k, x, y, z, r) { this.e.set([x, y, z, r, 0, 0, 0, 1], k * 8); }
   brillantini(x, y, z, r, tipo, quota) { this.brilla = true; for (let i = 0; i < this.n; i++) { const l2 = ((this.x[i * 3] - x) ** 2 + (2.6 * (this.x[i * 3 + 1] - y)) ** 2 + (this.x[i * 3 + 2] - z) ** 2) / (r * r); if (l2 < 1 && this.x[i * 3 + 1] > 0 && !this.tipo[i] && Math.random() < quota * (1 - l2)) this.tipo[i] = tipo; } }
@@ -76,8 +77,8 @@ export class SimCPU {
     const { x, v, C, b, g, ro, chim, danno, e } = this, q4 = h * 4 * INV * INV, car = (1 + 2.5 * u.carica + 6 * u.carica * u.carica), w = new Float64Array(9);
     for (let p = 0; p < this.n; p++) {
       if (x[p * 3 + 1] < 0) continue; const F = fisica(this.pasta[p * 4], this.pasta[p * 4 + 1]);
-      const o = p * 3, c = p * 9, d = p * 6, l = legge(chim[p]), tb = b[d] + b[d + 1] + b[d + 2], G = l.G * F[0] * car * (1 - 0.85 * danno[p]) * (1 + 0.12 * Math.max(0, tb - 3)) * q4, rr = ro[p] / PIENO;
-      const t = tb / 3, pr = ((rr < 1 ? -0.6 * F[3] * Math.min(1, 0.12 + 1.25 * chim[p]) * (1 - rr) * rr * rr : 2.2 * Math.min(0.6, rr - 1)) - 1.6 * this.J[p] * (1 - 0.8 * danno[p])) * q4;
+      const o = p * 3, c = p * 9, d = p * 6, l = legge(chim[p]), tb = b[d] + b[d + 1] + b[d + 2], G = l.G * F[0] * car * (1 - 0.85 * danno[p] * (1 - Math.min(1, F[4] * 0.06))) * (1 + 0.12 * Math.max(0, tb - 3)) * q4, rr = ro[p] / PIENO;
+      const t = tb / 3, pr = ((rr < 1 ? -0.6 * F[3] * (1 - 0.9 * danno[p] * Math.min(1, F[4] * 0.06)) * Math.min(1, 0.12 + 1.25 * chim[p]) * (1 - rr) * rr * rr : 2.2 * Math.min(0.6, rr - 1)) - 1.6 * this.J[p] * (1 - 0.8 * danno[p])) * q4;
       const sx = (b[d] - t) * G - pr, sy = (b[d + 1] - t) * G - pr, sz = (b[d + 2] - t) * G - pr, xy = b[d + 3] * G, xz = b[d + 4] * G, yz = b[d + 5] * G;
       this.sparge(x[o], x[o + 1], x[o + 2], 1, v[o], v[o + 1], v[o + 2], C[c] - sx, C[c + 1] - xy, C[c + 2] - xz, C[c + 3] - xy, C[c + 4] - sy, C[c + 5] - yz, C[c + 6] - xz, C[c + 7] - yz, C[c + 8] - sz, w);
     }
@@ -111,22 +112,22 @@ export class SimCPU {
           const a = Math.min(0.09, Math.max(0, qy * ay + qz * az)), dx = qx, dy = qy - ay * a, dz = qz - az * a, l = norma(dx, dy, dz);
           if (l < d.r) { const nx = l > 1e-5 ? dx / l : 0, ny = l > 1e-5 ? dy / l : -1, nz = l > 1e-5 ? dz / l : 0; let rx = vx - d.vx, ry = vy - d.vy, rz = vz - d.vz; const vn = rx * nx + ry * ny + rz * nz; const vt = Math.max(0, vn); rx = (rx - nx * vn) * (1 - attD) + nx * vt; ry = (ry - ny * vn) * (1 - attD) + ny * vt; rz = (rz - nz * vn) * (1 - attD) + nz * vt; vx = rx + d.vx; vy = ry + d.vy; vz = rz + d.vz; this.fd[f] += norma(vx - ox, vy - oy, vz - oz) * m; }
         } else if (d.modo > 5.5) {
-          const b = Math.max(0.0021, DX * 0.45);
-          if ((d.modo > 6.5 ? qy > -0.004 && qy < 0.006 : Math.abs(qy) < b) && Math.max(Math.abs(qx), Math.abs(qz)) < d.r + b && Math.min(Math.abs(qx / PG - Math.round(qx / PG)), Math.abs(qz / PG - Math.round(qz / PG))) * PG < b) { vx = d.vx; vy = d.vy; vz = d.vz; this.fd[f] += norma(vx - ox, vy - oy, vz - oz) * m; }
+          const b = DX * 1.5, l1 = v => Math.min(0.05, Math.abs(d.vy)) * Math.min(1, Math.max(-1, v / (DX * 0.5))), gx = qx - Math.round(qx / PG) * PG, gz = qz - Math.round(qz / PG) * PG, wx = 1 - Math.abs(gx) / b, wz = 1 - Math.abs(gz) / b;
+          if (qy > -0.002 && qy < 0.05 && Math.max(Math.abs(qx), Math.abs(qz)) < d.r + b && Math.max(wx, wz) > 0) { if (wx > 0) vx = l1(gx) * (0.2 + 0.8 * wx); if (wz > 0) vz = l1(gz) * (0.2 + 0.8 * wz); this.fd[f] += norma(vx - ox, vy - oy, vz - oz) * m; }
         } else if (d.modo >= 4) {
           const an = (d.modo - 4) * 6.4, ca = Math.cos(an), sa = Math.sin(an), a = Math.min(PALA.mezza, Math.max(-PALA.mezza, qx * ca + qz * sa)), dx = qx - ca * a, dy = qy - Math.min(PALA.alta, Math.max(0, qy)), dz = qz - sa * a, l = norma(dx, dy, dz);
           if (l < d.r) { const nx = l > 1e-5 ? dx / l : 0, ny = l > 1e-5 ? dy / l : -1, nz = l > 1e-5 ? dz / l : 0, z = 1 - Math.min(1, h * 45); const rx = vx - d.vx, ry = vy - d.vy, rz = vz - d.vz, vn = rx * nx + ry * ny + rz * nz, vt = Math.max(0, vn); vx = (rx - nx * vn) * z + nx * vt + d.vx; vy = (ry - ny * vn) * z + ny * vt + d.vy; vz = (rz - nz * vn) * z + nz * vt + d.vz; this.fd[f] += norma(vx - ox, vy - oy, vz - oz) * m; }
         } else { const l2 = (qx * qx + qy * qy + qz * qz) / (d.r * d.r); if (l2 < 1) { const w = Math.min(1, (1 - l2) * h * 900); vx += (d.vx - vx) * w; vy += (d.vy - vy) * w; vz += (d.vz - vz) * w; this.fd[f] += norma(vx - ox, vy - oy, vz - oz) * m; } }
       }
       const tipo = vetro[n + 3];
-      if (tipo) { const a = vetro[n], b = vetro[n + 1], c = vetro[n + 2], vn = vx * a + vy * b + vz * c; if (tipo === 1) { const q = 1 - attrito, vv = Math.max(0, vn); vx = (vx - a * vn) * q + a * vv; vy = (vy - b * vn) * q + b * vv; vz = (vz - c * vn) * q + c * vv; } else if (tipo === 3) { if (vn < 0) { vx -= a * vn; vz -= c * vn; } } else if (vn < 0.02) { vx += a * (0.02 - vn); vz += c * (0.02 - vn); } }
+      if (tipo) { const a = vetro[n], b = vetro[n + 1], c = vetro[n + 2], vn = vx * a + vy * b + vz * c; if (tipo === 1) { const q = 1 - attrito, vv = Math.max(0, vn); vx = (vx - a * vn) * q + a * vv; vy = (vy - b * vn) * q + b * vv; vz = (vz - c * vn) * q + c * vv; } else if (tipo === 4) vx = vy = vz = 0; else if (tipo === 3) { if (vn < 0) { vx -= a * vn; vz -= c * vn; } } else if (vn < 0.02) { vx += a * (0.02 - vn); vz += c * (0.02 - vn); } }
       if (j < 2 && vy < 0) vy = 0; if (j > NY - 3 && vy > 0) vy = 0;
       const l = norma(vx, vy, vz); if (l > vm) { vx *= vm / l; vy *= vm / l; vz *= vm / l; }
       g[n] = vx; g[n + 1] = vy; g[n + 2] = vz;
     }
   }
   raccogli(h, u, s, dita, tempo) {
-    const { x, v, C, b, g, ro, chim, danno } = this, w = new Float64Array(9), H = 4 * INV, cal = Math.exp(-h * 2.2), lo = DX * 2.1;
+    const { x, v, C, b, g, ro, chim, danno } = this, w = new Float64Array(9), H = 4 * INV, lo = DX * 2.1;
     for (let p = 0; p < this.n; p++) {
       if (x[p * 3 + 1] < 0) { s[13]++; continue; } const F = fisica(this.pasta[p * 4], this.pasta[p * 4 + 1]), cedeA = 1 / Math.max(1e-6, F[4]);
       const o = p * 3, c = p * 9, d = p * 6, base = this.pesi(x[o], x[o + 1], x[o + 2], w), fx = this.fx, fy = this.fy, fz = this.fz;
@@ -149,7 +150,7 @@ export class SimCPU {
       let bxy = (xy + l00 * xy + l01 * Y + l02 * yz + l10 * X + l11 * xy + l12 * xz) * q, bxz = (xz + l00 * xz + l01 * yz + l02 * Z + l20 * X + l21 * xy + l22 * xz) * q, byz = (yz + l10 * xz + l11 * yz + l12 * Z + l20 * xy + l21 * Y + l22 * yz) * q;
       const det = bx * (by * bz - byz * byz) - bxy * (bxy * bz - byz * bxz) + bxz * (bxy * byz - by * bxz);
       if (det > 0.05) { const f = 1 / Math.cbrt(det); bx *= f; by *= f; bz *= f; bxy *= f; bxz *= f; byz *= f; } else { bx = by = bz = 1; bxy = bxz = byz = 0; }
-      danno[p] *= cal; let t = bx + by + bz;
+      danno[p] = Math.max(danno[p] * Math.exp(-h * 2.2 / (1 + 0.6 * F[4])), lama); let t = bx + by + bz;
       if (t - 3 > cedeA) { const k = Math.sqrt(cedeA / (t - 3)); bx = 1 + (bx - 1) * k; by = 1 + (by - 1) * k; bz = 1 + (bz - 1) * k; bxy *= k; bxz *= k; byz *= k; t = 3 + cedeA; if (F[3] < 0.4) danno[p] = Math.max(danno[p], 0.7); }
       if (t > 3 + l.limite * F[2] * (1 - Math.min(0.86, 2.1 * u.carica))) { bx = by = bz = 1; bxy = bxz = byz = 0; if (danno[p] < 0.3) { s[0]++; s[1] += x[o] * 1e4; } danno[p] = 1; }
       b[d] = bx; b[d + 1] = by; b[d + 2] = bz; b[d + 3] = bxy; b[d + 4] = bxz; b[d + 5] = byz;
@@ -217,7 +218,7 @@ export class SimCPUPagina {
   vuota() { this.n = 0; this.liberi = 0; this.inViaggio = 0; this.m = BOLLE; this.carica = 0; this.epoca++; this.manda('vuota'); }
   aggiungi(l) { const k = Math.min(l.length, this.max - this.n), j = Math.min(l.length - k, this.liberi || 0); if (k + j <= 0) return 0; this.n += k; if (j) { this.liberi -= j; this.inViaggio = 3; } this.manda('aggiungi', l.slice(0, k + j)); return k + j; }
   togli(dito) { this.manda('togli', dito); this.inViaggio = 3; }
-  travasa() { this.manda('travasa'); }
+  travasa(dove = 0) { this.manda('travasa', dove); }
   perlina(x, y, z, r) { if (this.m >= this.maxCorpi) return -1; this.manda('perlina', x, y, z, r); return this.m++; }
   bolla(...a) { this.manda('bolla', ...a); }
   brillantini(...a) { this.manda('brillantini', ...a); }

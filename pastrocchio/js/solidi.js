@@ -1,6 +1,6 @@
 // Oggetti solidi fatti di triangoli: strumenti, vaschetta, stampo. Ogni vertice: posizione, normale, tinta e materiale
 // (1 plastica, 0,8 opaco ruvido, 0,6 perla, 0,2 metallo). Entrano nello stesso schermo di perline e brillantini.
-import { VASCA, PASSO_GRIGLIA } from './materia.js';
+import { VASCA, PASSO_GRIGLIA, CELLA } from './materia.js';
 const piu = (a, b, k = 1) => a.map((x, i) => x + b[i] * k), croce = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norma = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
 export class Maglia {
   constructor() { this.v = []; }
@@ -28,8 +28,8 @@ const FORME = {
   },
   griglia() {
     const m = new Maglia(), P = PASSO_GRIGLIA, H = P * 2;
-    for (let i = -2; i <= 2; i++) { const r = Math.abs(i) === 2 ? 0.0019 : 0.0012; m.tubo([[i * P, 0, -H], [i * P, 0, H]], r, ACCIAIO, 9).tubo([[-H, 0, i * P], [H, 0, i * P]], r, ACCIAIO, 9); }
-    return m.tubo([[-0.012, 0, H], [-0.006, 0.012, H + 0.012], [0, 0.020, H + 0.022]], 0.0017, ACCIAIO, 9).tubo([[0.012, 0, H], [0.006, 0.012, H + 0.012], [0, 0.020, H + 0.022]], 0.0017, ACCIAIO, 9).tubo([[0, 0.019, H + 0.020], [0, 0.026, H + 0.032], [0, 0.052, H + 0.075], [0, 0.055, H + 0.080]], [0.0045, 0.0062, 0.0068, 0.0045], ROSA, 18);
+    for (let i = -2; i <= 2; i++) m.scatola([i * P, 0.0035, 0], [0.0008, 0.0045, H], ACCIAIO).scatola([0, 0.0035, i * P], [H, 0.0045, 0.0008], ACCIAIO);
+    return m.tubo([[-0.012, 0.004, H], [-0.006, 0.013, H + 0.012], [0, 0.022, H + 0.022]], 0.0017, ACCIAIO, 9).tubo([[0.012, 0.004, H], [0.006, 0.013, H + 0.012], [0, 0.022, H + 0.022]], 0.0017, ACCIAIO, 9).tubo([[0, 0.019, H + 0.020], [0, 0.026, H + 0.032], [0, 0.052, H + 0.075], [0, 0.055, H + 0.080]], [0.0045, 0.0062, 0.0068, 0.0045], ROSA, 18);
   },
   pennello() {
     const m = new Maglia();
@@ -49,8 +49,8 @@ const FORME = {
     return m;
   },
   stampo() {
-    const m = FORME.vasca(), { x, z } = VASCA, P = PASSO_GRIGLIA, t = [0.95, 0.95, 0.94, 1];
-    for (let i = -4; i <= 4; i++) m.scatola([i * P, 0.0205, 0], [0.0013, 0.0055, z], t); for (let i = -3; i <= 3; i++) m.scatola([0, 0.0205, i * P], [x, 0.0055, 0.0013], t);
+    const m = FORME.vasca(), { x, z } = VASCA, L = CELLA.lato, h = (CELLA.alta - 0.0085) / 2, t = [0.95, 0.95, 0.94, 1];
+    for (let i = -3; i < 3; i++) m.scatola([(i + 0.5) * L, 0.0085 + h, 0], [0.0011, h, z], t); for (let i = -2; i < 2; i++) m.scatola([0, 0.0085 + h, (i + 0.5) * L], [x, h, 0.0011], t);
     return m;
   }
 };
