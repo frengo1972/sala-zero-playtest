@@ -1,7 +1,7 @@
 // Slime viscoelastico in 3D sulla scheda grafica: MLS-MPM con particelle che ricordano la deformazione elastica (Maxwell).
 // Ogni particella: posizione e dose di attivatore, velocità e danno, matrice affine, deformazione b, pigmenti.
 // Il risultato è un volume di densità e colore, uguale a quello della riserva su processore.
-import { CIOTOLA, LATO, ALTO, CY, DITA, BOLLE, PIANO, PALA, VASCA, PASSO_GRIGLIA, CELLA, MAX_BRILLI, RAGGIO_PERLINA, VOLUME_MAX, LEGGE_WGSL, FISICA_WGSL, LIVELLI } from './materia.js';
+import { CIOTOLA, LATO, ALTO, CY, DITA, BOLLE, PIANO, MURO, MURO_WGSL, PALA, VASCA, PASSO_GRIGLIA, CELLA, MAX_BRILLI, RAGGIO_PERLINA, VOLUME_MAX, LEGGE_WGSL, FISICA_WGSL, LIVELLI } from './materia.js';
 import { MAX_GIOCHI, SFERE } from './giocattoli.js';
 
 const f = x => { const s = String(x); return /[.e]/.test(s) ? s : s + '.'; };
@@ -9,7 +9,7 @@ const COMUNE = L => `
 struct P{x:vec3f,chim:f32,v:vec3f,danno:f32,c0:vec3f,ro:f32,c1:vec3f,i0:f32,c2:vec3f,i1:f32,bd:vec3f,i2:f32,bo:vec3f,i3:f32,col:vec4u}
 struct E{x:vec3f,r:f32,v:vec3f,urto:f32}
 struct Dito{p:vec3f,r:f32,v:vec3f,modo:f32}
-struct U{n:u32,m:u32,dt:f32,carica:f32,colla:f32,tempo:f32,scambio:f32,spinta:f32,piatto:f32,mAttr:f32,z1:f32,z2:f32,pugno:vec4f,dita:array<Dito,${DITA}>,imp:vec4f,tin:vec4f,gs:array<vec4f,${MAX_GIOCHI * SFERE}>,gw:array<vec4f,${MAX_GIOCHI}>}
+struct U{n:u32,m:u32,dt:f32,carica:f32,colla:f32,tempo:f32,scambio:f32,spinta:f32,piatto:f32,mAttr:f32,z1:f32,muro:f32,pugno:vec4f,dita:array<Dito,${DITA}>,imp:vec4f,tin:vec4f,gs:array<vec4f,${MAX_GIOCHI * SFERE}>,gw:array<vec4f,${MAX_GIOCHI}>}
 const NX=${L.nx};const NY=${L.ny};const NZ=${L.nx};const DX=${f(LATO / L.nx)};const INV=${f(L.nx / LATO)};
 const VX=${L.vx};const VY=${L.vy};const VZ=${L.vx};const VINV=${f(L.vx / LATO)};
 const PIENO=${f((LATO / L.nx / L.passo) ** 3)};const VPIENO=${f((LATO / L.vx / L.passo) ** 3)};const PASSO=${f(L.passo)};
@@ -63,7 +63,7 @@ const GRIGLIA = L => COMUNE(L) + `
  let m=f32(atomicExchange(&g[n*4u+3u],0))/FIS;
  let mo=vec3f(f32(atomicExchange(&g[n*4u],0)),f32(atomicExchange(&g[n*4u+1u],0)),f32(atomicExchange(&g[n*4u+2u],0)))/FIS;
  if(m<=1e-5){gv[n]=vec4f(0.);return;}
- var v=mo/m;v.y-=9.81*u.dt;
+ var v=mo/m;if(u.muro>.5){v.z+=9.81*u.dt;}else{v.y-=9.81*u.dt;}
  let i=vec3i(i32(n)/(NY*NZ),(i32(n)/NZ)%NY,i32(n)%NZ);let x=vec3f(i)*DX-vec3f(MEZZO,0.,MEZZO);
  for(var k=0u;k<${BOLLE}u;k++){ // l'aria chiusa non si comprime: spinge via lo slime
   let b=e[k];let d=x-b.x;let l=length(d);
@@ -97,7 +97,11 @@ const GRIGLIA = L => COMUNE(L) + `
  }
  // Vetro: sfera sotto l'orlo, cilindro invisibile sopra per non versare fuori.
  let q=x-vec3f(0.,${f(CY)},0.);let l=length(q);let rr=length(x.xz);
- if(u.piatto>.5){
+ if(u.muro>.5){ // il muro ferma solo l'urto: quanto trattiene lo decide ogni particella
+  if(x.y<=max(${f(PIANO.y)},DX*2.05)){v.y=max(v.y,0.);}
+  if(abs(x.x)>${f(MURO.x)}&&x.x*v.x>0.){v.x=0.;}if(x.z<${f(MURO.su)}&&v.z<0.){v.z=0.;}
+  if(x.z>${f(MURO.mensola)}){v.z=min(v.z,0.);let f=1.-min(1.,u.dt*500.);v.x*=f;v.y*=f;}
+ }else if(u.piatto>.5){
   if(x.y<=max(${f(PIANO.y)},DX*2.05)){v.y=max(v.y,0.);let f=1.-min(1.,u.dt*(12.+2200.*u.colla*u.colla)*u.mAttr);v.x*=f;v.z*=f;}
   if(u.piatto>2.5&&x.y<${f(CELLA.alta)}){let w=x.xz/${f(CELLA.lato)}-.5;let k=abs(w-round(w))*${f(CELLA.lato)};if(min(k.x,k.y)<DX*.5){v=vec3f(0.);}}
   if(u.piatto>1.5){if(abs(x.x)>${f(VASCA.x)}&&x.x*v.x>0.){v.x=0.;}if(abs(x.z)>${f(VASCA.z)}&&x.z*v.z>0.){v.z=0.;}}
@@ -110,7 +114,7 @@ const GRIGLIA = L => COMUNE(L) + `
  let lv=length(v);let vm=.45*DX/u.dt;if(lv>vm){v*=vm/lv;}
  gv[n]=vec4f(v,m);
 }`;
-const G2P = L => COMUNE(L) + LEGGE_WGSL + FISICA_WGSL + `
+const G2P = L => COMUNE(L) + LEGGE_WGSL + FISICA_WGSL + MURO_WGSL + `
 @group(0) @binding(1) var<storage,read_write> p:array<P>;
 @group(0) @binding(2) var<storage,read> gv:array<vec4f>;
 @group(0) @binding(3) var<storage,read_write> s:array<atomic<i32>>;
@@ -133,6 +137,9 @@ fn presa(a:ptr<function,P>)->f32{
  }}}
  let h=4.*INV;c0*=h;c1*=h;c2*=h;
  if(preso>0.){let k=u32(a.i0)-1u;v=mix(v,u.dita[k].v,preso);c0*=1.-preso;c1*=1.-preso;c2*=1.-preso;}
+ if(u.muro>.5&&preso<=0.&&a.x.y<${f(PIANO.y)}+DX*1.5){ // attaccato al muro: in corsa scivola, da fermo tiene
+  let ad=aderisce(unpack2x16unorm(a.col.z),a.x);let sp=length(v.xz);let k=(ad.x*u.mAttr+ad.y/(1.+sp*sp*1e4))/(1.+sp*sp*400.);
+  let t=1./(1.+k*u.dt);v.x*=t;v.z*=t;if(v.y>0.){v.y/=1.+ad.z*(1.-.9*a.danno)*u.dt;}c0*=t;c2*=t;}
  a.v=v;a.x=dentro(a.x+v*u.dt);a.ro=ro;a.c0=c0;a.c1=c1;a.c2=c2;
  // Deformazione elastica: segue il moto e si rilassa verso il riposo con il tempo tau.
  let tr=(c0.x+c1.y+c2.z)/3.;var lm=mat3x3f(c0-vec3f(tr,0.,0.),c1-vec3f(0.,tr,0.),c2-vec3f(0.,0.,tr));
@@ -143,6 +150,7 @@ fn presa(a:ptr<function,P>)->f32{
  for(var k=0u;k<4u;k++){let d=u.dita[k];if(d.modo>5.5){if(d.modo<6.5&&max(abs(a.x.x-d.p.x),abs(a.x.z-d.p.z))<d.r+.004){let z=1.-smoothstep(.003,.012,abs(a.x.y-d.p.y-.025)-.025);ced=max(ced,45.*z);let g=a.x.xz-d.p.xz;let t=abs(g-round(g/PG)*PG);lama=z*(1.-smoothstep(DX*1.2,DX*2.4,min(t.x,t.y)));}}
   else if(d.modo>=4.){let an=(d.modo-4.)*6.4;let ax=vec3f(cos(an),0.,sin(an));let q=a.x-d.p;var z=q-ax*clamp(dot(q,ax),-PALAM,PALAM);z.y-=clamp(z.y,0.,PALAH);ced=max(ced,90.*(1.-smoothstep(d.r,d.r+.012,length(z))));}
   else if(d.modo>1.1&&d.modo<1.5){ced=max(ced,30.*(1.-smoothstep(d.r,d.r+.010,length(a.x-d.p))));}}
+ if(u.muro>.5){ced+=160.*smoothstep(8.,40.,gr/u.dt)*(1.-smoothstep(.03,.05,a.x.y));} // urto: i legami si rifanno nella forma schiacciata, niente rimbalzo
  let r=exp(-u.dt*(1./(l.y*fi.tau)+ced));
  a.bd=vec3f(1.)+(vec3f(B[0].x,B[1].y,B[2].z)-1.)*r;a.bo=vec3f(B[1].x,B[2].x,B[2].y)*r;
  // Volume: chi si dilata tira a sé i vicini. La memoria svanisce in fretta, così non si accumulano errori.
@@ -165,11 +173,11 @@ fn presa(a:ptr<function,P>)->f32{
  for(var i=0;i<3;i++){for(var j=0;j<3;j++){for(var k=0;k<3;k++){let d=vec3i(i,j,k);let g=gv[nodo(b+d)];let pe=w[i].x*w[j].y*w[k].z;v+=g.xyz*pe;ro+=g.w*pe;gr+=(vec3f(b+d)-q)*g.w*pe;}}}
  let bolla=id.x<${BOLLE}u;
  if(bolla){ // l'aria sale: piano nello slime, in fretta nella colla (Stokes)
-  v.y+=min(.05,2.2*a.r*a.r*1000.*9.81/(9.*max(.3,1000.*u.spinta)));
+  let su=min(.05,2.2*a.r*a.r*1000.*9.81/(9.*max(.3,1000.*u.spinta)));if(u.muro>.5){v.z-=su;}else{v.y+=su;}
   a.v=v;
  }else{a.v=v;}
  a.x+=a.v*u.dt;
- let c=a.x-vec3f(0.,${f(CY)},0.);let l=length(c);if(u.piatto>.5){a.x.y=max(a.x.y,${f(PIANO.y)}+a.r);if(u.piatto>1.5){let b=vec2f(${f(VASCA.x)},${f(VASCA.z)})-a.r;a.x.x=clamp(a.x.x,-b.x,b.x);a.x.z=clamp(a.x.z,-b.y,b.y);}let z=length(a.x.xz);let R=${f(PIANO.r)}-a.r;if(z>R){a.x.x*=R/z;a.x.z*=R/z;}}else if(a.x.y<${f(CIOTOLA.orlo)}&&l>${f(CIOTOLA.R)}-a.r){a.x-=c/l*(l-${f(CIOTOLA.R)}+a.r);}
+ let c=a.x-vec3f(0.,${f(CY)},0.);let l=length(c);if(u.muro>.5){a.x.y=max(a.x.y,${f(PIANO.y)}+a.r);a.x.x=clamp(a.x.x,a.r-${f(MURO.x)},${f(MURO.x)}-a.r);a.x.z=clamp(a.x.z,${f(MURO.su)}+a.r,${f(MURO.mensola)}-a.r);}else if(u.piatto>.5){a.x.y=max(a.x.y,${f(PIANO.y)}+a.r);if(u.piatto>1.5){let b=vec2f(${f(VASCA.x)},${f(VASCA.z)})-a.r;a.x.x=clamp(a.x.x,-b.x,b.x);a.x.z=clamp(a.x.z,-b.y,b.y);}let z=length(a.x.xz);let R=${f(PIANO.r)}-a.r;if(z>R){a.x.x*=R/z;a.x.z*=R/z;}}else if(a.x.y<${f(CIOTOLA.orlo)}&&l>${f(CIOTOLA.R)}-a.r){a.x-=c/l*(l-${f(CIOTOLA.R)}+a.r);}
  a.x=dentro(a.x);if(bolla){a.urto=ro/PIENO;}
  e[id.x]=a;
 }`;
@@ -254,9 +262,19 @@ const LAVORI = L => COMUNE(L).replace('@group(0) @binding(0) var<uniform> u:U;',
 @group(0) @binding(0) var<uniform> q:vec4f;@group(0) @binding(1) var<storage,read_write> p:array<P>;@group(0) @binding(2) var<storage,read> l:array<P>;@group(0) @binding(3) var<storage,read_write> k:atomic<u32>;
 @compute @workgroup_size(64) fn togli(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)<q.x&&floor(p[id.x].i0)==q.y+1.){p[id.x].x=vec3f(0.,-1.,0.);p[id.x].i0=0.;p[id.x].i3=0.;}}
 @compute @workgroup_size(64) fn riempi(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)<q.x&&p[id.x].x.y<0.){let i=atomicAdd(&k,1u);if(f32(i)<q.y){p[id.x]=l[i];}}}
+// Dal muro: via quello che sta sotto una quota.
+@compute @workgroup_size(64) fn libera(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)<q.x&&p[id.x].x.y>0.&&p[id.x].x.z>q.y){p[id.x].x=vec3f(0.,-1.,0.);p[id.x].i0=0.;p[id.x].i3=0.;}}
 // Nella ciotola la massa si raccoglie verso il centro e si alza quanto il fondo; nella vaschetta si stringe.
 @compute @workgroup_size(64) fn travasa(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)>=q.x||p[id.x].x.y<0.){return;}
- var x=p[id.x].x;if(q.y>1.5){p[id.x].x=vec3f(clamp(x.x*.76,-.067,.067),min(.125,${f(PIANO.y)}+(x.y-${f(PIANO.y)})*1.5),clamp(x.z*.54,-.047,.047));p[id.x].v=vec3f(0.);return;}let r=length(x.xz);let s=min(r,.066*(1.-exp(-r/.05)))/max(r,1e-5);x.x*=s;x.z*=s;x.y=min(.125,x.y+${f(CY)}-sqrt(${f((CIOTOLA.R - 0.002) ** 2)}-r*r*s*s)-${f(PIANO.y)});p[id.x].x=x;p[id.x].v=vec3f(0.);}`;
+ var x=p[id.x].x;if(q.z>.5){let k=.93*max(abs(x.x),abs(x.z))/max(length(x.xz),1e-5);x.x*=k;x.z*=k;p[id.x].x=x;if(q.y>.5&&q.y<1.5){p[id.x].v=vec3f(0.);return;}}if(q.y>1.5){p[id.x].x=vec3f(clamp(x.x*.76,-.067,.067),min(.125,${f(PIANO.y)}+(x.y-${f(PIANO.y)})*1.5),clamp(x.z*.54,-.047,.047));p[id.x].v=vec3f(0.);return;}let r=length(x.xz);let s=min(r,.066*(1.-exp(-r/.05)))/max(r,1e-5);x.x*=s;x.z*=s;x.y=min(.125,x.y+${f(CY)}-sqrt(${f((CIOTOLA.R - 0.002) ** 2)}-r*r*s*s)-${f(PIANO.y)});p[id.x].x=x;p[id.x].v=vec3f(0.);}`;
+// Impatto sul muro: la spinta di lato non è uguale in tutte le direzioni, così nascono i bracci dello schizzo.
+const MAX_BRACCI = 12, SCHIZZO = L => COMUNE(L).replace('@group(0) @binding(0) var<uniform> u:U;', '') + `
+struct S{c:vec2f,r:f32,forza:f32,n:f32,danno:f32,k:f32,z:f32,b:array<vec4f,${MAX_BRACCI}>}
+@group(0) @binding(0) var<uniform> q:S;@group(0) @binding(1) var<storage,read_write> p:array<P>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3u){if(f32(id.x)>=q.n||p[id.x].x.y<0.||p[id.x].v.y>-.25){return;}
+ let d=p[id.x].x.xz-q.c;let l=length(d);if(l>q.r*1.8){return;}let e=d/max(l,1e-5);var g=.45;
+ for(var i=0u;i<u32(q.k);i++){let b=q.b[i];g+=b.w*smoothstep(b.z,1.,dot(e,b.xy));}
+ let s=q.forza*min(1.3,l/q.r)*g;p[id.x].v.x+=e.x*s;p[id.x].v.z+=e.y*s;p[id.x].danno=max(p[id.x].danno,q.danno);}`;
 const ZERO = [0, 0, 0, 0], FERMO = [-1, 0, 0, 0], UNO = [1, 1, 1, 1];
 
 export class SimGPU {
@@ -310,19 +328,26 @@ export class SimGPU {
     return k + j;
   }
   // Lavori rari su tutte le particelle: togliere quelle in mano al dito k, rimetterle in gioco, portare la massa nella ciotola.
-  lavora(cosa, v = 0) {
+  lavora(cosa, v = 0, w = 0) {
     const { dev } = this;
     if (!this.lL) {
       const e = (binding, type) => ({ binding, visibility: 4, buffer: { type } }), module = dev.createShaderModule({ code: LAVORI(this.L) }), l = this.lL = dev.createBindGroupLayout({ entries: [e(0, 'uniform'), e(1, 'storage'), e(2, 'read-only-storage'), e(3, 'storage')] }), layout = dev.createPipelineLayout({ bindGroupLayouts: [l] });
-      this.kL = Object.fromEntries(['togli', 'riempi', 'travasa'].map(n => [n, dev.createComputePipeline({ layout, compute: { module, entryPoint: n } })]));
+      this.kL = Object.fromEntries(['togli', 'libera', 'riempi', 'travasa'].map(n => [n, dev.createComputePipeline({ layout, compute: { module, entryPoint: n } })]));
     }
-    const u = dev.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), k = dev.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE }); dev.queue.writeBuffer(u, 0, new Float32Array([this.n, v, 0, 0]));
+    const u = dev.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), k = dev.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE }); dev.queue.writeBuffer(u, 0, new Float32Array([this.n, v, w, 0]));
     this.bN ||= dev.createBuffer({ size: 6000 * 128, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
     const enc = dev.createCommandEncoder(), c = enc.beginComputePass(); c.setPipeline(this.kL[cosa]); c.setBindGroup(0, dev.createBindGroup({ layout: this.lL, entries: [u, this.bP, this.bN, k].map((buffer, binding) => ({ binding, resource: { buffer } })) })); c.dispatchWorkgroups(Math.ceil(this.n / 64)); c.end(); dev.queue.submit([enc.finish()]);
   }
   togli(dito) { this.lavora('togli', dito); this.inViaggio = 4; }
-  travasa(dove = 0) { this.lavora('travasa', dove); }
-  perlina(x, y, z, r = RAGGIO_PERLINA) { if (this.m >= this.maxCorpi) return -1; this.dev.queue.writeBuffer(this.bE, this.m * 32, new Float32Array([x, y, z, r, 0, -0.3, 0, 0])); return this.m++; }
+  libera(sotto) { this.lavora('libera', sotto); this.inViaggio = 4; }
+  travasa(dove = 0, daMuro = false) { this.lavora('travasa', dove, +daMuro); }
+  // braccia: [[cos, sin, larghezza, forza]]
+  schizzo({ x, z, r, forza, danno, braccia }) {
+    const { dev } = this; this.kSchizzo ||= dev.createComputePipeline({ layout: 'auto', compute: { module: dev.createShaderModule({ code: SCHIZZO(this.L), label: 'schizzo' }), entryPoint: 'main' } });
+    const b = dev.createBuffer({ size: 32 + MAX_BRACCI * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), d = new Float32Array(8 + MAX_BRACCI * 4), k = Math.min(MAX_BRACCI, braccia.length); d.set([x, z, r, forza, this.n, danno, k, 0]); braccia.slice(0, k).forEach((q, i) => d.set(q, 8 + i * 4)); dev.queue.writeBuffer(b, 0, d);
+    const enc = dev.createCommandEncoder(), c = enc.beginComputePass(); c.setPipeline(this.kSchizzo); c.setBindGroup(0, dev.createBindGroup({ layout: this.kSchizzo.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: b } }, { binding: 1, resource: { buffer: this.bP } }] })); c.dispatchWorkgroups(Math.ceil(this.n / 64)); c.end(); dev.queue.submit([enc.finish()]);
+  }
+  perlina(x, y, z, r = RAGGIO_PERLINA, v = [0, -0.3, 0]) { if (this.m >= this.maxCorpi) return -1; this.dev.queue.writeBuffer(this.bE, this.m * 32, new Float32Array([x, y, z, r, ...v, 0])); return this.m++; }
   bolla(k, x, y, z, r) { this.dev.queue.writeBuffer(this.bE, k * 32, new Float32Array([x, y, z, r, 0, 0, 0, 1])); }
   preparaBrilli() {
     this.brilla = true; if (!this.kSemina) { const module = this.dev.createShaderModule({ code: BRILLI(this.L) }), e = (binding, type) => ({ binding, visibility: 4, buffer: { type } }); const l = this.dev.createBindGroupLayout({ entries: [e(0, 'uniform'), e(1, 'storage'), e(2, 'storage')] }), layout = this.dev.createPipelineLayout({ bindGroupLayouts: [l] }); this.lF = l; this.kSemina = this.dev.createComputePipeline({ layout, compute: { module, entryPoint: 'semina' } }); this.kElenca = this.dev.createComputePipeline({ layout, compute: { module, entryPoint: 'elenca' } }); this.gF = this.dev.createBindGroup({ layout: this.lF, entries: [this.bQ, this.bP, this.bF].map((buffer, binding) => ({ binding, resource: { buffer } })) }); }
@@ -353,7 +378,7 @@ struct G{c:vec3f,r:f32,col:vec4f,chim:f32,n:f32,forza:f32,z:f32}
     const u = new ArrayBuffer(512 * k), F = new Float32Array(u), I = new Uint32Array(u);
     for (let i = 0; i < k; i++) {
       const o = i * 128; I[o] = this.n; I[o + 1] = this.m;
-      F.set([h, this.carica, this.colla ?? 1, i * h, this.scambio ?? 0.03, this.spinta ?? 0.4, this.piatto ? +this.piatto : 0, this.attrito ?? 1, this.doseR || 0, 0, ...(this.pugno || FERMO)], o + 2);
+      F.set([h, this.carica, this.colla ?? 1, i * h, this.scambio ?? 0.03, this.spinta ?? 0.4, this.piatto ? +this.piatto : 0, this.attrito ?? 1, this.doseR || 0, this.muro ? 1 : 0, ...(this.pugno || FERMO)], o + 2);
       F.set(this.imp || UNO, o + 48); F.set(this.tin || FERMO, o + 52); this.giochi?.forEach((g, j) => { g.s.forEach((q, n) => F.set(q, o + 56 + (j * SFERE + n) * 4)); F.set(g.v, o + 56 + (MAX_GIOCHI * SFERE + j) * 4); });
       dita.slice(0, DITA).forEach((d, j) => F.set([d.x, d.y, d.z, d.r, d.vx, d.vy, d.vz, d.modo], o + 16 + j * 8));
     }

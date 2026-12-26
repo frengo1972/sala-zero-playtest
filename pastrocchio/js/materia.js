@@ -10,6 +10,7 @@ export const VASCA = { x: 0.070, z: 0.050, y: 0.009, alta: 0.027 }; // vaschetta
 export const PASSO_GRIGLIA = 0.020;                 // lato dei quadretti della griglia, che ha lame alte 16 mm
 export const CELLA = { lato: 0.020, alta: 0.024 };  // stampo: celle dentro la vaschetta, con le pareti fino a questa quota
 export const MAX_BRILLI = 4096;                     // brillantini e pagliuzze disegnati
+export const MURO = { x: 0.088, su: -0.088, mensola: 0.083 }; // il muro è il piano visto di fronte: la gravità va lungo z, fino alla mensola
 export const VOLUME_MAX = 330e-6;                   // slime, in metri cubi
 
 const liscio = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -32,6 +33,13 @@ fn conF(f:Fis,i:vec4f)->Fis{return Fis(f.G*i.x,f.tau*i.y,f.lim*i.z,f.coes,f.ced)
 fn fisica(m:vec2f)->Fis{let a=m.x;let n=m.y;let n2=n*n;let n3=n2*n;return Fis((1.+1.6*a+.6*a*a)*(1.-.7*n+1.2*n2),1.+24.*a+19.*n3,(1.-.2*a)*(1.-1.7*n+n2),(1.-.1*a)*(1.-.2*n-.7*n2),20.*smoothstep(.1,.5,a)+33.*n3);}`;
 const _f = [0, 0, 0, 0, 0];
 export function fisica(a, n) { const n2 = n * n, n3 = n2 * n; _f[0] = (1 + 1.6 * a + 0.6 * a * a) * (1 - 0.7 * n + 1.2 * n2); _f[1] = 1 + 24 * a + 19 * n3; _f[2] = (1 - 0.2 * a) * (1 - 1.7 * n + n2); _f[3] = (1 - 0.1 * a) * (1 - 0.2 * n - 0.7 * n2); _f[4] = 20 * liscio((a - 0.1) / 0.4) + 33 * n3; return _f; }
+// Muro: quanto frena lo scorrere (1/s, da fermo e in corsa) e quanto resiste al distacco. a argilla, n neve, x posto sul muro:
+// l'intonaco non è uguale dappertutto, così il lucido scende in colate e non a tendina.
+export const MURO_WGSL = `
+fn aderisce(m:vec2f,x:vec3f)->vec3f{let a=m.x;let n=m.y;let luc=(1.-min(1.,1.9*a))*(1.-min(1.,1.9*n));
+ let onda=.5+.5*sin(x.x*230.+2.4*sin(x.x*97.+1.)+1.2*sin(x.z*41.));
+ return vec3f(mix(2600.+1500.*a,mix(9000.,2200.,onda*onda),luc),mix(9000.*(1.-.6*max(0.,2.*a-1.))*(1.-.7*n),0.,luc),mix(900.*(1.-.45*max(0.,2.*a-1.))*(1.+2.*n),6000.,luc));}`;
+export function aderisce(a, n, x, z, o) { const luc = (1 - Math.min(1, 1.9 * a)) * (1 - Math.min(1, 1.9 * n)), w = 0.5 + 0.5 * Math.sin(x * 230 + 2.4 * Math.sin(x * 97 + 1) + 1.2 * Math.sin(z * 41)), q = Math.max(0, 2 * a - 1); o[0] = (2600 + 1500 * a) * (1 - luc) + (9000 - 6800 * w * w) * luc; o[1] = 9000 * (1 - 0.6 * q) * (1 - 0.7 * n) * (1 - luc); o[2] = 900 * (1 - 0.45 * q) * (1 + 2 * n) * (1 - luc) + 6000 * luc; return o; }
 // Attrito con la superficie: si usa la composizione media della ciotola.
 export const attritoDi = (a, n) => 1 + 0.4 * a + 0.4 * n ** 4;
 export const LIVELLI = {

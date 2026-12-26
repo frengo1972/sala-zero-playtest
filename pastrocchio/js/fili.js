@@ -40,9 +40,9 @@ export class Fili {
     return rotti;
   }
   // Numeri per lo shader: base+raggio, capo+ritiro.
-  dati(A, B) {
-    A.fill(0); B.fill(0); let n = 0;
-    for (const f of this.v) { if (f.L < 0.0145 && !f.rotto) continue; A.set([f.base.x + f.dx, f.base.y - 0.002, f.base.z + f.dz, f.r], n * 4); B.set([f.capo.x, f.capo.y, f.capo.z, f.rotto ? Math.min(1, (f.rotto / RITIRO) ** 0.6) : 0], n * 4); n++; }
+  dati(A, B, C) {
+    A.fill(0); B.fill(0); C.fill(0); let n = 0;
+    for (const f of this.v) { if (f.L < 0.0145 && !f.rotto) continue; A.set([f.base.x + f.dx, f.base.y - 0.002, f.base.z + f.dz, f.r], n * 4); B.set([f.capo.x, f.capo.y, f.capo.z, f.rotto ? Math.min(1, (f.rotto / RITIRO) ** 0.6) : 0], n * 4); C.set(f.col || [0, 0, 0, 0.3], n * 4); n++; }
     return n;
   }
 }

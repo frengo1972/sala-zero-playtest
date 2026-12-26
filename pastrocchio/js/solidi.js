@@ -1,6 +1,6 @@
 // Oggetti solidi fatti di triangoli: strumenti, vaschetta, stampo. Ogni vertice: posizione, normale, tinta e materiale
 // (1 plastica, 0,8 opaco ruvido, 0,6 perla, 0,2 metallo). Entrano nello stesso schermo di perline e brillantini.
-import { VASCA, PASSO_GRIGLIA, CELLA } from './materia.js';
+import { MURO, PIANO, VASCA, PASSO_GRIGLIA, CELLA } from './materia.js';
 import { modelli } from './giocattoli.js';
 const piu = (a, b, k = 1) => a.map((x, i) => x + b[i] * k), croce = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norma = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
 export class Maglia {
@@ -56,6 +56,8 @@ const FORME = {
     for (const k of [-1, 1]) m.scatola([k * (x + s), y + h - 0.002, 0], [s, h, z + 2 * s], CREMA).scatola([0, y + h - 0.002, k * (z + s)], [x + 2 * s, h, s], CREMA);
     return m;
   },
+  // Mensola sotto al muro: raccoglie quello che cade.
+  mensola() { const z = MURO.mensola + 0.0065; return new Maglia().scatola([0, PIANO.y + 0.021, z], [0.093, 0.024, 0.0042], LEGNO).scatola([0, PIANO.y + 0.0455, z - 0.0005], [0.0935, 0.0016, 0.0052], [0.70, 0.47, 0.26, 1]); },
   stampo() {
     const m = FORME.vasca(), { x, z } = VASCA, L = CELLA.lato, h = (CELLA.alta - 0.0085) / 2, t = [0.95, 0.95, 0.94, 1];
     for (let i = -3; i < 3; i++) m.scatola([(i + 0.5) * L, 0.0085 + h, 0], [0.0011, h, z], t); for (let i = -2; i < 2; i++) m.scatola([0, 0.0085 + h, (i + 0.5) * L], [x, h, 0.0011], t);
