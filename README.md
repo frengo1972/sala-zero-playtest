@@ -5,9 +5,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 ## Versioni da provare
 
 
-### Pastrocchio · versione 0.2.2
+### Pastrocchio · versione 0.2.3
 
-[Gioca a Pastrocchio](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.2.2), inviato il 26 dicembre 2026 (laboratorio `895d6fe`, ramo `playtest` `1e8a64e`), sostituisce la 0.2.1. Laboratorio di slime per tutti (10+), titolo provvisorio. Novità: più materiali nella stessa ciotola, che restano a strisce e poi si uniscono impastando; un cucchiaio fa posto quando è piena; Svuota a parte; suono secondo il materiale sotto il dito; cumuli e palline al posto del disco piatto; massa e decorazioni passano dalla ciotola al piano. Da provare in particolare: quanto ci vuole per unire due materiali, il cambio di suono da uno all'altro, la velocità sul telefono. Serve WebGL2; senza WebGPU scorre al rallentatore. Non provato: telefoni veri, Safari, Firefox. Salvataggi compatibili.
+[Gioca a Pastrocchio](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.2.3), inviato il 26 dicembre 2026 (laboratorio `e73eaaf`, ramo `playtest` `3bc1e7e`), sostituisce la 0.2.2. Novità: scheda Strumenti con frusta, griglia e pennello; vaschetta rettangolare e stampo a celle da bucare; quattro suoni nuovi. Da guardare: i quadretti su argilla e burroso, la frusta con slime e neve. Da ascoltare: frusta, griglia, pennello e buco nello stampo nella pagina Suoni. Senza WebGPU va al rallentatore.
 
 ### Bolide · versione 0.2.1
 
