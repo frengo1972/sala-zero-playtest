@@ -4,6 +4,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Orpelli · 0.1.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/orpelli/?v=0.1.0) del 26 dicembre 2026, origine `99a40c1`, gioco `f4c0089`. Si addobba un albero di Natale, lo si accende e gli si gira intorno. Giro completo riuscito con Chromium a 390×844, 844×390 e 1366×768 prima dell'invio. Da provare: telefoni veri, Safari, Firefox, somiglianza con un albero vero, comodità nello stendere le lucine, musica.
+
 ### APEX GP 2 3.0.0
 
 [APEX GP 2](https://frengo1972.github.io/sala-zero-playtest/apex-gp-2/?v=3.0.0) del 26 dicembre 2026, origine `25227e5`, giochi `5047fb9`. Diventa una corsa di notte in quattro città inventate, per distinguersi da PIEGA!: muri vicini, gallerie, pioggia, moto senza carena, spinta caricata dal rischio. Le impostazioni restano; record e campionato ripartono perché le piste sono nuove.
