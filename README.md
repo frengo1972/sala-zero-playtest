@@ -8,10 +8,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/fuochino/?v=0.1.0) del 26 dicembre 2026, origine `9fb36d2`, gioco `ca9fe65`. Flipper in una sagra di notte, con la piazza da costruire. Giro completo riuscito con Chromium a 390×844 e 1366×768 sulla pagina pubblicata. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/fuochino/?v=0.1.0), commit `d2487ec`, su richiesta del proprietario. Da provare: telefoni veri, Safari, Firefox, difficoltà e suoni.
 
-### Sgorbio · 0.1.0
-
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/sgorbio/?v=0.1.0) del 26 dicembre 2026, origine `4981121`, gioco `3550cb1`. Il giocatore disegna un mostro e le sue armi, poi affronta quattro pagine di cancelleria. Provare su telefono fisico il disegno con il dito, la leva e lo scatto, la fluidità con molti nemici, la difficoltà, il numero di pause e l'audio. Serve WebGL2. Primo rilascio: nessun salvataggio precedente.
-
 
 ### Buco nero condiviso · 24 dicembre 2026
 
@@ -82,6 +78,12 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 [Gioca a Impero a luci rosse V2](https://frengo1972.github.io/sala-zero-playtest/impero-luci-rosse-v2/) e prova la classifica ospite. Il sito di test viene pubblicato dal ramo `playtest`. Le partite e i profili ospite di prova hanno chiavi di salvataggio dedicate.
 
 ## Esiti
+
+### Sgorbio 0.1.0 · rilasciata il 26 dicembre 2026
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/sgorbio/?v=0.1.0), origine `4981121`, gioco `3550cb1`. Approvata dal proprietario. Pubblicata nel [catalogo](https://frengo1972.github.io/sala-zero/sgorbio/?v=0.1.0), commit `e3a05e6`, con gli stessi file.
+
+Prova automatica superata con Chrome, touch emulato a 412×915 e computer a 1366×768: avvio dal catalogo, disegno, quattro pagine, quattro boss, nessun errore in console. Mediana di 16,7 ms per fotogramma su RTX 2000 Ada. Restano da provare telefoni fisici, Safari, Firefox e audio.
 
 ### Bolide 0.2.1 · rilasciata il 26 dicembre 2026
 
