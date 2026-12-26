@@ -5,10 +5,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 ## Versioni da provare
 
 
-### Pastrocchio · versione 0.3.4
-
-[Gioca a Pastrocchio](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.3.4), inviato il 26 dicembre 2026 (laboratorio `5348a7f`, ramo `playtest` `9cdd55e`), sostituisce la 0.3.3. Novità: il ricettario. Salva dosi, materiali, colori e decorazioni con un nome automatico e una miniatura. Puoi riaprire, modificare ed eliminare ogni ricetta, o portarla altrove con un file.
-
 ### Bolide · versione 0.2.1
 
 [Gioca a Bolide](https://frengo1972.github.io/sala-zero-playtest/bolide/?v=0.2.1), inviato il 25 dicembre 2026 (laboratorio `c0c5a86`, ramo `playtest` `064eadd`), sostituisce la 0.2.0: corretta la scia, che correva di fianco all'asteroide. Simulatore di impatto di asteroidi per tutti (10+): si scelgono diametro, velocità, angolo, materia e luogo. Sette eventi, sei indagini, cinque punti di vista. Novità: acqua dell'impatto in mare rifatta, due impatti su New York (mostrata vuota, edifici © OpenStreetMap contributors), pulsante che riavvolge di 10 secondi. Da provare in particolare: realismo dell'acqua, crollo degli edifici di New York, riavvolgimento, chiarezza dei comandi in orizzontale e in verticale, fluidità su telefono fisico, audio, difficoltà delle indagini. I colori del terreno vengono da immagini Sentinel-2 fino a 49 km dall'impatto. Serve WebGL2. Salvataggio dedicato `bolide-v1-playtest`.
@@ -82,6 +78,16 @@ Verifica tecnica locale con Chromium/Playwright: desktop 1440×1050 e telefono t
 [Gioca a Impero a luci rosse V2](https://frengo1972.github.io/sala-zero-playtest/impero-luci-rosse-v2/) e prova la classifica ospite. Il sito di test viene pubblicato dal ramo `playtest`. Le partite e i profili ospite di prova hanno chiavi di salvataggio dedicate.
 
 ## Esiti
+
+### Pastrocchio 0.3.4 · approvata il 26 dicembre 2026
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/pastrocchio/?v=0.3.4) del 26 dicembre 2026, laboratorio `5348a7f`, gioco `9cdd55e`. Simulatore di slime per tutti: ciotola, piano, muro, controluce, telecamera, scritte e ricettario.
+
+**Esito:** il proprietario l'ha provata, la trova fluida e ne ha chiesto la pubblicazione. Prove automatiche in formato telefono e computer senza errori.
+
+**Limiti:** Safari e Firefox non provati. Senza WebGPU il gioco funziona, ma è lento e meno dettagliato. La telecamera è stata provata in automatico solo con un'immagine simulata.
+
+Pubblicazione nel catalogo in corso.
 
 ### Creuza · 0.6.0 — rilasciata (25 dicembre 2026)
 
