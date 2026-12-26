@@ -1,0 +1,1937 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0d10">
+<link rel="icon" href="data:,">
+<title>PIEGA! — Arcade GP</title>
+<!--
+  =====================================================================
+  PIEGA! — gioco arcade 3D di corse motociclistiche in prima persona
+  Versione 2: moto, piloti e piste fotorealistici, dislivelli veri, due viste, aiuti alla guida.
+
+  ASSET E LICENZE (dettaglio in CREDITI.md)
+  - three.js r170 (MIT), in js/vendor/.
+  - Moto e pilota: modelli originali di Sala Zero (strumenti/blender/). Nessun logo o marchio reale:
+    case, sponsor e piloti sono inventati e gli esiti delle gare non hanno rapporto con persone reali.
+  - Texture di asfalto, erba e ghiaia e cielo: Poly Haven (CC0). Pubblico: MakeHuman (CC0).
+  - Quote: Terrain Tiles (AWS Open Data), ricampionate in dati/.
+  - Tracciati: linee centrali dal dataset "f1-circuits" di Tomislav Bacinger
+    (https://github.com/bacinger/f1-circuits), MIT, Copyright (c) 2019-2025 Tomislav Bacinger.
+  - Audio: interamente sintetizzato con la Web Audio API.
+
+  SEZIONI DEL CODICE (cerca "// ====")
+    CONFIG · UTIL · STORAGE · AUDIO · INPUT · PISTE · MODELLI MOTO ·
+    CRUSCOTTO · FISICA · IA · GARA · RENDERING · UI · LOOP
+  =====================================================================
+-->
+<style>
+  :root{
+    --bg:#0b0d10; --panel:rgba(14,17,22,.92); --panel2:#171b22; --line:#2a313c;
+    --txt:#f2f4f7; --dim:#9aa4b2; --red:#e8202a; --yel:#ffd21f; --grn:#27d36b; --blu:#2f8cff;
+    --font: "Arial Narrow","Roboto Condensed","Helvetica Neue",Arial,system-ui,sans-serif;
+    --safe-l: env(safe-area-inset-left,0px); --safe-r: env(safe-area-inset-right,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:var(--font);overflow:hidden;overscroll-behavior:none;touch-action:none}
+  #app{position:fixed;inset:0}
+  #app canvas.gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+  button{font-family:var(--font);cursor:pointer}
+
+  /* ---------- schermate menu ---------- */
+  .screen{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 30% 20%,rgba(232,32,42,.18),transparent 55%),
+               radial-gradient(ellipse at 80% 90%,rgba(47,140,255,.12),transparent 50%),rgba(8,10,13,.86);
+    padding:max(10px,var(--safe-l)) max(10px,var(--safe-r));z-index:20}
+  .screen.on{display:flex}
+  #scr-title{background:linear-gradient(90deg,rgba(8,10,13,.80) 0,rgba(8,10,13,.45) 42%,transparent 72%);justify-content:flex-start}
+  #scr-title .box{width:min(520px,100%)}
+  .screen.clear{background:rgba(5,7,10,.55)}
+  .box{width:min(980px,100%);max-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:12px 14px}
+  .logo{font-size:clamp(46px,11vw,120px);font-weight:900;font-style:italic;letter-spacing:-2px;line-height:.9;margin:0;
+    background:linear-gradient(100deg,#fff 0 40%,var(--red) 40% 72%,#fff 72%);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 4px 0 rgba(0,0,0,.6))}
+  .sub{color:var(--dim);letter-spacing:6px;text-transform:uppercase;font-size:clamp(12px,2.4vw,18px);margin:6px 0 18px}
+  h2{margin:0 0 10px;font-style:italic;text-transform:uppercase;letter-spacing:1px;font-size:clamp(20px,4vw,30px)}
+  h3{margin:12px 0 6px;color:var(--dim);text-transform:uppercase;letter-spacing:2px;font-size:13px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{background:var(--panel2);color:var(--txt);border:2px solid var(--line);border-radius:12px;min-height:52px;padding:10px 18px;
+    font-size:clamp(16px,2.6vw,20px);font-weight:700;text-transform:uppercase;letter-spacing:1px;font-style:italic}
+  .btn:active{transform:scale(.97)}
+  .btn.main{background:linear-gradient(180deg,#ff3b44,#c4111a);border-color:#ff5a62;min-width:200px}
+  .btn.ghost{background:transparent}
+  .btn.sm{min-height:42px;font-size:15px;padding:6px 12px}
+  .seg{display:flex;flex-wrap:wrap;gap:6px}
+  .opt{flex:1 1 120px;background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:10px;text-align:left;color:var(--txt);min-height:52px}
+  .opt b{display:block;font-size:17px;font-style:italic;text-transform:uppercase}
+  .opt small{color:var(--dim);font-size:12px}
+  .opt.sel{border-color:var(--red);background:linear-gradient(180deg,rgba(232,32,42,.25),rgba(232,32,42,.08))}
+  .opt canvas{width:100%;height:56px;display:block;margin-top:4px}
+  .menu-col{display:flex;flex-direction:column;gap:10px;align-items:center}
+  .setrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .setrow label{flex:1;font-size:16px}
+  .setrow output{min-width:56px;text-align:right;color:var(--yel);font-weight:700}
+  input[type=range]{flex:1.4;accent-color:var(--red);height:32px}
+  input[type=text],input[type=number]{background:var(--panel2);color:var(--txt);border:2px solid var(--line);border-radius:8px;padding:8px;font-size:16px;width:140px;-webkit-user-select:text;user-select:text}
+  table{border-collapse:collapse;width:100%;font-size:clamp(12px,2vw,15px)}
+  th,td{padding:5px 6px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--dim);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:1px}
+  tr.me td{background:rgba(255,210,31,.14);color:var(--yel);font-weight:700}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle;box-shadow:0 0 0 1px #666}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:720px){.cols{grid-template-columns:1fr}}
+  .note{color:var(--dim);font-size:13px;line-height:1.4}
+
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;inset:0;pointer-events:none;display:none;z-index:10}
+  #hud.on{display:block}
+  .hbox{position:absolute;background:rgba(6,8,11,.62);border-radius:10px;padding:4px 10px;font-weight:800;font-style:italic;
+    text-shadow:0 1px 2px #000;backdrop-filter:blur(2px)}
+  #hPos{left:calc(8px + var(--safe-l));top:8px;font-size:clamp(26px,6vh,46px);line-height:1}
+  #hPos small{font-size:.45em;color:var(--dim)}
+  #hLap{left:calc(8px + var(--safe-l));top:calc(8px + clamp(36px,8vh,58px));font-size:clamp(14px,3.4vh,20px)}
+  #hTime{left:50%;transform:translateX(-50%);top:6px;font-size:clamp(18px,4.6vh,28px);text-align:center;min-width:150px}
+  #hTime small{display:block;font-size:.6em;font-weight:700}
+  #hGap{left:calc(8px + var(--safe-l));top:calc(14px + clamp(60px,14vh,92px));font-size:clamp(12px,2.8vh,16px);line-height:1.3}
+  #minimap{position:absolute;right:calc(8px + var(--safe-r));top:8px;width:clamp(96px,26vh,150px);height:clamp(96px,26vh,150px);
+    background:rgba(6,8,11,.5);border-radius:12px}
+  .hbtn{position:absolute;pointer-events:auto;width:48px;height:48px;border-radius:12px;border:2px solid rgba(255,255,255,.25);
+    background:rgba(6,8,11,.55);color:#fff;font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center}
+  #bPause{right:calc(8px + var(--safe-r));top:calc(16px + clamp(96px,26vh,150px))}
+  #bRecal{right:calc(64px + var(--safe-r));top:calc(16px + clamp(96px,26vh,150px));font-size:12px;line-height:1;text-align:center}
+  #bVista{right:calc(120px + var(--safe-r));top:calc(16px + clamp(96px,26vh,150px));font-size:12px}
+  #hud .sz-comandi{position:absolute;right:calc(8px + var(--safe-r));top:calc(72px + clamp(96px,26vh,150px));width:48px;height:48px;border-radius:12px;border:2px solid rgba(255,255,255,.25);background:rgba(6,8,11,.55);color:#fff}
+  #hVel{left:50%;bottom:18px;transform:translateX(-50%);font-size:clamp(30px,9vh,58px);line-height:1;padding:6px 14px 10px;display:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #hVel small{font-size:.28em;color:var(--dim);margin:0 .9em 0 .3em}#hVel b{color:var(--yel)}#hVel span{position:absolute;left:12px;right:12px;bottom:5px;height:4px;background:#1b222b;border-radius:2px;overflow:hidden}#hVel i{display:block;height:100%;width:0}
+  body[data-vista=dietro] #hVel{display:block}
+  @media (pointer:coarse){#hVel{display:block;left:auto;right:calc(48px + var(--safe-r));transform:none;font-size:clamp(24px,7.5vh,36px)}}
+  #msg{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font-size:clamp(28px,9vh,64px);font-weight:900;font-style:italic;
+    text-shadow:0 3px 0 #000,0 0 18px rgba(0,0,0,.6);text-align:center;white-space:nowrap;opacity:0;transition:opacity .25s}
+  #msg.on{opacity:1}
+  #msg small{display:block;font-size:.38em;color:var(--yel)}
+  #lights{position:absolute;left:50%;top:18%;transform:translateX(-50%);display:none;gap:10px;background:#111;padding:10px 14px;border-radius:14px;border:3px solid #333}
+  #lights.on{display:flex}
+  #lights i{width:clamp(26px,7vh,46px);height:clamp(26px,7vh,46px);border-radius:50%;background:#2a0b0c;box-shadow:inset 0 -4px 8px rgba(0,0,0,.6)}
+  #lights i.r{background:radial-gradient(circle at 40% 35%,#ff9a9a,#ff1a1a 45%,#a00 100%);box-shadow:0 0 18px #ff2020}
+  .pedal{position:absolute;bottom:10px;width:26px;height:clamp(60px,22vh,120px);border-radius:8px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.2);overflow:hidden}
+  .pedal i{position:absolute;left:0;right:0;bottom:0;height:0%}
+  #pBrake{left:calc(10px + var(--safe-l))} #pBrake i{background:var(--red)}
+  #pGas{right:calc(10px + var(--safe-r))} #pGas i{background:var(--grn)}
+  #zoneHint{position:absolute;inset:0;display:flex;opacity:0;transition:opacity .6s}
+  #zoneHint.on{opacity:1}
+  #zoneHint div{flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:22vh;font-size:clamp(18px,5vh,30px);font-weight:900;font-style:italic;color:rgba(255,255,255,.75)}
+  #zoneHint div:first-child{background:linear-gradient(90deg,rgba(232,32,42,.22),transparent)}
+  #zoneHint div:last-child{background:linear-gradient(270deg,rgba(39,211,107,.22),transparent)}
+  #steerInd{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);width:120px;height:6px;background:rgba(0,0,0,.45);border-radius:3px}
+  #steerInd i{position:absolute;top:-3px;width:4px;height:12px;background:var(--yel);left:58px;border-radius:2px}
+  #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:15;transition:opacity .5s}
+  #rotate{position:absolute;inset:0;z-index:50;background:#0b0d10;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+  #rotate .ph{width:70px;height:120px;border:5px solid #fff;border-radius:14px;animation:rot 2s infinite ease-in-out;margin-bottom:24px}
+  @keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+  @media (orientation:portrait) and (pointer:coarse){ body.playing #rotate{display:flex} }
+  #loading{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;flex-direction:column;background:var(--bg);gap:12px;text-align:center;padding:20px}
+  #loading .bar{width:220px;height:6px;background:#222;border-radius:3px;overflow:hidden}
+  #loading .bar i{display:block;height:100%;width:40%;background:var(--red);animation:ld 1s infinite linear}
+  @keyframes ld{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+  #calWheel{width:min(150px,30vh);height:min(150px,30vh);margin:4px auto;display:block}
+  .sticky{position:sticky;bottom:-12px;padding:10px 0;background:linear-gradient(transparent,rgba(8,10,13,.95) 30%)}
+  .center{text-align:center}
+  .big{font-size:20px}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- HUD di gara (il cruscotto vero è 3D, nel cockpit) -->
+  <div id="hud">
+    <div id="zoneHint"><div id="zhL">◀ FRENO</div><div id="zhR">GAS ▶</div></div>
+    <div id="hPos" class="hbox">P1<small>/12</small></div>
+    <div id="hLap" class="hbox">GIRO 1/3</div>
+    <div id="hTime" class="hbox">0:00.000<small id="hDelta"></small></div>
+    <div id="hGap" class="hbox"></div>
+    <div id="hVel" class="hbox">0<small>km/h</small><b id="hMar">1</b><span><i id="hGiri"></i></span></div>
+    <canvas id="minimap" width="300" height="300"></canvas>
+    <button id="bPause" class="hbtn" aria-label="Pausa">II</button>
+ <button id="bVista" class="hbtn" aria-label="Cambia vista">Vista</button>
+    <button id="bRecal" class="hbtn" aria-label="Ricalibra">⟲<br>CAL</button>
+    <div id="lights"><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="msg"></div>
+    <div id="pBrake" class="pedal"><i></i></div>
+    <div id="pGas" class="pedal"><i></i></div>
+    <div id="steerInd"><i></i></div>
+  </div>
+
+  <!-- Schermata titolo -->
+  <div id="scr-title" class="screen on">
+    <div class="box menu-col center">
+      <h1 class="logo">PIEGA!</h1>
+      <div class="sub">Arcade GP · onboard</div>
+      <button class="btn main" data-go="setup">Gioca</button>
+      <div class="row" style="justify-content:center">
+        <button class="btn" data-go="records">Record</button>
+        <button class="btn" data-go="settings">Impostazioni</button>
+      </div>
+      <p class="note">Telefono in orizzontale. Ruotalo come un volante per piegare.<br>Pollice destro = gas · pollice sinistro = freno. Computer: frecce o WASD, V cambia vista, N nasconde i comandi, P pausa.<br>Piloti, squadre e risultati sono inventati. <a href="CREDITI.md" target="_blank" rel="noopener" style="color:inherit">Crediti</a></p>
+    </div>
+  </div>
+
+  <!-- Impostazione gara -->
+  <div id="scr-setup" class="screen">
+    <div class="box">
+      <h2>Nuova sessione</h2>
+      <h3>Modalità</h3><div class="seg" id="optMode"></div>
+      <div id="champInfo" class="note" style="margin-top:6px"></div>
+      <div id="setupBody">
+        <h3>Classe</h3><div class="seg" id="optClass"></div>
+        <h3>Pista</h3><div class="seg" id="optTrack"></div>
+        <div class="cols">
+          <div><h3>Difficoltà</h3><div class="seg" id="optDiff"></div></div>
+          <div><h3>Giri</h3><div class="seg" id="optLaps"></div></div>
+        </div>
+      </div>
+      <div class="row sticky" style="margin-top:16px;justify-content:space-between">
+        <button class="btn ghost" data-go="title">◀ Indietro</button>
+        <button class="btn main" id="bStart">Start</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Impostazioni -->
+  <div id="scr-settings" class="screen">
+    <div class="box">
+      <h2>Impostazioni</h2>
+      <div class="cols">
+        <div>
+          <h3>Sterzo</h3>
+          <div class="setrow"><label>Modalità</label><div class="seg" id="optSteer" style="flex:1.4"></div></div>
+          <div class="setrow"><label>Corsa touch per piega max (% schermo)</label><input type="range" id="sTouch" min="6" max="30" step="1"><output id="oTouch"></output></div>
+          <div class="setrow"><label>Angolo per piega massima</label><input type="range" id="sSens" min="15" max="70" step="1"><output id="oSens"></output></div>
+          <div class="setrow"><label>Zona morta</label><input type="range" id="sDead" min="0" max="10" step="0.5"><output id="oDead"></output></div>
+          <div class="setrow"><label>Curva di risposta</label><input type="range" id="sCurve" min="1" max="2.6" step="0.1"><output id="oCurve"></output></div>
+          <div class="setrow"><label>Inverti sterzo</label><input type="checkbox" id="sInv" style="width:26px;height:26px"></div>
+          <div class="setrow"><label>Rampa gas (s)</label><input type="range" id="sRamp" min="0" max="1" step="0.05"><output id="oRamp"></output></div>
+          <div class="setrow"><label>Vibrazione</label><input type="checkbox" id="sVib" style="width:26px;height:26px"></div>
+        </div>
+        <div>
+          <h3>Grafica e audio</h3>
+          <div class="setrow"><label>Qualità grafica</label><div class="seg" id="optQual" style="flex:1.4"></div></div>
+          <div class="setrow"><label>Volume</label><input type="range" id="sVol" min="0" max="1" step="0.05"><output id="oVol"></output></div>
+          <div class="setrow"><label>FOV</label><input type="range" id="sFov" min="50" max="80" step="1"><output id="oFov"></output></div>
+          <h3>Guida</h3>
+          <div class="setrow"><label>Aiuti</label><div class="seg" id="optAiuti" style="flex:1.4"></div></div>
+          <div class="setrow"><label>Vista</label><div class="seg" id="optVista" style="flex:1.4"></div></div>
+          <div class="setrow"><label>Traiettoria e punto di frenata</label><input type="checkbox" id="sLinea" style="width:26px;height:26px"></div>
+          <h3>Pilota</h3>
+          <div class="setrow"><label>Numero</label><input type="number" id="sNum" min="0" max="99"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px;justify-content:space-between">
+        <button class="btn ghost" id="bSetBack">◀ Indietro</button>
+        <button class="btn sm" id="bResetData">Azzera record</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Record -->
+  <div id="scr-records" class="screen">
+    <div class="box">
+      <h2>Record e campionato</h2>
+      <div id="recBody"></div>
+      <div class="row" style="margin-top:14px"><button class="btn ghost" data-go="title">◀ Indietro</button></div>
+    </div>
+  </div>
+
+  <!-- Calibrazione sensore -->
+  <div id="scr-calib" class="screen clear">
+    <div class="box center" style="max-width:560px">
+      <h2>Calibra lo sterzo</h2>
+      <p class="note" id="calTxt" style="font-size:16px;margin:4px 0">Tieni il telefono in orizzontale, come un volante, nella posizione neutra in cui guiderai. Poi tocca CALIBRA.</p>
+      <canvas id="calWheel" width="320" height="320"></canvas>
+      <div class="row" style="justify-content:center">
+        <button class="btn main" id="bCal">Calibra</button>
+        <button class="btn" id="bCalSkip">Salta</button>
+        <button class="btn main" id="bCalTouch" style="display:none">Gioca con sterzo touch</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pausa -->
+  <div id="scr-pause" class="screen clear">
+    <div class="box menu-col center">
+      <h2>Pausa</h2>
+      <button class="btn main" id="bResume">Riprendi</button>
+      <div class="row" style="justify-content:center">
+        <button class="btn" id="bPRecal">Ricalibra</button>
+        <button class="btn" id="bPSettings">Impostazioni</button>
+      </div>
+      <div class="row" style="justify-content:center">
+        <button class="btn" id="bRestart">Ricomincia</button>
+        <button class="btn" id="bEndTA">Termina sessione</button>
+        <button class="btn ghost" id="bQuit">Esci al menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Risultati -->
+  <div id="scr-results" class="screen">
+    <div class="box">
+      <h2 id="resTitle">Classifica</h2>
+      <div id="resBody"></div>
+      <div class="row" style="margin-top:14px;justify-content:space-between">
+        <button class="btn ghost" id="bResMenu">Menu</button>
+        <div class="row">
+          <button class="btn" id="bResRetry">Riprova</button>
+          <button class="btn main" id="bResNext">Prossima gara</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="fade"></div>
+  <div id="rotate"><div class="ph"></div><h2>Ruota il telefono</h2><p class="note big">PIEGA! si gioca in orizzontale.</p></div>
+  <div id="loading"><div class="logo" style="font-size:64px">PIEGA!</div><div class="bar"><i></i></div><div id="loadTxt" class="note">Caricamento motore 3D…</div></div>
+</div>
+
+<script>
+  setTimeout(function(){ if(!window.__piegaReady && !window.__piegaCarica){ var t=document.getElementById('loadTxt'); if(t) t.innerHTML='Il gioco non parte. Ricarica la pagina.<br><small>Serve un browser recente con WebGL 2.</small>'; } },15000);
+</script>
+<script type="module">
+// =====================================================================
+// ==== IMPORT ===========================================================
+import * as THREE from './js/vendor/three.module.js';
+import { Officina } from './js/motore/moto3d.js';
+import { Circuito, Quote, STILI } from './js/motore/circuito.js';
+import { Scena3D, immagini } from './js/motore/scena3d.js';
+import { Tracciato } from './js/motore/tracciato.js';
+import { Traiettoria } from './js/motore/traiettoria.js';
+import { Particelle } from './js/motore/particelle.js';
+import { comandi } from './js/motore/comandi.js';
+
+// =====================================================================
+// ==== CONFIG ===========================================================
+// Tutti i parametri di bilanciamento sono qui. Unità: metri, secondi, m/s, gradi dove indicato.
+const CONFIG = {
+  version: '2.0.0',
+  physics: {
+    g: 9.81,
+    substep: 1 / 120,          // passo fisso della simulazione del giocatore
+    rollingRes: 0.18,          // m/s² resistenza al rotolamento
+    lowSpeedSteer: 4.0,        // sotto questa velocità (m/s) lo sterzo è "da manubrio"
+    footDownSpeed: 1.6,        // sotto questa velocità la moto è sostenuta dal piede (piega azzerata)
+    crashLean: { base: 18, perMs: 3.4, max: 80, grace: 0.35 }, // soglia caduta per piega: base + perMs*v (gradi)
+    wallCrashSpeed: 9.5,       // componente d'impatto (m/s) oltre cui si cade contro il muro
+    rearEndCrashSpeed: 11,     // tamponamento oltre cui si cade
+    gravel: { decel: 7.0, dragK: 0.0045, maxLeanFrac: 0.45, driveMul: 0.45 },
+    grass:  { decel: 4.5, dragK: 0.0025, maxLeanFrac: 0.6,  driveMul: 0.6 },
+    kerbShake: 0.6,
+    slipstream: { minDist: 2.5, maxDist: 28, lateral: 1.4, dragCut: 0.32 },
+    bikeRadius: 0.55,          // per collisioni moto-moto (lungo s si usa 2.0 m)
+    respawnDelay: 2.4,         // s di dissolvenza dopo una caduta
+    ghostProtect: 2.5          // s senza collisioni dopo la ripartenza
+  },
+  // Classi moto. ratios = frazione di vmax raggiunta al limitatore in ogni marcia.
+  bikes: {
+    '125': { name: '125 cc 2T', desc: 'Agile e leggerissima, urlo a due tempi', vmax: 230 / 3.6, accel: 7.2, brake: 10.4,
+      leanRate: 2.9, maxLean: 62, redline: 13500, idle: 3800, shiftUp: 0.965, shiftDown: 0.6,
+      ratios: [0.36, 0.5, 0.62, 0.74, 0.87, 1.035], stroke: 2, cyl: 1, torque: 'peaky', engineBrake: 0.9, mass: 0.75 },
+    '250': { name: '250 cc 2T', desc: 'Bicilindrica, potenza esplosiva', vmax: 280 / 3.6, accel: 8.6, brake: 11.2,
+      leanRate: 2.5, maxLean: 61, redline: 13000, idle: 3500, shiftUp: 0.965, shiftDown: 0.6,
+      ratios: [0.35, 0.49, 0.61, 0.73, 0.86, 1.035], stroke: 2, cyl: 2, torque: 'peaky', engineBrake: 1.1, mass: 0.9 },
+    '600': { name: '600 cc 4T', desc: 'Supersport: più pesante, più coppia', vmax: 290 / 3.6, accel: 9.4, brake: 10.8,
+      leanRate: 2.05, maxLean: 60, redline: 16000, idle: 3200, shiftUp: 0.955, shiftDown: 0.55,
+      ratios: [0.4, 0.54, 0.66, 0.78, 0.9, 1.04], stroke: 4, cyl: 4, torque: 'broad', engineBrake: 2.0, mass: 1.15 }
+  },
+  difficulty: {
+    facile:    { name: 'Facile',    pace: 0.87, aggr: 0.6, mistakes: 0.06, rubber: 0.04 },
+    normale:   { name: 'Normale',   pace: 0.915, aggr: 0.85, mistakes: 0.035, rubber: 0.02 },
+    difficile: { name: 'Difficile', pace: 0.965, aggr: 1.0, mistakes: 0.015, rubber: 0.0 },
+    leggenda:  { name: 'Leggenda',  pace: 1.0,  aggr: 1.15, mistakes: 0.005, rubber: 0.0 }
+  },
+  ai: {
+    leanMax: 57,               // piega massima usata per il profilo di velocità (gradi)
+    brakeUse: 0.86,            // frazione della frenata della moto usata dall'IA (scalata da brakeLate)
+    lateralSpeed: 2.6,         // m/s massimo spostamento laterale
+    lookAheadPass: 26,         // m entro cui valuta un sorpasso
+    passGap: 1.7,              // m laterali di sorpasso
+    edgeMargin: 1.0,           // m dal bordo pista
+    lineMargin: 1.2,           // margine della traiettoria ideale dal bordo
+    lineIterations: 500,       // iterazioni per il calcolo della traiettoria ideale
+    reaction: [0.12, 0.42]     // s ritardo di partenza
+  },
+  track: {
+    sampleStep: 2.0,           // m tra campioni della linea centrale
+    kerbWidth: 1.1,
+    kerbCurv: 1 / 260,         // curvatura oltre cui compaiono i cordoli
+    gravelCurv: 1 / 420,       // curvatura (lisciata) oltre cui la via di fuga è ghiaia
+    runoffStraight: 9,         // m di erba sul dritto
+    runoffCorner: 26,          // m di ghiaia in curva (lato esterno)
+    runoffInside: 10,
+    wallHeight: 1.1,
+    minRadius: 20,             // raggio minimo della linea centrale (m)
+    lengthScale: 1.0           // scala di tutte le piste (1 = lunghezza reale)
+  },
+  // Punti di controllo (x, z in metri; nord = -Z) delle spline chiuse, ricavati dalle linee
+  // centrali reali (dataset f1-circuits, MIT). Il primo punto è la linea del traguardo,
+  // l'ordine dei punti segue il senso di marcia della gara.
+  tracks: [
+    { id: 'mugello', name: 'Mugello', place: 'Scarperia, Italia', width: 14, startOffset: -40, sky: 0x8fc4ff,
+      points: [[34.5,-123.7],[68.7,-199.7],[100.1,-264.8],[164.1,-373.8],[215.7,-463.6],[260.1,-564.3],[321.1,-720.4],[330.5,-735.8],[340.1,-744.7],[350.8,-752.2],[371.6,-755.5],[389.2,-752.4],[403.4,-743.7],[414,-731],[421.5,-716.1],[422.2,-686.1],[417.6,-654.5],[401.5,-566.6],[400.8,-555.4],[403.3,-545.6],[409.2,-534.1],[418.3,-524.9],[442.8,-510.2],[483.1,-483.8],[492.3,-471.2],[497.2,-455.5],[499,-442.2],[498.3,-428.4],[493.2,-412.8],[483.5,-396],[305.9,-125.7],[302.2,-115.3],[300.9,-105.6],[301.4,-97.1],[303.2,-88.5],[308.7,-74],[327.2,-34.8],[330.8,-21.6],[330.8,-10.3],[328.9,1.5],[324.9,12.4],[320,21.2],[306.4,39.7],[137.7,245.9],[130,252.7],[120.2,259.5],[110.2,263.7],[101.9,266.1],[92.3,266.6],[2.4,265.9],[-9.2,267.9],[-29.1,275.4],[-44.1,285],[-55.6,295.2],[-65.2,308.3],[-74.3,324.2],[-80.6,339.9],[-121.3,455.6],[-127.3,472.7],[-134.7,489.5],[-146.2,507.1],[-156.6,519.5],[-171.7,531.7],[-185.9,540.6],[-205.3,546.6],[-224,549.1],[-243,548.2],[-268.6,542.6],[-280.6,539.7],[-293.9,534.6],[-372.8,493.1],[-386.4,484.5],[-400.5,469.7],[-409.4,456.1],[-417.3,439.2],[-420.9,418.5],[-420.9,403.3],[-418,374.4],[-369.5,122.7],[-366.4,113.2],[-359.2,100.6],[-348.5,92.4],[-337.9,86.8],[-320.4,84.1],[-261,83.5],[-249.3,81.3],[-238.7,76.7],[-228.3,68.8],[-215.5,53.6],[-208.5,34.8],[-124,-261.2],[-118.9,-275.3],[-108.7,-290.8],[-96.8,-302.5],[-84.6,-309.6],[-70,-313.4],[-55.4,-313.3],[-37.9,-309.1],[-21,-298.3],[-9.4,-284.5],[-3.8,-270.4],[-0.6,-250.8],[-3,-233.2],[-11.4,-211.6],[-35.5,-174.6],[-88.6,-109.2],[-93,-99.5],[-96.2,-88.5],[-97.4,-74.7],[-97.5,-11.2],[-100.2,-1],[-111.3,17.8],[-343,329.8],[-347.6,341.2],[-354,356.1],[-356,368.1],[-355.6,391.8],[-351.6,405.3],[-341.3,423.4],[-328,435.9],[-306.9,446.9],[-291.2,448.9],[-267.7,446.7],[-246.9,438.9],[-228.2,425.9],[-208.9,406.6],[-189.3,376.4],[-120,222.9]] },
+    { id: 'montmelo', name: 'Montmeló', place: 'Barcellona, Spagna', width: 12.5, startOffset: 0, sky: 0x9cc8f2,
+      points: [[320.1,-114.1],[195.8,83.3],[127.1,193.9],[55.6,306.8],[-19.1,427],[-44.7,467.6],[-52.8,476.7],[-60.2,483.1],[-66.5,486],[-77.8,487.5],[-88.1,486.8],[-95.8,484.8],[-103.2,480.8],[-129,464.4],[-137.1,460.7],[-151.7,457.5],[-163.6,457.5],[-180.4,461.1],[-190,467.1],[-261.6,520.6],[-271.5,525.6],[-281.9,529.4],[-295.7,534.1],[-308.7,536.1],[-320.1,536.1],[-332.5,535.4],[-346.3,533.6],[-359.7,529.3],[-375.9,521.3],[-384.2,515.2],[-391.8,508.5],[-398.7,502.3],[-417,478.3],[-426,459.7],[-432.5,439],[-434.2,424.4],[-435.8,407.1],[-435.4,388.7],[-432.7,369.3],[-424.9,338.4],[-416.5,313.5],[-407.3,293.9],[-397.5,278.4],[-273.2,80.7],[-265.7,73.7],[-255.3,67.6],[-235.9,62.8],[-223.6,64.3],[-213.6,67.3],[-202.2,73.7],[-189.2,84.2],[-180.9,93.6],[-170.9,113.6],[-167.3,128.8],[-166.3,152.2],[-167.1,166.2],[-170.6,182],[-177.4,197.5],[-189.8,221.4],[-280.1,362.5],[-282.6,372.1],[-282.8,380.4],[-280.5,390.4],[-276.4,397.3],[-271.8,403.1],[-264.6,408.1],[-255.7,411.2],[-248.7,412.4],[-237.4,410.2],[-232.1,408.1],[-96.4,346.7],[-77.6,335],[-58.9,320.7],[-40.1,302.9],[-26.8,286.8],[27.2,202],[33,189.4],[35.5,180.6],[33.3,166.7],[26.4,154.2],[15.7,144.3],[-8.9,129.8],[-22.3,118.9],[-29.7,110.5],[-37,99.9],[-41.1,92.6],[-75,11.7],[-113.6,-79.5],[-116.6,-95.2],[-116.6,-111.2],[-115.1,-123.5],[-112.6,-135.4],[-105,-149.2],[-99.2,-158.6],[-86.7,-172.2],[-74.3,-181.9],[357.5,-403.4],[372.6,-412],[380.5,-420.4],[384.3,-428.5],[385.3,-438.3],[382.3,-449.2],[377.2,-457.9],[369.9,-465],[359.2,-473.1],[342,-480.7],[331.3,-483.3],[316.6,-485.3],[304,-485.8],[291.2,-485],[277.4,-481.5],[258.1,-472.1],[244.8,-464.5],[226.4,-448.2],[208.1,-435.1],[195.4,-429.4],[175.9,-428],[164.2,-430.5],[150.3,-437.7],[139.2,-447],[132.3,-457.9],[126.7,-470.1],[124.9,-483.6],[124.4,-489.9],[128.3,-507.7],[135.1,-520.4],[145.7,-530.7],[248.7,-615.5],[258.8,-624],[271.6,-631.6],[283.3,-635.7],[299.5,-638.3],[315.5,-638.7],[330.1,-635.7],[342.1,-630.6],[366.4,-615.1],[393.5,-597.7],[416.9,-581.4],[432.1,-572.7],[483.3,-540.2],[495.6,-531.5],[503.4,-523.3],[510.5,-513.7],[516.2,-502.7],[520.9,-488],[523.6,-474.4],[523.8,-454.7],[520.9,-437],[506.7,-408.9]] },
+    { id: 'sepang', name: 'Sepang', place: 'Selangor, Malesia', width: 15, startOffset: 0, sky: 0xa9cce8,
+      points: [[-147,24.2],[-446.8,48.8],[-460.5,47.7],[-473,41.5],[-481.5,32.5],[-486.2,20.3],[-486.7,6.5],[-481.7,-8],[-470.1,-18.9],[-454.3,-23.9],[-435.9,-20.2],[-401.7,-8],[-390.2,-9.9],[-380.6,-19.4],[-377.5,-31.1],[-380.6,-46.5],[-390.8,-62],[-414.1,-90.6],[-424,-108.1],[-430.4,-128.7],[-433.5,-149.5],[-433.5,-173.1],[-427.9,-231.1],[-418.8,-258.4],[-404.4,-286.2],[-390,-304.1],[-367.8,-324.2],[-344.5,-339.6],[-320,-348.6],[-182.8,-393.4],[-80,-433.9],[-11.3,-463.7],[33,-483.8],[48.4,-490],[59.8,-489.6],[69.7,-483.3],[73.3,-470.9],[92.4,-364.2],[104,-309.3],[120.5,-242.7],[132.5,-217],[145.9,-198.7],[169,-180.2],[191.9,-168],[214.6,-162.3],[237,-161.3],[262.4,-165.2],[288.4,-175.3],[306.8,-188.6],[342.8,-227.1],[360.5,-237.8],[388.2,-247.4],[411.9,-248.2],[435.2,-245],[454.1,-237.3],[471,-223.8],[672.6,6.1],[673.7,17.4],[669,30.2],[634.7,107.2],[624.4,114.4],[612.1,117.3],[428.1,128],[255.3,148.3],[160.6,163.8],[151.6,171.2],[148.7,183.3],[156.7,196.8],[224.2,234.2],[239,249.1],[249.3,271.1],[254.5,294],[253.7,326.7],[249.3,354.2],[243.2,381],[227.1,415.2],[203,450.3],[189.8,458.6],[177.1,460.7],[162.8,458],[151.3,450.6],[-59.8,276.6],[-74.6,271.1],[-93.6,270],[-114.3,275.2],[-191.3,314.7],[-211.9,321.2],[-236.3,324.5],[-257.7,324.3],[-297.7,317],[-324.9,305.8],[-342.6,291.8],[-366.2,260.7],[-374.6,237.3],[-375.8,223.1],[-365.9,207.1],[-344.7,198.3],[492.6,44.3],[504.6,33.7],[513.4,13.5],[509,-3.4],[493.7,-19.2],[468.8,-23.1]] },
+    { id: 'spielberg', name: 'Spielberg', place: 'Stiria, Austria', width: 13, startOffset: 0, sky: 0x86b8f0,
+      points: [[232.3,372.5],[146,395.4],[-67.6,453.5],[-82.3,454.6],[-92.2,445.7],[-108.7,413.7],[-161,343],[-217.8,262.3],[-262.4,191],[-303.2,120.7],[-369.8,-24.5],[-388.1,-63.2],[-416.3,-108.8],[-459.6,-161.8],[-531.6,-234.1],[-598.2,-300.7],[-602.2,-309.6],[-601.7,-319.1],[-594.1,-323.7],[-576.7,-326.8],[-522.2,-333.2],[-467.6,-335.3],[-411.3,-334.7],[-357.7,-329.5],[-295.5,-319.5],[-105.6,-282.8],[-18.9,-271.4],[168.4,-263.5],[183.6,-258.2],[193,-247.8],[196.5,-236.2],[195.6,-224.1],[190.7,-212.7],[172,-185.9],[157.2,-168.1],[129.9,-143.9],[100,-127.7],[63.8,-115.7],[24.4,-109.3],[-16.6,-112],[-176.2,-137.7],[-197.7,-135],[-215.1,-128.8],[-230.3,-118.2],[-243.7,-104.1],[-252.2,-87.3],[-256.7,-69],[-257.5,-52.2],[-254.9,-33.8],[-250,-20.3],[-172.7,114.9],[-159.7,129.2],[-139.1,142.2],[-115.4,147.5],[-92.6,145.4],[-68.5,135.4],[-53.7,123.4],[-38.5,104.5],[-24.3,86.1],[-9,70.5],[9.3,57.9],[30.7,45.2],[60.7,34.2],[92,27.4],[339.6,22.2],[530,17.5],[550.1,18],[569.8,24.9],[585.9,36.9],[598.8,53.1],[608.6,74.6],[647.5,205.7],[649.8,217.7],[647.5,226.6],[643.1,233.5],[627.9,245.5],[607.8,257.5],[581.8,270.6],[552.4,283.2],[517.5,294.7]] },
+    { id: 'portimao', name: 'Portimão', place: 'Algarve, Portogallo', width: 13, startOffset: 0, sky: 0x93c6f7,
+      points: [[-276.6,-97.8],[-365.6,-403.2],[-385.6,-475.9],[-386.3,-485],[-381.6,-493.5],[-372.3,-502.8],[-360.6,-510.3],[-304.3,-552.2],[-264.9,-579.7],[-251.6,-583.6],[-241.1,-583],[-114.3,-552.1],[-107.4,-545.7],[-104.6,-538.7],[-103.8,-532.2],[-105.9,-524.2],[-113.5,-516.5],[-185.7,-473.9],[-196.7,-464.8],[-205.8,-451.5],[-208.7,-443.5],[-212.3,-430.2],[-210.9,-408.8],[-72.4,75.3],[-65.2,97],[-56.2,104.7],[-46.4,104.9],[-36.8,99.5],[-31.1,90.3],[-29.6,71.6],[-14.6,-70.5],[-12.5,-98.8],[-16.3,-131.6],[-23,-154.4],[-32.1,-175],[-102.3,-308.4],[-105.9,-323.2],[-104.3,-339.3],[-99.2,-353.5],[-87,-370.4],[-33.1,-434.4],[-25.1,-437.6],[-16.1,-439.1],[-2.4,-436.4],[8.5,-428.9],[13.9,-419.5],[56.4,-126.7],[59.1,-113.6],[65.9,-97.3],[72.5,-84.4],[87.5,-67.9],[108.9,-53],[252.1,20.6],[264.1,32],[278,52],[291,85.5],[292.9,99.3],[290.6,110.4],[285.8,118],[276.9,126.1],[123.6,172.9],[113.7,178.3],[99.5,189.9],[84.4,206.6],[73.3,227.2],[68,250.9],[49.6,373.5],[51.1,385],[57.2,393.5],[67.2,403.3],[82,405.2],[94.1,402.8],[99.5,398.5],[194.7,283.2],[208.4,276.2],[223.1,273.1],[241.6,277.6],[256.9,291.1],[267.8,306.4],[272.3,317.3],[276.8,339.6],[276.3,352.4],[273.5,367.2],[266.6,382],[247.5,408.4],[151.3,524.3],[130.4,541.9],[111.9,554.2],[97.2,561.3],[74.1,569.5],[52.4,573.6],[25.1,573.7],[3.7,570.3],[-17.9,564.6],[-39.3,554.6],[-60.6,542.2],[-78.1,525.3],[-92.7,508.4],[-108.3,485.5],[-273.8,-87.9]] },
+    { id: 'losail', name: 'Losail', place: 'Lusail, Qatar', width: 12.5, startOffset: -480, sky: 0xb7c9dc,
+      points: [[-458.9,296.8],[-613.7,13.5],[-674.4,-96.5],[-678.4,-117.1],[-675.8,-138.4],[-668.1,-155],[-656,-167.1],[-637.3,-178.1],[-615.9,-181.4],[-595.7,-177.8],[-441.3,-84],[-426.5,-79.9],[-407,-79.3],[-384.7,-85.8],[-366.6,-102.7],[-356.3,-121.2],[-353.8,-139.9],[-357.3,-274.5],[-355.1,-292.9],[-349.5,-308.7],[-342.1,-323.8],[-331.5,-336.2],[-111.2,-580.4],[-99,-590.3],[-80.2,-595.5],[-62.2,-597],[-43.8,-592.2],[-29.5,-583.7],[36,-521.3],[43.3,-508],[46.6,-489.9],[45.9,-474.1],[41.5,-458.7],[32,-444.8],[-111.2,-287.5],[-117.4,-276.1],[-117.8,-263.6],[-114.5,-252.6],[-107.4,-244.5],[-97.1,-237.9],[-82.9,-236],[-72.9,-238.9],[-60,-244.8],[190.1,-344.9],[206.4,-346.7],[226.6,-343.8],[243.6,-336.1],[256.8,-322.8],[264.9,-305.9],[268.1,-289.2],[267.8,-274.5],[263,-260.5],[252.8,-244.3],[244.3,-236.3],[224.8,-220.4],[203.1,-195.5],[185,-170.4],[170,-143.8],[157.8,-112.5],[150.9,-91.2],[143.5,-53.7],[137.3,-37.7],[126.6,-24.1],[115.2,-15.5],[99.8,-8.6],[-42.3,25.9],[-54.7,33.3],[-64.3,41.7],[-69.8,55.7],[-72,69.3],[-69.5,89.8],[-54,110],[-27.5,136.8],[13.3,167.9],[56,192.2],[99.3,207.6],[142.7,216.9],[185,220.5],[231.3,216.1],[443.7,192.5],[463.2,196.6],[485.6,207.3],[502.9,220.5],[519.1,242.5],[568.3,334.2],[572.4,350],[572.4,364.3],[570.2,379.3],[559.9,398.4],[483.4,521.9],[473.8,531.1],[459.5,537.7],[444.8,542.1],[424.9,541.3],[180.7,492.1],[163.4,492.1],[146.1,497.2],[131.4,507.2],[121.1,520],[-48.9,850.7],[-62.6,866.5],[-78,876],[-100.4,879.7],[-117.4,877.8],[-133.9,870.8],[-150.8,856.1]] }
+  ],
+  // 11 avversari: nomi di fantasia (storpiature giocose), numeri e livree inventate.
+  // pace = velocità relativa, aggr = aggressività nei sorpassi, brake = quanto frena tardi (0..1), cons = costanza
+  riders: [
+    { name: 'Marco Marchetez',     num: 93, team: 'Falcora',  c1: 0xd4141c, c2: 0xf3f3f3, c3: 0x111111, pace: 1.000, aggr: 0.95, brake: 0.95, cons: 0.97 },
+    { name: 'Becco Bagnasciuga',   num: 63, team: 'Falcora',  c1: 0xc8101a, c2: 0x1c1c1c, c3: 0xffd21f, pace: 0.993, aggr: 0.7,  brake: 0.85, cons: 0.96 },
+    { name: 'Giorgio Martello',    num: 89, team: 'Ardente',  c1: 0x111111, c2: 0xff5a00, c3: 0xffffff, pace: 0.99,  aggr: 0.9,  brake: 0.9,  cons: 0.93 },
+    { name: 'Pedro Acostiera',     num: 37, team: 'Vortek',   c1: 0xff6a00, c2: 0x0b1a3c, c3: 0xffffff, pace: 0.988, aggr: 1.0,  brake: 1.0,  cons: 0.9 },
+    { name: 'Marco Bezzecchino',   num: 72, team: 'Brezza',   c1: 0x16a34a, c2: 0x0b0b0b, c3: 0xe5e7eb, pace: 0.985, aggr: 0.8,  brake: 0.8,  cons: 0.95 },
+    { name: 'Alex Marchetto',      num: 73, team: 'Ardente',  c1: 0x1d4ed8, c2: 0xd4141c, c3: 0xffffff, pace: 0.982, aggr: 0.75, brake: 0.8,  cons: 0.94 },
+    { name: 'Franco Morbidello',   num: 21, team: 'Kitsune',  c1: 0x00a3e0, c2: 0xffd21f, c3: 0x0b0b0b, pace: 0.975, aggr: 0.55, brake: 0.7,  cons: 0.96 },
+    { name: 'Fabio Quartarone',    num: 20, team: 'Kitsune',  c1: 0x1e3a8a, c2: 0x0b0b0b, c3: 0x93c5fd, pace: 0.978, aggr: 0.65, brake: 0.75, cons: 0.97 },
+    { name: 'Brad Bindella',       num: 33, team: 'Vortek',   c1: 0xf97316, c2: 0x111827, c3: 0xfde68a, pace: 0.972, aggr: 0.85, brake: 0.9,  cons: 0.92 },
+    { name: 'Jack Mugnaio',        num: 43, team: 'Tornada',  c1: 0x7c3aed, c2: 0xf8fafc, c3: 0x0b0b0b, pace: 0.965, aggr: 0.9,  brake: 0.85, cons: 0.9 },
+    { name: 'Enea Bastioncini',    num: 23, team: 'Tornada',  c1: 0xe11d48, c2: 0x1e293b, c3: 0xfacc15, pace: 0.968, aggr: 0.7,  brake: 0.8,  cons: 0.93 }
+  ],
+  player: { c1: 0xffd21f, c2: 0x0b2a6b, c3: 0xffffff, team: 'Corsara', gridSlot: 7 }, // gridSlot 0 = pole
+  race: { lapsOptions: [1, 2, 3, 5], defaultLaps: 3, timeAttackLaps: 5, gridRowGap: 9, gridColGap: 3.6 },
+  scoring: {
+    points: [25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+    fastestLapChampBonus: 1,   // punto campionato al giro veloce
+    style: { perPosition: 100, fastestLap: 500, overtake: 60, leanPerSec: 25, leanThreshold: 50, cleanLap: 150, brivido: 40 }
+  },
+  camera: { rollCasco: 0.70, rollDietro: 0.24, dist: 4.1, alt: 1.72, fovVel: 17, shake: 0.0032 },
+  // aiuti: sterzo = quanto la moto segue da sola la curva; freno = oltre quante volte la velocità giusta la moto frena da sola
+  aids: { pieni: { name: 'Pieni', sterzo: 0.72, freno: 1.02 }, leggeri: { name: 'Leggeri', sterzo: 0.50, freno: 1.16 }, nessuno: { name: 'Nessuno', sterzo: 0, freno: 0 } },
+  quality: { bassa: { name: 'Bassa', liv: 0, pr: 1.0, dashHz: 15 }, media: { name: 'Media', liv: 1, pr: 1.25, dashHz: 30 }, alta: { name: 'Alta', liv: 2, pr: 1.5, dashHz: 30 } },
+  stili: { mugello: 'verde', montmelo: 'secco', sepang: 'tropico', spielberg: 'alpino', portimao: 'secco', losail: 'deserto' },
+  sponsors: ['VELTRO OIL', 'FULMINE', 'GRIPZA TYRES', 'OTTANO 100', 'KARBO', 'NITROSA', 'ZEFIRO', 'MARTELLO',
+             'APEXLUBE', 'CORSARA', 'PISTA+', 'SPEEDYNA'],
+  storageKey: 'piega.v1' + (location.pathname.includes('playtest') ? '-playtest' : '')
+};
+
+// =====================================================================
+// ==== UTIL =============================================================
+const DEG = Math.PI / 180;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const wrapAngle = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
+const damp = (a, b, lambda, dt) => lerp(a, b, 1 - Math.exp(-lambda * dt));
+const hexCss = (h) => '#' + h.toString(16).padStart(6, '0');
+function mulberry32(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function fmtTime(sec) {
+  if (sec == null || !isFinite(sec)) return '-:--.---';
+  sec = Math.max(0, sec);
+  const m = Math.floor(sec / 60), s = sec - m * 60;
+  return m + ':' + (s < 10 ? '0' : '') + s.toFixed(3);
+}
+function fmtGap(sec) {
+  if (sec == null || !isFinite(sec)) return '';
+  const a = Math.abs(sec);
+  return (sec >= 0 ? '+' : '-') + (a < 60 ? a.toFixed(3) : fmtTime(a));
+}
+const $ = (id) => document.getElementById(id);
+// conta il puntatore principale: un portatile con schermo tattile si guida da tastiera
+const isTouchDevice = matchMedia('(pointer: coarse)').matches;
+const vibrate = (p) => { try { if (Store.data.settings.vib && navigator.vibrate) navigator.vibrate(p); } catch (e) { } };
+
+// =====================================================================
+// ==== STORAGE ==========================================================
+// Tutto in localStorage con try/catch (modalità privata / quota piena non bloccano il gioco).
+const Store = {
+  data: null,
+  defaults() {
+    const lowEnd = (navigator.hardwareConcurrency || 4) <= 4 && isTouchDevice;
+    return {
+      settings: { steerMode: 'auto', touchSens: 14, sens: 34, dead: 2.5, curve: 1.4, inv: false, ramp: 0.35, vib: true,
+        quality: isTouchDevice ? (lowEnd ? 'bassa' : 'media') : 'alta', vol: 0.8, fov: 62,
+        vista: 'casco', aiuti: 'leggeri', linea: true, num: 7 },
+      last: { mode: 'race', cls: '125', track: 'mugello', diff: 'facile', laps: CONFIG.race.defaultLaps },
+      records: {},   // "pista|classe" -> { lap: s, date }
+      champ: null    // campionato in corso
+    };
+  },
+  load() {
+    this.data = this.defaults();
+    try {
+      const raw = localStorage.getItem(CONFIG.storageKey);
+      if (raw) {
+        const d = JSON.parse(raw);
+        Object.assign(this.data.settings, d.settings || {});
+        Object.assign(this.data.last, d.last || {});
+        this.data.records = d.records || {};
+        this.data.champ = d.champ || null;
+      }
+    } catch (e) { console.warn('localStorage non disponibile', e); }
+  },
+  save() { try { localStorage.setItem(CONFIG.storageKey, JSON.stringify(this.data)); } catch (e) { console.warn('Salvataggio fallito', e); } },
+  ghostKey(track, cls) { return CONFIG.storageKey + '.ghost.' + track + '.' + cls; },
+  loadGhost(track, cls) { try { const r = localStorage.getItem(this.ghostKey(track, cls)); return r ? JSON.parse(r) : null; } catch (e) { return null; } },
+  saveGhost(track, cls, g) { try { localStorage.setItem(this.ghostKey(track, cls), JSON.stringify(g)); } catch (e) { console.warn('Ghost non salvato', e); } },
+  resetAll() {
+    try {
+      const keys = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(CONFIG.storageKey + '.ghost.')) keys.push(k); }
+      keys.forEach(k => localStorage.removeItem(k));
+    } catch (e) { }
+    this.data.records = {}; this.data.champ = null; this.save();
+  }
+};
+Store.load();
+
+// =====================================================================
+// ==== AUDIO ============================================================
+// Tutto sintetizzato con Web Audio API: motore (2T/4T), cambiate, vento, gomme, ghiaia,
+// folla, semaforo, bip, avversari con Doppler e panning.
+class AudioSys {
+  constructor() { this.ctx = null; this.ready = false; this.voices = []; }
+  init() {
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = this.ctx = new AC();
+    // sblocco iOS: buffer muto
+    const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0);
+    this.master = ctx.createGain(); this.master.gain.value = Store.data.settings.vol;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 4;
+    this.master.connect(comp); comp.connect(ctx.destination);
+    // buffer di rumore bianco condiviso
+    const len = ctx.sampleRate * 2; this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = this.noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    // curva di distorsione morbida (tanh)
+    const n = 1024; this.shapeCurve = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; this.shapeCurve[i] = Math.tanh(x * 2.6) / Math.tanh(2.6); }
+    // canali ambientali
+    this.wind = this.noiseChain('lowpass', 500, 0.6);
+    this.windHi = this.noiseChain('highpass', 3000, 0.5);
+    this.squeal = this.noiseChain('bandpass', 1900, 9);
+    this.gravel = this.noiseChain('lowpass', 650, 1.0);
+    this.crowd = this.noiseChain('bandpass', 750, 0.7);
+    // modulazione folla
+    const lfo = ctx.createOscillator(), lfoG = ctx.createGain(); lfo.frequency.value = 0.37; lfoG.gain.value = 250;
+    lfo.connect(lfoG); lfoG.connect(this.crowd.filter.frequency); lfo.start();
+    this.crowdBoost = 0;
+    this.ready = true;
+  }
+  noiseChain(type, freq, q) {
+    const ctx = this.ctx, src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+    const filter = ctx.createBiquadFilter(); filter.type = type; filter.frequency.value = freq; filter.Q.value = q;
+    const gain = ctx.createGain(); gain.gain.value = 0;
+    src.connect(filter); filter.connect(gain); gain.connect(this.master); src.start(0, Math.random() * 1.9);
+    return { src, filter, gain };
+  }
+  setVolume(v) { if (this.ready) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+  suspend() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
+  resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); }
+  // Voce motore. stroke 2/4, cyl = cilindri. Restituisce un oggetto con set(rpm, load, gain, pitchMul, pan).
+  createEngine(bike, baseGain) {
+    if (!this.ready) return null;
+    const ctx = this.ctx, two = bike.stroke === 2;
+    const out = ctx.createGain(); out.gain.value = 0;
+    let pan = null;
+    if (ctx.createStereoPanner) { pan = ctx.createStereoPanner(); out.connect(pan); pan.connect(this.master); } else out.connect(this.master);
+    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.Q.value = two ? 2.2 : 1.1;
+    const shaper = ctx.createWaveShaper(); shaper.curve = this.shapeCurve; shaper.oversample = '2x';
+    const pre = ctx.createGain(); pre.gain.value = 0.9;
+    pre.connect(shaper); shaper.connect(filter); filter.connect(out);
+    const mk = (type, g) => { const o = ctx.createOscillator(); o.type = type; const gg = ctx.createGain(); gg.gain.value = g; o.connect(gg); gg.connect(pre); o.start(); return { o, g: gg }; };
+    const oscs = two
+      ? [mk('sawtooth', 0.55), mk('square', bike.cyl === 1 ? 0.5 : 0.35), mk('square', 0.18)]
+      : [mk('sawtooth', 0.5), mk('sawtooth', 0.45), mk('square', 0.22)];
+    // rumore "rasposo" (forte nel 2T)
+    const nsrc = ctx.createBufferSource(); nsrc.buffer = this.noiseBuf; nsrc.loop = true;
+    const nbp = ctx.createBiquadFilter(); nbp.type = 'bandpass'; nbp.Q.value = 1.6;
+    const ng = ctx.createGain(); ng.gain.value = 0; nsrc.connect(nbp); nbp.connect(ng); ng.connect(pre); nsrc.start(0, Math.random());
+    const v = { out, pan, filter, oscs, nbp, ng, two, bike, baseGain };
+    v.set = (rpm, load, gain, pitchMul = 1, panV = 0) => {
+      const t = ctx.currentTime, k = 0.025;
+      const rn = clamp(rpm / bike.redline, 0, 1.1);
+      // frequenza di scoppio: 4T = giri/60 * cil/2, 2T = giri/60 * cil
+      const fire = rpm / 60 * (two ? bike.cyl : bike.cyl / 2) * pitchMul;
+      if (two) {
+        const f = bike.cyl === 1 ? fire * 1.0 : fire;
+        oscs[0].o.frequency.setTargetAtTime(f, t, k);
+        oscs[1].o.frequency.setTargetAtTime(f * 2.0, t, k);
+        oscs[2].o.frequency.setTargetAtTime(f * 3.01, t, k);
+        filter.frequency.setTargetAtTime(1100 + rn * 5200 + load * 1800, t, k);
+        nbp.frequency.setTargetAtTime(clamp(f * 7, 200, 9000), t, k);
+        ng.gain.setTargetAtTime(0.18 + load * 0.35, t, k);
+      } else {
+        oscs[0].o.frequency.setTargetAtTime(fire, t, k);
+        oscs[1].o.frequency.setTargetAtTime(fire * 1.006, t, k);
+        oscs[2].o.frequency.setTargetAtTime(fire * 0.5, t, k);
+        filter.frequency.setTargetAtTime(700 + rn * 4300 + load * 1600, t, k);
+        nbp.frequency.setTargetAtTime(clamp(fire * 4, 200, 8000), t, k);
+        ng.gain.setTargetAtTime(0.06 + load * 0.12, t, k);
+      }
+      out.gain.setTargetAtTime(gain * baseGain * (0.55 + 0.45 * load) * (0.7 + 0.3 * rn), t, 0.04);
+      if (pan) pan.pan.setTargetAtTime(clamp(panV, -1, 1), t, 0.05);
+    };
+    v.stop = () => { try { oscs.forEach(o => o.o.stop()); nsrc.stop(); out.disconnect(); } catch (e) { } };
+    this.voices.push(v);
+    return v;
+  }
+  stopAllVoices() { this.voices.forEach(v => v.stop()); this.voices = []; }
+  env(node, peak, a, d, t0) {
+    const t = t0 || this.ctx.currentTime; node.gain.cancelScheduledValues(t); node.gain.setValueAtTime(0.0001, t);
+    node.gain.exponentialRampToValueAtTime(peak, t + a); node.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+  }
+  beep(freq, dur = 0.2, vol = 0.3, type = 'square', when = 0) {
+    if (!this.ready) return; const ctx = this.ctx, t = ctx.currentTime + when;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = freq;
+    o.connect(g); g.connect(this.master); this.env(g, vol, 0.005, dur, t); o.start(t); o.stop(t + dur + 0.05);
+  }
+  noiseBurst(type, freq, dur, vol, q = 1) {
+    if (!this.ready) return; const ctx = this.ctx, t = ctx.currentTime;
+    const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain(); s.connect(f); f.connect(g); g.connect(this.master); this.env(g, vol, 0.004, dur, t); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  }
+  shift(up) { this.noiseBurst('highpass', up ? 2500 : 1500, up ? 0.05 : 0.08, up ? 0.22 : 0.16, 0.8); this.beep(up ? 95 : 70, 0.05, 0.12, 'square'); }
+  crash() { this.noiseBurst('lowpass', 900, 1.4, 0.9, 0.7); this.beep(55, 0.4, 0.5, 'sine'); this.noiseBurst('bandpass', 2400, 0.6, 0.35, 2); }
+  lapBeep() { this.beep(1046, 0.12, 0.25, 'sine'); }
+  fastLap() { [880, 1175, 1568, 2093].forEach((f, i) => this.beep(f, 0.14, 0.22, 'triangle', i * 0.11)); }
+  lightOn() { this.beep(620, 0.28, 0.28, 'sine'); }
+  lightGo() { this.beep(1250, 0.6, 0.32, 'sine'); }
+  cheer() { this.crowdBoost = 4.5; }
+  // aggiornamento canali ambientali
+  ambient(dt, speed, squeal, gravel, crowdNear) {
+    if (!this.ready) return; const t = this.ctx.currentTime;
+    const vn = speed / 80;
+    this.wind.gain.gain.setTargetAtTime(Math.min(0.6, vn * vn * 0.55), t, 0.1);
+    this.wind.filter.frequency.setTargetAtTime(300 + speed * 18, t, 0.1);
+    this.windHi.gain.gain.setTargetAtTime(Math.min(0.18, vn * vn * vn * 0.16), t, 0.1);
+    this.squeal.gain.gain.setTargetAtTime(squeal * 0.22, t, 0.04);
+    this.squeal.filter.frequency.setTargetAtTime(1700 + Math.sin(t * 23) * 220 + squeal * 400, t, 0.02);
+    this.gravel.gain.gain.setTargetAtTime(gravel * (0.25 + Math.random() * 0.35), t, 0.02);
+    this.crowdBoost = Math.max(0, this.crowdBoost - dt);
+    this.crowd.gain.gain.setTargetAtTime(0.025 + crowdNear * 0.11 + Math.min(1, this.crowdBoost) * 0.18, t, 0.3);
+  }
+  silenceAmbient() { if (!this.ready) return; const t = this.ctx.currentTime;[this.wind, this.windHi, this.squeal, this.gravel].forEach(c => c.gain.gain.setTargetAtTime(0, t, 0.05)); this.crowd.gain.gain.setTargetAtTime(0.02, t, 0.3); }
+}
+const audio = new AudioSys();
+
+// =====================================================================
+// ==== INPUT ============================================================
+// Sterzo (modalità "sensore"): angolo di rotazione del telefono (come un volante) ricavato dal
+// vettore gravità (devicemotion.accelerationIncludingGravity) con atan2 nel piano dello schermo.
+// Se devicemotion non arriva si prova deviceorientation (beta/gamma -> vettore gravità).
+// Modalità "touch" (browser che bloccano i sensori, es. Brave su Android): pollice sinistro
+// trascinato a destra/sinistra = piega; pollice destro = gas, scorrendolo verso il basso = freno.
+// Gas/freno in modalità sensore: pollice destro/sinistro (pointer events, multi-touch). Desktop: tastiera.
+class Input {
+  constructor() {
+    this.steer = 0; this.throttle = 0; this.brake = 0;
+    this.rawAngle = 0; this.calib = 0; this.hasMotion = false; this.motionEvents = 0; this.lastMotion = 0; this.motionSource = '';
+    this.pointers = new Map(); this.keys = new Set(); this.keySteer = 0; this.keyThrottleT = 0;
+    this.enabled = false; this.onPause = null; this.onRecal = null;
+    this.usingKeys = !isTouchDevice;
+    window.addEventListener('devicemotion', (e) => this.onMotion(e));
+    window.addEventListener('deviceorientation', (e) => this.onOrientation(e));
+    const app = $('app');
+    const down = (e) => {
+      if (!this.enabled) return;
+      if (e.target.closest && e.target.closest('button,input,.screen.on')) return;
+      this.pointers.set(e.pointerId, { side: e.clientX < window.innerWidth / 2 ? 'L' : 'R', t0: performance.now(), x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+      if (e.pointerType !== 'mouse') this.usingKeys = false;
+      e.preventDefault();
+    };
+    const move = (e) => { const p = this.pointers.get(e.pointerId); if (p) { p.x = e.clientX; p.y = e.clientY; } };
+    const up = (e) => { this.pointers.delete(e.pointerId); };
+    app.addEventListener('pointerdown', down, { passive: false });
+    window.addEventListener('pointermove', move, { passive: true });
+    window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    // evita menu contestuale / zoom su pressione prolungata
+    app.addEventListener('contextmenu', (e) => e.preventDefault());
+    app.addEventListener('touchstart', (e) => { if (this.enabled && !(e.target.closest && e.target.closest('button,input,.screen.on'))) e.preventDefault(); }, { passive: false });
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase(); this.keys.add(k); this.usingKeys = true;
+      if (k === 'p' || k === 'escape') { this.onPause && this.onPause(); }
+      if (k === 'c') { this.onRecal && this.onRecal(); }
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => { this.keys.clear(); this.pointers.clear(); });
+  }
+  screenAngle() {
+    if (screen.orientation && typeof screen.orientation.angle === 'number') return screen.orientation.angle;
+    if (typeof window.orientation === 'number') return window.orientation;
+    return 0;
+  }
+  /** vettore gravità nel sistema del dispositivo -> angolo nel piano dello schermo */
+  feedGravity(ax, ay, src) {
+    // ruota gli assi del dispositivo negli assi dello schermo attuale (landscape-primary 90°, landscape-secondary 270°/-90°)
+    const ang = this.screenAngle() * DEG, c = Math.cos(ang), s = Math.sin(ang);
+    const sx = ax * c - ay * s, sy = ax * s + ay * c;
+    if (Math.hypot(sx, sy) < 2.0) return; // telefono quasi piatto: angolo non affidabile
+    const raw = Math.atan2(sx, sy);       // rotazione nel piano dello schermo (+ = antiorario = sinistra)
+    if (!this.hasMotion || this.motionSource !== src) this.rawAngle = raw;
+    // filtro passa-basso sull'angolo (con unwrapping)
+    this.rawAngle = wrapAngle(this.rawAngle + wrapAngle(raw - this.rawAngle) * 0.4);
+    if (this.motionSource !== src && this.hasMotion) this.calib = this.rawAngle; // cambio sorgente: ricentra
+    this.hasMotion = true; this.motionSource = src; this.motionEvents++; this.lastMotion = performance.now();
+    // Nota: iOS riporta il vettore con segno opposto ad Android: equivale a una rotazione di 180°,
+    // annullata dalla calibrazione del centro (si usa sempre l'angolo relativo).
+  }
+  onMotion(e) {
+    const a = e.accelerationIncludingGravity;
+    if (!a || a.x == null || a.y == null || (a.x === 0 && a.y === 0 && a.z === 0)) return;
+    this.lastDM = performance.now();
+    this.feedGravity(a.x, a.y, 'motion');
+  }
+  onOrientation(e) {
+    if (e.beta == null || e.gamma == null) return;
+    if (this.lastDM && performance.now() - this.lastDM < 500) return; // devicemotion ha la precedenza
+    // gravità (reazione verso l'alto) nel sistema del dispositivo dagli angoli di Eulero Z-X'-Y''
+    const b = e.beta * DEG, g = e.gamma * DEG, G = 9.81;
+    this.feedGravity(-G * Math.cos(b) * Math.sin(g), G * Math.sin(b), 'orientation');
+  }
+  sensorLive() { return this.hasMotion && (performance.now() - this.lastMotion) < 1000; }
+  /** 'sensor' | 'touch' | 'keys' */
+  steerMode() {
+    const m = Store.data.settings.steerMode || 'auto';
+    if (!isTouchDevice) return 'keys';
+    if (m === 'touch') return 'touch';
+    if (m === 'sensor') return 'sensor';
+    return this.sensorLive() ? 'sensor' : 'touch';
+  }
+  calibrate() { this.calib = this.rawAngle; }
+  /** angolo relativo al centro calibrato, in gradi (+ = sinistra) */
+  tiltDeg() { const st = Store.data.settings; return wrapAngle(this.rawAngle - this.calib) / DEG * (st.inv ? -1 : 1); }
+  update(dt) {
+    const st = Store.data.settings, now = performance.now(), mode = this.steerMode();
+    // ----- tastiera
+    const kl = this.keys.has('arrowleft') || this.keys.has('a'), kr = this.keys.has('arrowright') || this.keys.has('d');
+    const kTarget = (kl ? 1 : 0) - (kr ? 1 : 0);
+    const rate = kTarget !== 0 ? (Math.sign(kTarget) !== Math.sign(this.keySteer) && this.keySteer !== 0 ? 6 : 2.6) : 4.5;
+    this.keySteer += clamp(kTarget - this.keySteer, -rate * dt, rate * dt);
+    // ----- puntatori
+    let pR = null, pL = null;
+    for (const p of this.pointers.values()) { if (p.side === 'R') { if (!pR || p.t0 < pR.t0) pR = p; } else if (!pL || p.t0 < pL.t0) pL = p; }
+    const ramp = (t0) => st.ramp <= 0.01 ? 1 : 0.35 + 0.65 * clamp((now - t0) / 1000 / st.ramp, 0, 1);
+    let steer = 0, thr = 0, brk = 0;
+    if (mode === 'touch') {
+      // sterzo: trascinamento orizzontale del pollice sinistro (rispetto al punto di appoggio)
+      if (pL) {
+        const full = Math.max(40, window.innerWidth * st.touchSens / 100), dx = (pL.x - pL.x0) / full;
+        const mag = Math.max(0, Math.abs(dx) - 0.05) / 0.95;
+        steer = -Math.sign(dx) * Math.pow(clamp(mag, 0, 1), st.curve) * (st.inv ? -1 : 1);
+      }
+      // gas col pollice destro, scorrendo verso il basso si frena
+      if (pR) {
+        const dy = pR.y - pR.y0, th = Math.max(26, window.innerHeight * 0.07);
+        if (dy > th) brk = clamp(0.45 + (dy - th) / (th * 2), 0.45, 1); else thr = ramp(pR.t0);
+      }
+    } else {
+      if (mode === 'sensor' && this.sensorLive() && !(this.usingKeys && Math.abs(this.keySteer) > 0.01)) {
+        const deg = this.tiltDeg(), mag = Math.max(0, Math.abs(deg) - st.dead) / Math.max(1, st.sens - st.dead);
+        steer = Math.sign(deg) * Math.pow(clamp(mag, 0, 1), st.curve);
+      }
+      if (pR) thr = ramp(pR.t0);
+      if (pL) brk = 0.55 + 0.45 * clamp((now - pL.t0) / 1000 / 0.22, 0, 1);
+    }
+    if (Math.abs(this.keySteer) > 0.001 || mode === 'keys') steer = Math.abs(this.keySteer) > Math.abs(steer) ? this.keySteer : steer;
+    this.steer = clamp(steer, -1, 1);
+    const ku = this.keys.has('arrowup') || this.keys.has('w'), kd = this.keys.has('arrowdown') || this.keys.has('s') || this.keys.has(' ');
+    if (ku) { this.keyThrottleT += dt; thr = Math.max(thr, st.ramp <= 0.01 ? 1 : 0.35 + 0.65 * clamp(this.keyThrottleT / st.ramp, 0, 1)); } else this.keyThrottleT = 0;
+    if (kd) brk = Math.max(brk, 1);
+    this.throttle = brk > 0 && mode === 'touch' ? 0 : thr; this.brake = brk;
+  }
+}
+const input = new Input();
+
+// =====================================================================
+// ==== PISTE: dati =======================================================
+// Ogni pista è una spline Catmull-Rom chiusa (centripeta) sui punti di controllo di CONFIG.
+// Viene campionata ogni ~2 m: per ogni campione si calcolano tangente, normale (sinistra),
+// curvatura con segno (+ = curva a sinistra), cordoli, vie di fuga, muri e traiettoria ideale.
+class TrackData extends Tracciato { constructor(def) { super(def, { ...CONFIG.track, lineMargin: CONFIG.ai.lineMargin, lineIterations: CONFIG.ai.lineIterations }); } }
+/** posizione in griglia (slot 0 = pole): s negativo dietro la linea, d laterale */
+function gridSlot(T, k) {
+  const R = CONFIG.race, row = Math.floor(k / 3), col = k % 3;
+  return { s: -8 - row * R.gridRowGap - col * 1.6, d: (1 - col) * R.gridColGap * Math.min(1, T.halfW / 6.5) };
+}
+
+/** disegna il TFT: contagiri con zona rossa, luci di cambiata, marcia, velocità, piega, giro */
+function drawDash(dash, st) {
+  const c = dash.ctx, W = 640, H = 320;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H);
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#10161e'); g.addColorStop(1, '#030405'); c.fillStyle = g; c.fillRect(6, 6, W - 12, H - 12);
+  const rn = clamp(st.rpm / st.redline, 0, 1);
+  // luci di cambiata
+  const leds = 10, lx0 = 120, lw = 40;
+  const on = clamp((rn - 0.72) / (st.shiftUp - 0.72), 0, 1) * leds;
+  const flash = rn >= st.shiftUp - 0.004 && (performance.now() % 140 < 70);
+  for (let i = 0; i < leds; i++) {
+    const col = flash ? '#3fa2ff' : i < 4 ? '#22e06a' : i < 8 ? '#ffd21f' : '#ff2a2a';
+    c.fillStyle = (flash || i < on) ? col : '#1a1f26';
+    c.beginPath(); c.arc(lx0 + i * lw, 26, 12, 0, Math.PI * 2); c.fill();
+  }
+  // contagiri ad arco
+  const cx = 200, cy = 220, R = 150, a0 = Math.PI * 0.8, a1 = Math.PI * 2.2;
+  c.lineWidth = 22; c.lineCap = 'butt';
+  c.strokeStyle = '#1b222b'; c.beginPath(); c.arc(cx, cy, R, a0, a1); c.stroke();
+  const redA = a0 + (a1 - a0) * 0.86;
+  c.strokeStyle = '#5a1012'; c.beginPath(); c.arc(cx, cy, R, redA, a1); c.stroke();
+  const va = a0 + (a1 - a0) * rn;
+  const gr = rn > 0.86 ? '#ff2a2a' : rn > 0.7 ? '#ffb31f' : '#f2f4f7';
+  c.strokeStyle = gr; c.beginPath(); c.arc(cx, cy, R, a0, va); c.stroke();
+  c.fillStyle = '#8b97a6'; c.font = 'bold 20px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const k = Math.ceil(st.redline / 1000);
+  for (let i = 0; i <= k; i += (k > 14 ? 2 : 1)) {
+    const a = a0 + (a1 - a0) * (i * 1000 / st.redline); if (i * 1000 > st.redline * 1.001) break;
+    c.fillText(String(i), cx + Math.cos(a) * (R - 32), cy + Math.sin(a) * (R - 32));
+    c.strokeStyle = i * 1000 >= st.redline * 0.86 ? '#ff2a2a' : '#56616e'; c.lineWidth = 3; c.beginPath(); c.moveTo(cx + Math.cos(a) * (R + 13), cy + Math.sin(a) * (R + 13)); c.lineTo(cx + Math.cos(a) * (R + 20), cy + Math.sin(a) * (R + 20)); c.stroke();
+  }
+  c.strokeStyle = '#ff3b3b'; c.lineWidth = 5; c.beginPath(); c.moveTo(cx + Math.cos(va) * 40, cy + Math.sin(va) * 40); c.lineTo(cx + Math.cos(va) * (R + 8), cy + Math.sin(va) * (R + 8)); c.stroke();
+  c.fillStyle = '#8b97a6'; c.font = 'bold 16px Arial'; c.fillText('x1000 rpm', cx, cy + 58);
+  // marcia
+  c.fillStyle = flash ? '#3fa2ff' : '#ffffff'; c.font = '900 120px Arial'; c.fillText(st.gear === 0 ? 'N' : String(st.gear), cx, cy - 18);
+  // velocità
+  c.textAlign = 'right'; c.fillStyle = '#ffffff'; c.font = '900 italic 74px Arial'; c.fillText(String(Math.round(st.kmh)), 470, 118);
+  c.fillStyle = '#8b97a6'; c.font = 'bold 20px Arial'; c.fillText('km/h', 470, 172);
+  // piega
+  const lean = st.lean, al = Math.abs(lean);
+  c.textAlign = 'left'; c.fillStyle = st.leanWarn ? '#ff3b3b' : al > 50 ? '#ffd21f' : '#cfd6df'; c.font = 'bold 22px Arial';
+  c.fillText('PIEGA', 488, 70); c.font = '900 italic 52px Arial'; c.fillText(Math.round(al) + '°', 488, 112);
+  c.fillStyle = '#1b222b'; c.fillRect(488, 140, 136, 12);
+  c.fillStyle = al > 50 ? '#ffd21f' : '#27d36b'; const bw = clamp(al / 65, 0, 1) * 66;
+  if (lean > 0) c.fillRect(556 - bw, 140, bw, 12); else c.fillRect(556, 140, bw, 12);
+  c.fillStyle = '#fff'; c.fillRect(555, 136, 2, 20);
+  c.fillStyle = '#8b97a6'; c.font = 'bold 15px Arial'; c.fillText('S', 490, 172); c.textAlign = 'right'; c.fillText('D', 622, 172);
+  // tempi e posizione
+  c.textAlign = 'left'; c.fillStyle = '#8b97a6'; c.font = 'bold 18px Arial';
+  c.fillText(st.posText, 372, 214); c.fillText(st.lapText, 372, 244);
+  c.textAlign = 'right'; c.fillStyle = '#ffffff'; c.font = 'bold 30px Arial'; c.fillText(st.timeText, 622, 214);
+  c.fillStyle = st.deltaCol || '#8b97a6'; c.font = 'bold 22px Arial'; c.fillText(st.subText, 622, 246);
+  c.fillStyle = '#556070'; c.font = 'bold 16px Arial'; c.textAlign = 'left'; c.fillText(st.bikeName, 372, 290);
+  c.textAlign = 'right'; c.fillText(st.extra || '', 622, 290);
+  dash.tex.needsUpdate = true;
+}
+
+// =====================================================================
+// ==== FISICA (moto del giocatore) ======================================
+// Modello arcade: la piega (comandata dal telefono) determina la velocità d'imbardata
+// yawRate = g·tan(piega)/v  ->  raggio di curva R = v²/(g·tan(piega)).
+// Motore con curva di coppia (2T "a punta", 4T piatta), rapporti, cambio automatico,
+// resistenza aerodinamica tarata sulla velocità massima, freni, superfici, scia.
+function torqueCurve(type, rn) {
+  if (type === 'peaky') return 0.3 + 0.7 * smoothstep(0.42, 0.82, rn) - 0.22 * smoothstep(0.98, 1.06, rn);
+  return 0.6 + 0.4 * Math.sin(Math.PI * clamp((rn - 0.12) / 0.98, 0, 1));
+}
+function bikeDerived(b) {
+  if (b._d) return b._d;
+  const top = b.ratios[b.ratios.length - 1];
+  const gearTop = b.ratios.map(r => b.vmax * r);
+  const gearMul = b.ratios.map(r => Math.pow(top / r, 0.55));
+  const rnTop = 1 / top;
+  const dragC = (b.accel * torqueCurve(b.torque, rnTop) - CONFIG.physics.rollingRes) / (b.vmax * b.vmax);
+  return (b._d = { gearTop, gearMul, dragC, gears: b.ratios.length });
+}
+
+class PlayerBike {
+  constructor(cls, T) {
+    this.cls = cls; this.b = CONFIG.bikes[cls]; this.D = bikeDerived(this.b); this.T = T;
+    this.pr = { i: 0, s: 0, d: 0 }; this.pi = -1;
+    this.reset();
+  }
+  reset() {
+    this.x = 0; this.z = 0; this.yaw = 0; this.v = 0; this.lean = 0; this.gear = 1; this.rpm = this.b.idle;
+    this.shiftCut = 0; this.slip = 0; this.surface = 0; this.crashed = false; this.crashT = 0; this.overLeanT = 0;
+    this.squeal = 0; this.gravelAmt = 0; this.kerbAmt = 0; this.throttle = 0; this.brake = 0; this.load = 0; this.leanWarn = false;
+    this.protect = 0; this.wrongWayT = 0; this.wheelRot = 0; this.events = [];
+    this.az = 0; this.impenna = 0; this.becco = 0; this.molla = 0; this.mollaV = 0; this.sbacchetta = 0; this.sterzo = 0; this.giriDietro = 0; this.scivola = 0;
+  }
+  place(s, d) {
+    const o = this.T.pointAt(s, d, {}); this.x = o.x; this.z = o.z; this.yaw = o.yaw;
+    this.v = 0; this.lean = 0; this.gear = 1; this.rpm = this.b.idle; this.pi = -1; this.assistT = 3;
+    this.T.project(this.x, this.z, -1, this.pr); this.pi = this.pr.i; this.s = this.pr.s; this.d = this.pr.d;
+  }
+  /** pilota automatico (dopo il traguardo e per i test): segue la traiettoria ideale */
+  autopilot(out, targetV) {
+    const T = this.T, look = this.s + Math.max(6, this.v * 0.35);
+    const k = T.sample(T.lineK, look), lineD = T.sample(T.line, look);
+    const pt = T.pointAt(look, lineD, {});
+    const want = Math.atan2(-(pt.x - this.x), -(pt.z - this.z));
+    const herr = wrapAngle(want - this.yaw - (look - this.s) * k * 0.5); // senza la parte già dovuta alla curva
+    const desiredYawRate = this.v * k + herr * 2.2;
+    const lean = Math.atan(desiredYawRate * Math.max(this.v, 4) / CONFIG.physics.g);
+    out.steer = clamp(lean / (this.b.maxLean * DEG), -1, 1);
+    const tv = targetV;
+    out.throttle = this.v < tv - 1 ? 1 : this.v < tv ? 0.4 : 0;
+    out.brake = this.v > tv + 2 ? clamp((this.v - tv) / 6, 0.2, 1) : 0;
+    return out;
+  }
+  step(dt, inp, frozen) {
+    const b = this.b, D = this.D, P = CONFIG.physics, T = this.T, g = P.g;
+    this.throttle = inp.throttle; this.brake = inp.brake;
+    if (this.protect > 0) this.protect -= dt;
+    // ---------- caduta in corso: scivolata
+    if (this.crashed) {
+      this.crashT += dt; this.v *= Math.exp(-2.6 * dt);
+      this.x += -Math.sin(this.yaw) * this.v * dt; this.z += -Math.cos(this.yaw) * this.v * dt;
+      this.lean = damp(this.lean, Math.sign(this.lean || 1) * 1.45, 6, dt);
+      T.project(this.x, this.z, this.pi, this.pr); this.pi = this.pr.i; this.s = this.pr.s; this.d = this.pr.d;
+      const w = T.wallAt(this.pr.i, this.pr.d) - 0.5; if (Math.abs(this.d) > w) { this.v *= 0.3; const push = Math.abs(this.d) - w; this.x -= T.nx[this.pi] * push * Math.sign(this.d); this.z -= T.nz[this.pi] * push * Math.sign(this.d); }
+      this.rpm = damp(this.rpm, b.idle, 3, dt); this.load = 0; this.squeal = 0; this.gravelAmt = this.v > 2 ? 1 : 0;
+      return;
+    }
+    // ---------- superficie
+    T.project(this.x, this.z, this.pi, this.pr); this.pi = this.pr.i; this.s = this.pr.s; this.d = this.pr.d;
+    const surf = this.surface = T.surface(this.pr.i, this.pr.d);
+    const sp = surf === 2 ? P.gravel : surf === 3 ? P.grass : null;
+    // ---------- piega
+    let maxLean = b.maxLean * DEG * (sp ? sp.maxLeanFrac : 1);
+    let target = clamp(inp.steer, -1, 1) * b.maxLean * DEG;
+    if (sp) target = clamp(target, -maxLean, maxLean);
+    if (this.v < P.footDownSpeed) target *= this.v / P.footDownSpeed;
+    // a bassa velocità la piega può superare la soglia di caduta solo di poco (e per niente
+    // nei primi secondi dopo partenza/ripartenza): cadere resta possibile ma non casuale
+    { const cl = P.crashLean, thrNow = Math.min(cl.max, cl.base + cl.perMs * this.v) * DEG;
+      const cap = this.assistT > 0 || this.sicura ? thrNow * 0.9 : thrNow + 7 * DEG; target = clamp(target, -cap, cap);
+      if (this.v > 2) this.assistT -= dt; }
+    // dossi e avvallamenti: sul dosso la moto si alleggerisce, nell'avvallamento si schiaccia
+    const pend = T.pend ? T.sample(T.pend, this.s) : 0, dosso = T.dosso ? T.sample(T.dosso, this.s) : 0;
+    this.az = clamp(this.v * this.v * dosso, -7, 7); const peso = clamp(1 + this.az / g * 0.35, 0.72, 1.15); target *= Math.min(1, peso + 0.08);
+    const rate = b.leanRate * (1.18 - 0.38 * this.v / b.vmax);
+    this.lean += clamp(target - this.lean, -rate * dt, rate * dt);
+    // ---------- imbardata
+    const yawRate = this.v > 0.05 ? g * Math.tan(this.lean) / Math.max(this.v, P.lowSpeedSteer) : 0;
+    this.yaw = wrapAngle(this.yaw + yawRate * dt);
+    // ---------- motore e cambio
+    const gi = this.gear - 1, gTop = D.gearTop[gi];
+    let rpm = this.v / gTop * b.redline;
+    const clutch = gi === 0 && this.v < gTop * 0.42;
+    if (clutch) rpm = Math.max(rpm, b.idle + inp.throttle * (0.62 * b.redline - b.idle));
+    if (frozen) rpm = b.idle + inp.throttle * (0.9 * b.redline - b.idle);
+    rpm = Math.max(rpm, b.idle);
+    this.rpm = damp(this.rpm, Math.min(rpm, b.redline * 1.01), frozen ? 9 : 25, dt);
+    const rn = this.rpm / b.redline;
+    if (!frozen && this.shiftCut <= 0) {
+      if (rn > b.shiftUp && this.gear < D.gears && inp.throttle > 0.05) { this.gear++; this.shiftCut = 0.07; this.events.push('up'); }
+      else if (this.gear > 1) {
+        const rnLow = this.v / D.gearTop[gi - 1];
+        if ((rn < b.shiftDown && rnLow < 0.94) || (inp.brake > 0.3 && rnLow < 0.88 && rn < 0.78)) { this.gear--; this.shiftCut = 0.12; this.rpm = Math.min(b.redline, this.v / D.gearTop[this.gear - 1] * b.redline); this.events.push('down'); }
+      }
+    }
+    if (this.shiftCut > 0) this.shiftCut -= dt;
+    if (frozen) { this.v = 0; this.load = inp.throttle; return; }
+    // ---------- forze longitudinali
+    const leanN = Math.abs(this.lean) / (b.maxLean * DEG);
+    let drive = inp.throttle * b.accel * torqueCurve(b.torque, rn) * D.gearMul[gi];
+    if (this.shiftCut > 0 && this.shiftCut < 0.07) drive *= 0.15;
+    if (rn >= 1.0 && this.gear === D.gears) drive = Math.min(drive, D.dragC * this.v * this.v + P.rollingRes);
+    drive *= 1 - 0.55 * leanN * leanN;          // trazione ridotta in piega
+    drive = Math.min(drive, 9.6);               // limite d'impennata
+    if (sp) drive *= sp.driveMul;
+    let drag = D.dragC * this.v * this.v * (1 - P.slipstream.dragCut * this.slip) + P.rollingRes;
+    const eng = (1 - inp.throttle) * b.engineBrake * (0.4 + 0.6 * rn) * (this.v > 1 ? 1 : 0);
+    let brk = inp.brake * b.brake * (1 - 0.55 * Math.pow(leanN, 1.5));
+    if (sp) { drag += sp.decel * Math.min(1, this.v / 6) + sp.dragK * this.v * this.v; brk *= 0.6; }
+    const salita = g * pend * Math.cos(wrapAngle(this.yaw - T.yaw[this.pi])) * 0.85; this.v = Math.max(0, this.v + (drive - drag - eng - brk - (this.v > 1 || drive > 2 ? salita : 0)) * dt);
+    // assetto: impennata in uscita di curva e sui dossi, ruota dietro leggera in staccata, sospensioni, sbacchettata
+    const imp = smoothstep(6.9, 10.5, drive + Math.max(0, -this.az) * 0.55) * 0.20 * (1 - leanN) - smoothstep(0.75, 1, inp.brake) * smoothstep(14, 30, this.v) * (1 - leanN) * 0.045;
+    this.impenna = damp(this.impenna, imp, imp > this.impenna ? 2.6 : 5, dt); this.becco = damp(this.becco, (drive - brk * 1.25) * 0.0032, 7, dt);
+    this.mollaV += (-this.az * 0.62 - this.molla * 170 - this.mollaV * 15) * dt; this.molla = clamp(this.molla + this.mollaV * dt, -0.05, 0.05);
+    this.sbacchetta = Math.max(0, this.sbacchetta - dt * 1.3); if (this.v > 45 && (this.az < -4.2 || surf === 1)) this.sbacchetta = Math.min(1, this.sbacchetta + dt * 5);
+    this.scivola = damp(this.scivola, Math.sign(this.lean) * smoothstep(0.55, 1, inp.throttle) * smoothstep(0.62, 0.95, leanN) * 0.10 - Math.sign(this.lean) * inp.brake * leanN * 0.05, 5, dt);
+    this.giriDietro += (this.v + Math.abs(this.scivola) * 40) / 0.318 * dt; this.sterzo = damp(this.sterzo, this.lean * -0.05 + clamp(yawRate * 1.4 / Math.max(this.v, 3), -0.35, 0.35) - this.scivola * 0.9, 10, dt) ;
+    this.load = clamp(inp.throttle * (this.shiftCut > 0 ? 0.2 : 1), 0, 1);
+    // ---------- movimento
+    this.x += -Math.sin(this.yaw) * this.v * dt; this.z += -Math.cos(this.yaw) * this.v * dt;
+    this.wheelRot += this.v / 0.30 * dt;
+    // ---------- muri
+    T.project(this.x, this.z, this.pi, this.pr); this.pi = this.pr.i; this.s = this.pr.s; this.d = this.pr.d;
+    const wall = T.wallAt(this.pr.i, this.pr.d) - 0.45;
+    if (Math.abs(this.d) > wall) {
+      const side = Math.sign(this.d), rel = wrapAngle(this.yaw - T.yaw[this.pi]);
+      const vLat = this.v * Math.sin(rel) * side;          // velocità verso il muro
+      const push = Math.abs(this.d) - wall;
+      this.x -= T.nx[this.pi] * push * side; this.z -= T.nz[this.pi] * push * side;
+      if (vLat > P.wallCrashSpeed) { this.crash('muro'); return; }
+      if (vLat > 0) { this.yaw = wrapAngle(T.yaw[this.pi] - rel * 0.25); this.v *= 0.75 - 0.2 * Math.min(1, vLat / 8); this.events.push('wall'); }
+    }
+    // ---------- caduta per piega eccessiva a bassa velocità
+    const cl = P.crashLean, thr = Math.min(cl.max, cl.base + cl.perMs * this.v) * DEG;
+    this.leanWarn = Math.abs(this.lean) > thr * 0.85 && this.v > P.footDownSpeed;
+    if (Math.abs(this.lean) > thr && this.v > P.footDownSpeed) { this.overLeanT += dt; if (this.overLeanT > cl.grace) { this.crash('piega'); return; } } else this.overLeanT = Math.max(0, this.overLeanT - dt);
+    // ---------- effetti
+    this.squeal = clamp((leanN - 0.86) / 0.12, 0, 1) * clamp(this.v / 20, 0, 1) + clamp(inp.brake * leanN * 1.6 - 0.5, 0, 1) * 0.6;
+    this.gravelAmt = sp ? clamp(this.v / 15, 0, 1) : 0;
+    this.kerbAmt = surf === 1 ? clamp(this.v / 25, 0, 1) : 0;
+    // contromano
+    const relT = Math.abs(wrapAngle(this.yaw - T.yaw[this.pi]));
+    this.wrongWayT = relT > 2.0 && this.v > 3 ? this.wrongWayT + dt : 0;
+  }
+  crash(reason) {
+    if (this.crashed) return;
+    this.crashed = true; this.crashT = 0; this.crashReason = reason; this.crashV = this.v; this.crashLato = Math.sign(this.lean) || 1; this.impenna = 0; this.scivola = 0; this.events.push('crash');
+  }
+  respawn() {
+    const T = this.T, s = this.s;
+    this.crashed = false; this.overLeanT = 0;
+    const d = clamp(T.sample(T.line, s), -T.halfW + 1.5, T.halfW - 1.5);
+    this.place(s, d); this.protect = CONFIG.physics.ghostProtect;
+  }
+}
+
+// =====================================================================
+// ==== IA ================================================================
+// Ogni pilota IA segue la traiettoria ideale (offset laterale dal centro) con un profilo di
+// velocità calcolato da curvatura, piega massima, frenata (più o meno ritardata) e accelerazione.
+// Sorpassi: valuta il lato con più spazio (o l'interno della prossima curva se aggressivo).
+function computeProfile(T, b, pace, brakeK) {
+  const A = CONFIG.ai, N = T.N, ds = T.ds, g = CONFIG.physics.g;
+  const aLat = g * Math.tan(A.leanMax * DEG) * pace * pace;
+  const vmax = b.vmax * (0.975 + 0.025 * pace);
+  const dec = b.brake * A.brakeUse * brakeK;
+  const acc = (v) => b.accel * 0.96 * pace * Math.max(0.04, 1 - (v / vmax) * (v / vmax));
+  const v = new Float32Array(N);
+  for (let i = 0; i < N; i++) v[i] = Math.min(vmax, Math.sqrt(aLat / Math.max(1e-5, Math.abs(T.lineK[i]))));
+  for (let pass = 0; pass < 2; pass++) for (let i = N - 1; i >= 0; i--) { const n = (i + 1) % N; v[i] = Math.min(v[i], Math.sqrt(v[n] * v[n] + 2 * (dec + g * (T.pend ? T.pend[i] : 0) * 0.85) * ds)); }
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < N; i++) { const p = (i - 1 + N) % N; v[i] = Math.min(v[i], Math.sqrt(v[p] * v[p] + 2 * Math.max(0.05, acc(v[p]) - g * (T.pend ? T.pend[i] : 0) * 0.85) * ds)); }
+  return { v, vmax, dec, acc };
+}
+class AIBike {
+  constructor(r, cls, T, diffKey, rnd) {
+    const diff = CONFIG.difficulty[diffKey];
+    this.r = r; this.cls = cls; this.b = CONFIG.bikes[cls]; this.D = bikeDerived(this.b); this.T = T; this.diff = diff;
+    this.pace = diff.pace * r.pace * (0.996 + rnd() * 0.008);
+    this.aggr = clamp(r.aggr * diff.aggr, 0, 1.3);
+    this.prof = computeProfile(T, this.b, this.pace, 0.82 + 0.22 * r.brake);
+    this.bias = (rnd() - 0.5) * 0.7; this.rnd = rnd;
+    this.s = 0; this.d = 0; this.v = 0; this.x = 0; this.z = 0; this.yaw = 0; this.lean = 0; this.dd = 0;
+    this.gear = 1; this.rpm = this.b.idle; this.react = lerp(CONFIG.ai.reaction[0], CONFIG.ai.reaction[1], rnd());
+    this.passSide = 0; this.passT = 0; this.mistakeT = 0; this.slip = 0; this.wheelRot = 0; this.prevYaw = null; this.load = 0;
+  }
+  place(s, d) { this.s = ((s % this.T.L) + this.T.L) % this.T.L; this.d = d; this.v = 0; this.updatePose(0); }
+  updatePose(dt) {
+    const o = this.T.pointAt(this.s, this.d, {});
+    const vv = Math.max(this.v, 0.5);
+    const yaw = wrapAngle(o.yaw + Math.atan2(this.dd, vv));
+    if (this.prevYaw !== null && dt > 0) {
+      const yr = wrapAngle(yaw - this.prevYaw) / dt;
+      const tl = clamp(Math.atan(this.v * yr / CONFIG.physics.g), -61 * DEG, 61 * DEG);
+      this.lean = damp(this.lean, tl, 9, dt);
+    }
+    this.prevYaw = yaw; this.x = o.x; this.z = o.z; this.yaw = yaw;
+  }
+  update(dt, race, me) {
+    const T = this.T, A = CONFIG.ai, b = this.b, L = T.L;
+    if (race.state !== 'race') { this.rpm = damp(this.rpm, b.idle + (Math.sin(race.clock * 3 + this.bias * 9) * 0.5 + 0.5) * b.redline * 0.45, 4, dt); this.load = 0.5; this.updatePose(dt); return; }
+    if (this.react > 0) { this.react -= dt; this.rpm = damp(this.rpm, b.redline * 0.6, 6, dt); return; }
+    // ---- velocità obiettivo
+    let tv = T.sample(this.prof.v, this.s + this.v * 0.2);
+    // elastico (solo difficoltà basse) rispetto al giocatore
+    if (race.player && this.diff.rubber > 0 && !race.player.finished) {
+      const gap = me.prog - race.player.prog;
+      if (gap > 120) tv *= 1 - this.diff.rubber; else if (gap < -120) tv *= 1 + this.diff.rubber;
+    }
+    // errori casuali
+    if (this.mistakeT > 0) { this.mistakeT -= dt; tv *= 0.86; }
+    else if (this.rnd() < this.diff.mistakes * (1.3 - this.r.cons) * dt) this.mistakeT = 0.8 + this.rnd() * 0.8;
+    // ---- traffico e sorpassi
+    const lineD = T.sample(T.line, this.s);
+    let targetD = lineD + this.bias, follow = Infinity, slipBest = 0;
+    const lim = T.halfW - A.edgeMargin;
+    for (const o of race.riders) {
+      if (o === me || o.out) continue;
+      const ds = ((o.s - this.s) % L + L * 1.5) % L - L / 2;
+      const dd = o.d - this.d;
+      // scia
+      if (ds > CONFIG.physics.slipstream.minDist && ds < CONFIG.physics.slipstream.maxDist && Math.abs(dd) < CONFIG.physics.slipstream.lateral) slipBest = Math.max(slipBest, 1 - (ds - 2.5) / 26);
+      if (ds <= 0 || ds > A.lookAheadPass || Math.abs(dd) > 2.3) continue;
+      const closing = this.v - o.v;
+      const near = ds < 6 + Math.max(0, closing) * (1.1 + this.aggr * 0.6);
+      if (!near && !(closing > 2.5 && ds < 18 * this.aggr)) continue;
+      if (this.passT <= 0 || !this.passSide) {
+        const roomL = lim - (o.d + A.passGap), roomR = (o.d - A.passGap) + lim;
+        let side = roomL > roomR ? 1 : -1;
+        if (this.aggr > 0.85) { const kAhead = T.sample(T.lineK, this.s + 70); if (Math.abs(kAhead) > 1 / 300) { const inside = kAhead > 0 ? 1 : -1; if ((inside > 0 ? roomL : roomR) > -0.3) side = inside; } }
+        if ((side > 0 ? roomL : roomR) < -0.5) side = -side;
+        this.passSide = side; this.passT = 1.4 + this.rnd();
+      }
+      targetD = o.d + this.passSide * A.passGap * 1.05;
+      const roomNow = this.passSide > 0 ? lim - (o.d + A.passGap) : (o.d - A.passGap) + lim;
+      if ((ds < 3.6 && Math.abs(dd) < 1.15) || roomNow < -0.6) follow = Math.min(follow, o.v - (ds < 2.5 ? 1.5 : 0.3));
+    }
+    if (this.passT > 0) this.passT -= dt; else this.passSide = 0;
+    if (this.mistakeT > 0) targetD += Math.sign(-T.sample(T.lineK, this.s) || 1) * 1.6;
+    targetD = clamp(targetD, -lim, lim);
+    tv = Math.min(tv, follow);
+    this.slip = damp(this.slip, slipBest, 3, dt);
+    // ---- integrazione velocità
+    const vmax = this.prof.vmax * (1 + this.slip * 0.035);
+    const acc = Math.max(0.3, this.prof.acc(this.v) * (1 + this.slip * 0.3) - (T.pend ? T.sample(T.pend, this.s) : 0) * 8.3);
+    this.frena = tv < this.v - 1.5;
+    if (tv > this.v) this.v = Math.min(tv, vmax, this.v + acc * dt); else this.v = Math.max(tv, this.v - this.prof.dec * 1.15 * dt);
+    this.load = tv > this.v - 0.3 ? 1 : 0.15;
+    // ---- laterale
+    const latV = A.lateralSpeed * clamp(this.v / 25, 0.3, 1.2);
+    const want = clamp((targetD - this.d) * 2.2, -latV, latV);
+    this.dd = damp(this.dd, want, 6, dt);
+    this.d = clamp(this.d + this.dd * dt, -T.halfW + 0.6, T.halfW - 0.6);
+    // ---- avanzamento lungo la pista (correzione per la curvatura locale)
+    const kc = T.sample(T.k, this.s);
+    const prevS = this.s;
+    this.s += this.v * dt / Math.max(0.55, 1 - kc * this.d);
+    if (this.s >= L) this.s -= L;
+    race.checkLap(me, prevS, this.s);
+    // ---- marcia e giri per audio
+    const D = this.D; let g = 0; while (g < D.gears - 1 && this.v > D.gearTop[g] * b.shiftUp) g++;
+    this.gear = g + 1; this.rpm = clamp(this.v / D.gearTop[g] * b.redline, b.idle, b.redline);
+    this.wheelRot += this.v / 0.30 * dt;
+    this.updatePose(dt);
+  }
+}
+
+// =====================================================================
+// ==== GARA =============================================================
+// Gestisce griglia, semaforo, giri, posizioni, collisioni, scie, ghost (time attack),
+// cadute e ripartenze, punteggi e classifica finale.
+class Race {
+  constructor(opt, world) {
+    this.opt = opt; this.world = world; this.T = world.T;
+    this.mode = opt.mode; this.laps = opt.mode === 'ta' ? CONFIG.race.timeAttackLaps : opt.laps;
+    this.cls = opt.cls; this.state = 'grid'; this.time = 0; this.clock = 0; this.lightT = 0; this.lightsOn = 0;
+    this.riders = []; this.player = null; this.fastest = { t: Infinity, who: null };
+    this.msgQueue = []; this.finishShown = false; this.doneT = 0;
+    const rnd = mulberry32((Date.now() & 0xffff) + 7);
+    const T = this.T, demo = opt.mode === 'demo';
+    // giocatore
+    if (!demo) {
+      const st = Store.data.settings, pc = CONFIG.player;
+      const rec = { id: 'player', isPlayer: true, name: 'Tu', num: st.num, team: pc.team, col: { c1: pc.c1, c2: pc.c2, c3: pc.c3 } };
+      rec.phys = new PlayerBike(opt.cls, T);
+      this.player = rec; this.riders.push(rec);
+    }
+    if (opt.mode !== 'ta') {
+      CONFIG.riders.forEach((r, i) => {
+        const rec = { id: 'ai' + i, isPlayer: false, name: r.name, num: r.num, team: r.team, col: { c1: r.c1, c2: r.c2, c3: r.c3 } };
+        rec.ai = new AIBike(r, opt.cls, T, opt.diff || 'normale', rnd);
+        this.riders.push(rec);
+      });
+    }
+    // modelli 3D
+    for (const r of this.riders) {
+      r.lap = -1; r.lapStart = 0; r.lapTimes = []; r.best = Infinity; r.finished = false; r.finishTime = null; r.prog = 0; r.pos = 0;
+      r.lapValid = true; r.cleanLaps = 0;
+      if (!r.isPlayer) { r.model = world.moto(r, 'lontana'); }
+      else r.model = world.moto(r, 'vicina');
+      r.posa = { h: 0, c: 0.7, y: null };
+    }
+    // griglia: ordine casuale per l'IA in base al passo, giocatore nello slot configurato
+    if (opt.mode === 'ta') {
+      this.player.phys.place(T.L - 160, T.sample(T.line, T.L - 160));
+      this.player.s = this.player.phys.s; this.player.lap = -1;
+      this.state = 'race';
+    } else {
+      const ais = this.riders.filter(r => !r.isPlayer).sort((a, b) => b.ai.pace - a.ai.pace + (rnd() - 0.5) * 0.02);
+      const order = ais.slice();
+      if (this.player) order.splice(Math.min(CONFIG.player.gridSlot, order.length), 0, this.player);
+      order.forEach((r, k) => {
+        const g = gridSlot(T, k), s = ((g.s % T.L) + T.L) % T.L;
+        if (r.isPlayer) { r.phys.place(s, g.d); r.s = r.phys.s; r.d = r.phys.d; }
+        else { r.ai.place(s, g.d); r.s = r.ai.s; r.d = r.ai.d; }
+        r.gridPos = k + 1;
+      });
+    }
+    // ghost (time attack)
+    this.ghost = null; this.ghostRec = [];
+    if (opt.mode === 'ta') {
+      this.ghost = Store.loadGhost(T.id, opt.cls);
+      this.ghostModel = world.moto({ col: { c1: 0xffffff, c2: 0xffffff, c3: 0xffffff }, num: '', team: '' }, 'lontana', true); this.ghostModel.g.visible = false;
+    }
+    this.style = { overtakes: 0, leanTime: 0, brividi: 0 }; this.brivCool = 0; this.vicini = new Map();
+    this.lastAhead = new Map(); this.passCool = new Map();
+    this.syncRiders();
+  }
+  dispose() {
+    for (const r of this.riders) if (r.model) r.model.butta();
+    if (this.ghostModel) this.ghostModel.butta();
+  }
+  startCountdown() { this.state = 'countdown'; this.lightT = 0; this.lightsOn = 0; this.goDelay = 0.6 + Math.random() * 1.6; }
+  /** controllo del traguardo per un pilota (s precedente -> nuovo) */
+  checkLap(r, prevS, s) {
+    const L = this.T.L;
+    if (prevS > L * 0.75 && s < L * 0.25) {
+      if (r.lap >= 0) {
+        const lt = this.time - r.lapStart;
+        r.lapTimes.push({ t: lt, valid: r.lapValid });
+        if (lt < r.best) r.best = lt;
+        if (lt < this.fastest.t) { this.fastest = { t: lt, who: r }; if (r.isPlayer && r.lapTimes.length > 0) this.onEvent('fastlap', r, lt); }
+        if (r.lapValid) r.cleanLaps++;
+        if (r.isPlayer) this.onEvent('lap', r, lt);
+      } else if (this.mode === 'ta') r.lapStart = this.time;
+      r.lap++;
+      if (r.lap >= 1) r.lapStart = this.time;
+      r.lapValid = true;
+      if (r.isPlayer) { this.lastLapFrames = this.ghostRec; this.ghostRec = []; this.ghostT = 0; }
+      if (r.lap >= this.laps && !r.finished) { r.finished = true; r.finishTime = this.time; if (r.isPlayer) this.onEvent('finish', r); }
+    } else if (prevS < L * 0.25 && s > L * 0.75) {
+      r.lap--; // passaggio all'indietro sul traguardo
+    }
+  }
+  onEvent(type, r, val) { this.msgQueue.push({ type, r, val }); }
+  syncRiders() {
+    const L = this.T.L;
+    for (const r of this.riders) {
+      const src = r.isPlayer ? r.phys : r.ai;
+      r.s = src.s; r.d = src.d; r.x = src.x; r.z = src.z; r.yaw = src.yaw; r.lean = src.lean; r.v = src.v;
+      r.prog = r.lap * L + r.s;
+      if (r.model) vesti(r, src, this.dtPosa || 0.016, this);
+    }
+  }
+  update(dt, inp) {
+    this.clock += dt; this.dtPosa = dt; this.quadro = (this.quadro || 0) + 1;
+    const T = this.T, P = CONFIG.physics, pl = this.player;
+    // ---- semaforo
+    if (this.state === 'countdown') {
+      this.lightT += dt;
+      const n = Math.min(5, Math.floor(this.lightT / 0.9));
+      if (n > this.lightsOn) { this.lightsOn = n; audio.lightOn(); }
+      if (this.lightsOn === 5 && this.lightT > 4.5 + this.goDelay) { this.lightsOn = 0; this.state = 'race'; this.time = 0; audio.lightGo(); this.onEvent('go'); }
+    }
+    const racing = this.state === 'race';
+    if (racing) this.time += dt;
+    // ---- giocatore (passo fisso)
+    if (pl) {
+      const ph = pl.phys;
+      let ci = inp;
+      if (pl.finished || window.__piegaAutopilot) ci = ph.autopilot({ steer: 0, throttle: 0, brake: 0 }, pl.finished ? 24 : T.sample(this.autoProfile || (this.autoProfile = computeProfile(T, ph.b, 0.97, 1).v), ph.s + ph.v * 0.3));
+      else { ci = aiuta(this, ph, inp); ph.sicura = Store.data.settings.aiuti !== 'nessuno'; }
+      const frozen = !racing;
+      let acc = dt;
+      while (acc > 1e-6) {
+        const h = Math.min(P.substep, acc); acc -= h;
+        const prevS = ph.s;
+        ph.step(h, ci, frozen);
+        if (racing && !ph.crashed) this.checkLap(pl, prevS, ph.s);
+      }
+      // giro non valido se si esce di pista o si cade
+      if (ph.crashed) pl.lapValid = false;
+      else if (ph.surface >= 2) { const edge = T.halfW + (T.kerb[ph.pi] ? CONFIG.track.kerbWidth : 0); if (Math.abs(ph.d) - edge > 0.9) pl.lapValid = false; }
+      if (window.__piegaTrace) { const e = Math.abs(ph.d) - T.halfW; if (e > (this.maxExc || -9)) { this.maxExc = e; this.maxExcS = ph.s; } }
+      if (ph.crashed && ph.crashT > P.respawnDelay) { ph.respawn(); this.onEvent('respawn'); }
+      if (racing && Math.abs(ph.lean) > CONFIG.scoring.style.leanThreshold * DEG && ph.v > 20) this.style.leanTime += dt;
+      // registrazione ghost
+      if (this.mode === 'ta' && pl.lap >= 0) {
+        this.ghostT = (this.ghostT || 0) + dt;
+        if (this.ghostRec.length === 0 || this.time - pl.lapStart >= this.ghostRec.length * 0.05) this.ghostRec.push([+(this.time - pl.lapStart).toFixed(3), +ph.x.toFixed(2), +ph.z.toFixed(2), +ph.yaw.toFixed(3), +ph.lean.toFixed(3)]);
+      }
+    }
+    // ---- IA
+    for (const r of this.riders) if (r.ai) r.ai.update(dt, this, r);
+    this.syncRiders();
+    // ---- collisioni e scia del giocatore
+    if (pl && racing) this.collide(dt);
+    // ---- posizioni
+    const L = T.L;
+    const ord = this.riders.slice().sort((a, b) => {
+      if (a.finished && b.finished) return a.finishTime - b.finishTime;
+      if (a.finished) return -1; if (b.finished) return 1;
+      return b.prog - a.prog;
+    });
+    ord.forEach((r, i) => r.pos = i + 1);
+    this.order = ord;
+    // ---- sorpassi del giocatore (punteggio stile)
+    if (pl && racing && this.time > 4 && !pl.finished) {
+      for (const r of this.riders) {
+        if (r === pl) continue;
+        const ahead = r.pos < pl.pos, was = this.lastAhead.get(r);
+        if (was === true && !ahead && (this.passCool.get(r) || 0) < this.time) { this.style.overtakes++; this.passCool.set(r, this.time + 6); this.onEvent('overtake', r); }
+        this.lastAhead.set(r, ahead);
+      }
+    }
+    // ---- ghost
+    if (this.ghostModel) {
+      const g = this.ghost;
+      if (g && g.frames && pl.lap >= 0 && !pl.finished) {
+        const t = this.time - pl.lapStart, k = Math.floor(t / 0.05), f = g.frames;
+        if (k < f.length - 1) {
+          const a = f[k], b = f[k + 1], u = clamp((t - a[0]) / Math.max(0.001, b[0] - a[0]), 0, 1);
+          const G = this.ghostModel, gx = lerp(a[1], b[1], u), gz = lerp(a[2], b[2], u), le = lerp(a[4], b[4], u), pr = this.gPr || (this.gPr = {}); T.project(gx, gz, this.gI ?? -1, pr); this.gI = pr.i;
+          G.g.visible = true; G.mat.opacity = 0.30 * clamp((Math.hypot(gx - pl.phys.x, gz - pl.phys.z) - 2.5) / 6, 0, 1);
+          G.g.position.set(gx, this.world.C.y(pr.s, pr.d), gz); G.g.rotation.set(0, a[3] + wrapAngle(b[3] - a[3]) * u + Math.PI / 2, Math.atan(T.sample(T.pend, pr.s)), 'YXZ'); G.posa({ piega: le, sporge: clamp(le / 0.8, -1, 1), carena: 0.8 });
+        } else this.ghostModel.g.visible = false;
+      } else this.ghostModel.g.visible = false;
+    }
+    if (pl && pl.finished) this.doneT += dt;
+  }
+  collide(dt) {
+    const pl = this.player, ph = pl.phys, T = this.T, L = T.L, P = CONFIG.physics;
+    let slip = 0;
+    for (const r of this.riders) {
+      if (r === pl || ph.crashed) continue;
+      const ds = ((r.s - pl.s) % L + L * 1.5) % L - L / 2, dd = r.d - pl.d;
+      if (ds > P.slipstream.minDist && ds < P.slipstream.maxDist && Math.abs(dd) < P.slipstream.lateral) slip = Math.max(slip, 1 - (ds - P.slipstream.minDist) / (P.slipstream.maxDist - P.slipstream.minDist));
+      if (ph.protect > 0) continue;
+      if (Math.abs(ds) < 2.1 && Math.abs(dd) < 1.1) {
+        const over = 1.1 - Math.abs(dd), side = Math.sign(dd) || 1;
+        // l'IA si sposta, il giocatore viene spinto un po'
+        r.ai.d = clamp(r.ai.d + side * over * 0.6, -T.halfW + 0.6, T.halfW - 0.6);
+        ph.x -= T.nx[ph.pi] * side * over * 0.4; ph.z -= T.nz[ph.pi] * side * over * 0.4;
+        if (ds > 0) { // giocatore dietro
+          const closing = ph.v - r.v;
+          if (closing > P.rearEndCrashSpeed && Math.abs(dd) < 0.7) { ph.crash('contatto'); this.onEvent('contact'); }
+          else if (closing > 0) { ph.v = Math.max(0, r.v - 0.8); vibrate(40); }
+        } else { // IA dietro
+          r.ai.v = Math.min(r.ai.v, ph.v * 0.96);
+        }
+        r.ai.passT = 0;
+      }
+    }
+    ph.slip = damp(ph.slip, slip, 3, dt);
+    // brivido: superare o sfiorare un rivale o un muro a forte velocità senza toccarlo
+    this.brivCool -= dt; if (ph.crashed || ph.protect > 0) return;
+    for (const r of this.riders) { if (r === pl) continue; const ds = ((r.s - pl.s) % L + L * 1.5) % L - L / 2, dd = Math.abs(r.d - pl.d), era = this.vicini.get(r); this.vicini.set(r, ds); if (era > 0 && ds <= 0 && era < 6 && dd > 1.1 && dd < 2.0 && ph.v > 22 && ph.v - r.v > 2 && this.brivCool <= 0) { this.style.brividi++; this.brivCool = 2.5; this.onEvent('brivido', r); } }
+    const w = T.wallAt(ph.pi, ph.d) - Math.abs(ph.d); if (w < 1.5 && w > 0.5 && ph.v > 30 && this.brivCool <= 0) { this.style.brividi++; this.brivCool = 3; this.onEvent('brivido', null); }
+  }
+  /** classifica finale (con stima del tempo per chi non ha finito) */
+  results() {
+    const L = this.T.L, out = [];
+    for (const r of this.riders) {
+      let t = r.finishTime;
+      if (t == null) { const remain = this.laps * L - r.prog, avg = Math.max(8, r.prog / Math.max(1, this.time)); t = this.time + remain / avg; }
+      out.push({ r, t, laps: r.lapTimes.length });
+    }
+    out.sort((a, b) => a.t - b.t);
+    return out;
+  }
+}
+
+// =====================================================================
+// ==== RENDERING ========================================================
+// Scena, luce e resa fotografica sono in js/motore/scena3d.js; pista e paesaggio in circuito.js; moto e pilota in moto3d.js.
+const appEl = $('app'), tela = document.createElement('canvas'); tela.className = 'gl'; appEl.prepend(tela);
+let S3;
+try { S3 = new Scena3D(tela, 1); } catch (e) { $('loadTxt').innerHTML = 'WebGL non disponibile su questo dispositivo o browser.'; throw e; }
+const renderer = S3.R, scene = S3.s, camera = S3.cam; scene.background = null; camera.rotation.order = 'YXZ';
+const fumo = new Particelle(scene, 700);
+let Q = CONFIG.quality[Store.data.settings.quality] || CONFIG.quality.media, scala = 1, tempi = [], officina = null, im = null;
+function applyQuality() { Q = CONFIG.quality[Store.data.settings.quality] || CONFIG.quality.media; scala = 1; S3.imposta(Q.liv); onResize(); }
+function onResize() { S3.taglia(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, Q.pr) * scala); }
+// risoluzione dinamica: se il ritmo scende sotto 48 fotogrammi al secondo la riduce, mai sotto il 55%
+function ritmo(dt) { tempi.push(dt); if (tempi.length < 90) return; const m = tempi.sort((a, b) => a - b)[45]; tempi = []; const n = clamp(m > 1 / 48 ? scala * 0.86 : m < 1 / 57 && scala < 1 ? scala * 1.06 : scala, 0.55, 1); if (Math.abs(n - scala) > 0.03) { scala = n; onResize(); } }
+window.addEventListener('resize', onResize); window.addEventListener('orientationchange', () => setTimeout(onResize, 300));
+
+// ---- mondo (pista corrente)
+const world = { T: null, C: null, scene, cache: {}, quote: {}, moto(r, quale, fantasma = false) { const m = officina.crea({ c1: r.col.c1, c2: r.col.c2, c3: r.col.c3, num: r.num, scritta: (r.team || '').toUpperCase(), quale, fantasma }); scene.add(m.g); return m; } };
+let richiesta = 0;
+async function loadTrack(id) {
+  const io = ++richiesta, def = CONFIG.tracks.find(t => t.id === id) || CONFIG.tracks[0];
+  if (world.C && world.T.id === def.id && world.liv === Q.liv) return true;
+  $('loadTxt').textContent = 'Preparo ' + def.name + '…'; $('loading').style.display = '';
+  try {
+    const q = world.quote[def.id] ||= await Quote.carica('dati/' + def.id + '.bin'); await new Promise(r => setTimeout(r, 30)); if (io !== richiesta) return false;
+    world.C?.butta(); const T = world.T = world.cache[def.id] ||= new TrackData(def), st = CONFIG.stili[def.id], tardi = st === 'deserto'; world.liv = Q.liv;
+    S3.luce(STILI[st].sole, im.cielo, tardi ? { colore: '#ffb877', forza: 3.9, nebbia: '#cfb497', denso: .00030, tono: '#ffe3c4', velo: .85 } : {});
+    world.C = new Circuito(T, { im, quote: q, stile: st, livello: Q.liv, sponsor: CONFIG.sponsors, posti: Array.from({ length: 12 }, (_, k) => gridSlot(T, k)) }); T.pend = world.C.pend; T.dosso = world.C.dosso; scene.add(world.C.g); buildMinimap(T); linea.nascondi(); S3.R.compile(scene, camera);
+    return true;
+  } catch (e) { console.error(e); if (io === richiesta) showMsg('<small>La pista non si carica. Controlla la connessione.</small>', 4); return false; }
+  finally { if (io === richiesta) $('loading').style.display = 'none'; }
+}
+
+// ---- cruscotto, disegnato su una tela e montato sulla moto
+function creaDash() { const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 320; const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return { canvas, ctx: canvas.getContext('2d'), tex }; }
+
+// ---- posa di moto e pilota: si sporge prima della moto, si alza in staccata, sparisce dietro il cupolino a tutto gas
+const _volo = new THREE.Matrix4(), _rz = new THREE.Matrix4();
+function vesti(r, src, dt, gara) {
+  const m = r.model, p = r.posa, T = gara.T, C = world.C, ph = r.phys; const cx = camera.position.x - r.x, cz = camera.position.z - r.z, dist = Math.hypot(cx, cz);
+  const y = C.y(r.s, r.d); p.y = y; r.y = p.y; m.g.visible = dist < 1400 && !(!ph && dist < 2.3 && mode === 'race' && Store.data.settings.vista === 'dietro'); if (!m.g.visible) return;
+  const frena = ph ? ph.brake > 0.2 : r.ai.frena, gas = ph ? ph.throttle > 0.3 : !r.ai.frena, anticipo = ph ? 0 : Math.atan(T.sample(T.lineK, r.s + r.v * 0.45) * r.v * r.v / 9.81);
+  const h = clamp((ph ? r.lean + input.steer * 0.25 : lerp(r.lean, anticipo, 0.45)) / 0.85, -1, 1); p.h = damp(p.h, h, 5.5, dt); p.c = damp(p.c, frena ? 0.02 : (gas ? 0.95 : 0.6) - Math.abs(p.h) * 0.5, frena ? 7 : 3.5, dt);
+  if (!ph && dist > 160 && (gara.quadro + r.num) % 3) { m.g.position.set(r.x, p.y, r.z); m.g.rotation.y = r.yaw + Math.PI / 2; return; }
+  if (!ph && Q.liv > 1) m.dettaglio(dist < 11 ? 'piena' : 'lontana');
+  m.g.position.set(r.x, p.y, r.z); m.g.rotation.set(0, r.yaw + Math.PI / 2 + (ph ? ph.scivola : 0), Math.atan(T.sample(T.pend, r.s) * Math.cos(wrapAngle(r.yaw - T.yaw[Math.floor(r.s / T.ds) % T.N]))), 'YXZ');
+  const st = { piega: r.lean, sporge: p.h, carena: p.c, giri: src.wheelRot, sguardo: p.h * 0.32 };
+  if (ph) { const sb = ph.sbacchetta > 0.02 ? Math.sin(gara.clock * 62) * ph.sbacchetta * 0.055 : 0; Object.assign(st, { sterzo: ph.sterzo + sb, becco: ph.becco, impenna: Math.max(-0.06, ph.impenna), molla: ph.molla, giri2: ph.giriDietro, prima: Store.data.settings.vista === 'casco' && !ph.crashed && mode === 'race' });
+    if (ph.crashed) { const t = ph.crashT, l = ph.crashLato, q = Math.min(1, t * 1.8); st.carena = 0.2; st.prima = false; _volo.makeTranslation(-0.2 - q * 1.2 - Math.min(ph.crashV * 0.05, 2.4) * q, Math.sin(Math.min(1, t * 1.6) * Math.PI) * 0.75 * (1 - t * 0.2) - 0.1 * q, -l * q * 1.5).multiply(_rz.makeRotationZ(-t * Math.max(0, 5.2 - t * 2.4))); st.volo = _volo; m.g.rotation.y += l * Math.min(t, 1.3) * 2.1; }
+    m.bolla.visible = true; if (m.tft) m.tft.visible = !ph.crashed; }
+  else st.becco = r.ai.frena ? -0.022 : 0.012;
+  m.posa(st);
+}
+
+// ---- aiuti: la moto accompagna la curva senza togliere la scelta della traiettoria
+const _auto = { steer: 0, throttle: 0, brake: 0 };
+function profilo(gara) { return gara.autoProfile || (gara.autoProfile = computeProfile(gara.T, gara.player.phys.b, 0.97, 1).v); }
+function aiuta(gara, ph, inp) {
+  const A = CONFIG.aids[Store.data.settings.aiuti] || CONFIG.aids.leggeri; if (!A.sterzo || gara.state !== 'race' || ph.v < 3) return inp;
+  const T = gara.T, look = ph.s + Math.max(9, ph.v * 0.6), d = lerp(clamp(ph.d, -T.halfW + 1, T.halfW - 1), T.sample(T.line, look), 0.55), pt = T.pointAt(look, d, {}), km = T.sample(T.lineK, (ph.s + look) / 2), err = wrapAngle(Math.atan2(ph.x - pt.x, ph.z - pt.z) - ph.yaw - (look - ph.s) * km * 0.5);
+  const giusto = clamp(Math.atan((ph.v * T.sample(T.lineK, ph.s + ph.v * 0.25) + err * 1.9) * Math.max(ph.v, 4) / 9.81) / (ph.b.maxLean * DEG), -1, 1);
+  _auto.steer = clamp(giusto * A.sterzo + inp.steer * (1 - A.sterzo * 0.45), -1, 1); _auto.throttle = inp.throttle; _auto.brake = inp.brake;
+  if (A.freno) { const tv = T.sample(profilo(gara), ph.s + ph.v * 0.28); if (ph.v > tv * A.freno) { _auto.throttle = 0; _auto.brake = Math.max(inp.brake, clamp((ph.v - tv) / 4, 0.25, 1)); } }
+  return _auto;
+}
+
+// ---- traiettoria sull'asfalto: verde si apre, gialla si chiude, rossa si frena
+const linea = new Traiettoria(scene);
+function segna() { const ph = race.player?.phys, on = Store.data.settings.linea && mode === 'race' && ph && !race.player.finished && !ph.crashed; if (on) linea.passo({ T: race.T, C: world.C, V: profilo(race), s: ph.s, v: ph.v, freno: ph.b.brake, acceso: true }); else linea.nascondi(); }
+
+// ---- un fotogramma
+const _fuoco = new THREE.Vector3(), resa = { vel: 0, stringe: 0, buio: 0, espo: 1 };
+function disegna(dt) {
+  const pl = race.player, ph = pl?.phys; segna(); world.C.uOra.value += paused ? 0 : dt; world.C.uVivo.value = damp(world.C.uVivo.value, audio.crowdBoost > 0 ? 1 : 0.35, 2, dt);
+  if (ph && !paused) polvere(ph, pl, dt); if (!ph) resa.vel = resa.stringe = 0; if (!paused) fumo.passo(dt, S3.rt.height * 0.5);
+  camera.updateMatrixWorld(true); const e = camera.matrixWorld.elements, f = mode === 'demo' || (ph && ph.crashed) ? 6 : S3.q * 0.62; _fuoco.set(camera.position.x - e[8] * f, camera.position.y, camera.position.z - e[10] * f); S3.disegna(_fuoco, resa); if (!paused && !document.hidden) ritmo(dt);
+}
+function polvere(ph, pl, dt) {
+  const fx = -Math.sin(ph.yaw), fz = -Math.cos(ph.yaw), rx = ph.x - fx * 0.7, rz = ph.z - fz * 0.7, y = pl.y + 0.05, vx = fx * ph.v, vz = fz * ph.v;
+  if (ph.crashed && ph.v > 2) { const asf = Math.abs(ph.d) < race.T.halfW + 1; if (asf) fumo.emetti('scintille', ph.x, y, ph.z, vx * 0.6, 1.5, vz * 0.6, 5, 0.8); fumo.emetti(asf ? 'fumo' : 'polvere', ph.x, y, ph.z, vx * 0.3, 1, vz * 0.3, asf ? 1 : 3, 1.2); }
+  else { if (ph.gravelAmt > 0.1) { fumo.emetti('polvere', rx, y, rz, vx * 0.35, 1.2, vz * 0.35, 2, 0.4); if (ph.surface === 3) fumo.emetti('erba', rx, y, rz, vx * 0.5, 2.5, vz * 0.5, 2, 0.3); } if (Math.abs(ph.scivola) > 0.055 && ph.v > 12) fumo.emetti('fumo', rx, y, rz, vx * 0.25, 0.4, vz * 0.25, 1, 0.2); }
+  for (const r of race.riders) if (r.ai && Math.abs(r.ai.lean) > 0.98 && Math.random() < 0.10 && Math.hypot(r.x - ph.x, r.z - ph.z) < 70) fumo.emetti('scintille', r.x - Math.cos(r.yaw) * Math.sign(r.lean) * 0.5, r.y + 0.05, r.z + Math.sin(r.yaw) * Math.sign(r.lean) * 0.5, -Math.sin(r.yaw) * r.v * 0.7, 1, -Math.cos(r.yaw) * r.v * 0.7, 3, 0.1);
+}
+
+// =====================================================================
+// ==== UI ===============================================================
+const screens = ['scr-title', 'scr-setup', 'scr-settings', 'scr-records', 'scr-calib', 'scr-pause', 'scr-results'];
+let currentScreen = 'scr-title', settingsReturn = 'scr-title';
+function showScreen(id) { screens.forEach(s => $(s).classList.toggle('on', s === id)); currentScreen = id; if (id === 'scr-records') renderRecords(); if (id === 'scr-settings') syncSettingsUI(); }
+function hideScreens() { screens.forEach(s => $(s).classList.remove('on')); currentScreen = null; }
+document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { audio.init(); showScreen('scr-' + b.dataset.go); if (b.dataset.go === 'setup') renderSetup(); }));
+
+// ---- schermata impostazione gara
+const sel = Object.assign({}, Store.data.last);
+function optButtons(el, items, key, onPick) {
+  el.innerHTML = '';
+  for (const it of items) {
+    const b = document.createElement('button'); b.className = 'opt' + (sel[key] === it.v ? ' sel' : '');
+    b.innerHTML = `<b>${it.t}</b>${it.s ? `<small>${it.s}</small>` : ''}`;
+    if (it.canvas) b.appendChild(it.canvas);
+    b.addEventListener('click', () => { sel[key] = it.v; el.querySelectorAll('.opt').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); onPick && onPick(); });
+    el.appendChild(b);
+  }
+}
+function trackThumb(def) {
+  const c = document.createElement('canvas'); c.width = 240; c.height = 112; const x = c.getContext('2d');
+  const pts = def.points; let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9;
+  pts.forEach(p => { mnx = Math.min(mnx, p[0]); mxx = Math.max(mxx, p[0]); mnz = Math.min(mnz, p[1]); mxz = Math.max(mxz, p[1]); });
+  const sc = Math.min(220 / (mxx - mnx), 96 / (mxz - mnz)), ox = 120 - (mnx + mxx) / 2 * sc, oz = 56 - (mnz + mxz) / 2 * sc;
+  x.lineWidth = 5; x.strokeStyle = '#e8202a'; x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(ox + p[0] * sc, oz + p[1] * sc) : x.moveTo(ox + p[0] * sc, oz + p[1] * sc)); x.closePath(); x.stroke();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(ox + pts[0][0] * sc, oz + pts[0][1] * sc, 5, 0, 7); x.fill();
+  return c;
+}
+function trackLenKm(def) { let L = 0; const p = def.points; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; L += Math.hypot(b[0] - a[0], b[1] - a[1]); } return (L * CONFIG.track.lengthScale / 1000).toFixed(2); }
+function renderSetup() {
+  const champ = Store.data.champ;
+  optButtons($('optMode'), [
+    { v: 'ta', t: 'Time Attack', s: 'Giri contro il tempo con ghost' },
+    { v: 'race', t: 'Gara singola', s: '11 avversari' },
+    { v: 'champ', t: 'Campionato', s: champ ? `In corso · round ${champ.round + 1}/${champ.tracks.length}` : `${CONFIG.tracks.length} gare a punti` }
+  ], 'mode', renderSetup);
+  const isChamp = sel.mode === 'champ';
+  $('champInfo').innerHTML = isChamp && champ ? `Campionato ${CONFIG.bikes[champ.cls].name} · ${CONFIG.difficulty[champ.diff].name} · prossima gara: <b>${CONFIG.tracks.find(t => t.id === champ.tracks[champ.round]).name}</b> &nbsp; <button class="btn sm" id="bNewChamp">Nuovo campionato</button>` : (isChamp ? 'Si corre su tutte le piste in sequenza: punti MotoGP + 1 punto per il giro veloce.' : '');
+  const nb = $('bNewChamp'); if (nb) nb.onclick = () => { if (confirm('Abbandonare il campionato in corso?')) { Store.data.champ = null; Store.save(); renderSetup(); } };
+  $('setupBody').style.display = isChamp && champ ? 'none' : '';
+  optButtons($('optClass'), Object.entries(CONFIG.bikes).map(([k, b]) => ({ v: k, t: b.name, s: `${Math.round(b.vmax * 3.6)} km/h · ${b.ratios.length} marce · ${b.desc}` })), 'cls');
+  optButtons($('optTrack'), CONFIG.tracks.map(t => ({ v: t.id, t: t.name, s: `${t.place} · ${trackLenKm(t)} km`, canvas: trackThumb(t) })), 'track');
+  $('optTrack').parentElement.querySelector('h3:nth-of-type(2)');
+  optButtons($('optDiff'), Object.entries(CONFIG.difficulty).map(([k, d]) => ({ v: k, t: d.name })), 'diff');
+  optButtons($('optLaps'), CONFIG.race.lapsOptions.map(n => ({ v: n, t: String(n) })), 'laps');
+  // in time attack pista e classe contano, difficoltà/giri no
+  $('optDiff').parentElement.style.opacity = sel.mode === 'ta' ? 0.35 : 1;
+  $('optLaps').parentElement.style.opacity = sel.mode === 'ta' ? 0.35 : 1;
+  if (isChamp && !champ) $('optTrack').parentElement.querySelector('#optTrack').style.opacity = 0.35; else $('optTrack').style.opacity = 1;
+}
+
+// ---- impostazioni
+function syncSettingsUI() {
+  const st = Store.data.settings;
+  const bind = (id, out, key, fmt) => { const el = $(id); el.value = st[key]; const o = $(out); const upd = () => { o.textContent = fmt(+el.value); }; upd(); el.oninput = () => { st[key] = +el.value; upd(); Store.save(); if (key === 'vol') audio.setVolume(st.vol); if (key === 'fov') applyQuality(); }; };
+  bind('sTouch', 'oTouch', 'touchSens', v => v + '%');
+  const sEl = $('optSteer'); sEl.innerHTML = '';
+  for (const [k, n] of [['auto', 'Auto'], ['sensor', 'Sensore'], ['touch', 'Touch']]) {
+    const b = document.createElement('button'); b.className = 'opt' + ((st.steerMode || 'auto') === k ? ' sel' : ''); b.style.flex = '1 1 60px'; b.innerHTML = `<b>${n}</b>`;
+    b.onclick = () => { st.steerMode = k; Store.save(); sEl.querySelectorAll('.opt').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); };
+    sEl.appendChild(b);
+  }
+  bind('sSens', 'oSens', 'sens', v => v + '°'); bind('sDead', 'oDead', 'dead', v => v.toFixed(1) + '°'); bind('sCurve', 'oCurve', 'curve', v => v.toFixed(1));
+  bind('sRamp', 'oRamp', 'ramp', v => v.toFixed(2)); bind('sVol', 'oVol', 'vol', v => Math.round(v * 100) + '%'); bind('sFov', 'oFov', 'fov', v => v + '°');
+  $('sInv').checked = st.inv; $('sInv').onchange = () => { st.inv = $('sInv').checked; Store.save(); };
+  const scelta = (id, voci, key, poi) => { const el = $(id); el.innerHTML = ''; for (const [k, n] of voci) { const b = document.createElement('button'); b.className = 'opt' + (st[key] === k ? ' sel' : ''); b.style.flex = '1 1 60px'; b.innerHTML = `<b>${n}</b>`; b.onclick = () => { st[key] = k; Store.save(); el.querySelectorAll('.opt').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); poi && poi(); }; el.appendChild(b); } };
+  scelta('optAiuti', Object.entries(CONFIG.aids).map(([k, a]) => [k, a.name]), 'aiuti'); scelta('optVista', [['casco', 'Casco'], ['dietro', 'Da dietro']], 'vista', () => document.body.dataset.vista = st.vista);
+  $('sLinea').checked = st.linea; $('sLinea').onchange = () => { st.linea = $('sLinea').checked; Store.save(); };
+  $('sVib').checked = st.vib; $('sVib').onchange = () => { st.vib = $('sVib').checked; Store.save(); };
+  $('sNum').value = st.num; $('sNum').oninput = () => { st.num = clamp(parseInt($('sNum').value) || 0, 0, 99); Store.save(); };
+  const qEl = $('optQual'); qEl.innerHTML = '';
+  for (const [k, q] of Object.entries(CONFIG.quality)) {
+    const b = document.createElement('button'); b.className = 'opt' + (st.quality === k ? ' sel' : ''); b.style.flex = '1 1 60px'; b.innerHTML = `<b>${q.name}</b>`;
+    b.onclick = () => { st.quality = k; Store.save(); qEl.querySelectorAll('.opt').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); applyQuality(); };
+    qEl.appendChild(b);
+  }
+}
+$('bSetBack').onclick = () => showScreen(settingsReturn);
+$('bResetData').onclick = () => { if (confirm('Cancellare tutti i record, i ghost e il campionato?')) { Store.resetAll(); } };
+document.querySelector('[data-go="settings"]').addEventListener('click', () => settingsReturn = 'scr-title');
+
+// ---- record
+function renderRecords() {
+  const R = Store.data.records; let h = '<table><tr><th>Pista</th>' + Object.values(CONFIG.bikes).map(b => `<th>${b.name}</th>`).join('') + '</tr>';
+  for (const t of CONFIG.tracks) h += `<tr><td><b>${t.name}</b></td>` + Object.keys(CONFIG.bikes).map(c => { const r = R[t.id + '|' + c]; return `<td>${r ? fmtTime(r.lap) : '—'}</td>`; }).join('') + '</tr>';
+  h += '</table>';
+  const ch = Store.data.champ;
+  if (ch) h += `<h3>Campionato in corso (${CONFIG.bikes[ch.cls].name}, round ${ch.round}/${ch.tracks.length})</h3>` + standingsTable(ch);
+  if (Store.data.lastChamp) h += `<h3>Ultimo campionato</h3>` + standingsTable(Store.data.lastChamp);
+  $('recBody').innerHTML = h;
+}
+function standingsTable(ch) {
+  const rows = Object.entries(ch.points).sort((a, b) => b[1] - a[1]);
+  return '<table><tr><th>Pos</th><th>Pilota</th><th>Punti</th></tr>' + rows.map(([n, p], i) => `<tr class="${n === ch.playerName ? 'me' : ''}"><td>${i + 1}</td><td>${n}</td><td>${p}</td></tr>`).join('') + '</table>';
+}
+
+// ---- HUD
+const hud = { el: $('hud'), pos: $('hPos'), lap: $('hLap'), time: $('hTime'), delta: $('hDelta'), gap: $('hGap'), msg: $('msg'), lights: $('lights'), pg: $('pGas').firstElementChild, pb: $('pBrake').firstElementChild, steer: $('steerInd').firstElementChild, t: 0 };
+let msgTimer = 0;
+function showMsg(html, dur = 1.6) { hud.msg.innerHTML = html; hud.msg.classList.add('on'); msgTimer = dur; }
+const mini = { c: $('minimap'), ctx: $('minimap').getContext('2d'), bg: null, sc: 1, ox: 0, oz: 0 };
+function buildMinimap(T) {
+  const W = mini.c.width, H = mini.c.height, pad = 22;
+  const sc = Math.min((W - 2 * pad) / (T.bbox.mxx - T.bbox.mnx), (H - 2 * pad) / (T.bbox.mxz - T.bbox.mnz));
+  mini.sc = sc; mini.ox = W / 2 - T.cx * sc; mini.oz = H / 2 - T.cz * sc;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.lineJoin = 'round'; x.lineCap = 'round';
+  const path = () => { x.beginPath(); for (let i = 0; i <= T.N; i += 3) { const k = i % T.N; const px = mini.ox + T.px[k] * sc, pz = mini.oz + T.pz[k] * sc; i ? x.lineTo(px, pz) : x.moveTo(px, pz); } x.closePath(); };
+  x.strokeStyle = 'rgba(0,0,0,.7)'; x.lineWidth = 14; path(); x.stroke();
+  x.strokeStyle = '#d9dde3'; x.lineWidth = 7; path(); x.stroke();
+  // traguardo
+  x.strokeStyle = '#e8202a'; x.lineWidth = 5; x.beginPath(); x.moveTo(mini.ox + (T.px[0] + T.nx[0] * 12) * sc, mini.oz + (T.pz[0] + T.nz[0] * 12) * sc); x.lineTo(mini.ox + (T.px[0] - T.nx[0] * 12) * sc, mini.oz + (T.pz[0] - T.nz[0] * 12) * sc); x.stroke();
+  mini.bg = c;
+}
+function drawMinimap(race) {
+  const x = mini.ctx, W = mini.c.width; x.clearRect(0, 0, W, W); if (mini.bg) x.drawImage(mini.bg, 0, 0);
+  if (!race) return;
+  if (race.ghostModel && race.ghostModel.g.visible) { const g = race.ghostModel.g.position; x.fillStyle = 'rgba(127,230,255,.8)'; x.beginPath(); x.arc(mini.ox + g.x * mini.sc, mini.oz + g.z * mini.sc, 7, 0, 7); x.fill(); }
+  const list = race.riders.slice().sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0));
+  for (const r of list) {
+    const px = mini.ox + r.x * mini.sc, pz = mini.oz + r.z * mini.sc;
+    x.fillStyle = hexCss(r.col.c1); x.strokeStyle = r.isPlayer ? '#fff' : 'rgba(0,0,0,.8)'; x.lineWidth = r.isPlayer ? 4 : 2;
+    x.beginPath(); x.arc(px, pz, r.isPlayer ? 11 : 7, 0, 7); x.fill(); x.stroke();
+  }
+}
+
+// =====================================================================
+// ==== SESSIONE / FLUSSO DI GIOCO =======================================
+let race = null, cockpit = null, engine = null, aiVoices = [], paused = false, mode = 'menu';
+let leanLag = 0, shakeT = 0, fadeV = 0, fadeTarget = 0, wakeLock = null, crashCam = 0, liveDelta = null, ghostIdx = 0;
+const fadeEl = $('fade');
+function setFade(v) { fadeTarget = v; }
+
+function requestSensorsAndScreen() {
+  // DEVE essere chiamata direttamente nel gestore del tocco (iOS)
+  try { if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().catch(() => { }); } catch (e) { }
+  try { if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => { }); } catch (e) { }
+  if (isTouchDevice) {
+    try {
+      const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+      const p = rq ? rq.call(el, { navigationUI: 'hide' }) : null;
+      const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } };
+      if (p && p.then) p.then(lock).catch(lock); else lock();
+    } catch (e) { }
+  }
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => wakeLock = w).catch(() => { }); } catch (e) { }
+}
+
+function clearRace() {
+  if (race) { race.dispose(); race = null; }
+  cockpit = null; cmd?.imposta(false);
+  audio.stopAllVoices(); engine = null; aiVoices = [];
+}
+async function startDemo() {
+  clearRace(); mode = 'menu';
+  if (!await loadTrack(sel.track || CONFIG.tracks[0].id)) return;
+  race = new Race({ mode: 'demo', cls: sel.cls || '600', laps: 999, diff: 'difficile' }, world);
+  race.state = 'race'; race.riders.forEach(r => r.ai.react = 0.2 + Math.random() * 0.5);
+  mode = 'demo'; demoFocus = 0; demoT = 0;
+  hud.el.classList.remove('on'); document.body.classList.remove('playing');
+}
+let demoFocus = 0, demoT = 0;
+
+/** avvia una sessione di gioco (dal pulsante Start: gesto utente) */
+async function beginRace(opt) {
+  clearRace(); mode = 'menu'; hideScreens();
+  if (!await loadTrack(opt.track)) return;
+  race = new Race(opt, world);
+  cockpit = { dash: creaDash() }; race.player.model.schermo(cockpit.dash.tex);
+  // audio
+  audio.init();
+  if (audio.ready) {
+    engine = audio.createEngine(CONFIG.bikes[opt.cls], 0.5);
+    if (opt.mode !== 'ta') for (let i = 0; i < 3; i++) aiVoices.push({ v: audio.createEngine(CONFIG.bikes[opt.cls], 0.42), r: null });
+  }
+  paused = false; mode = 'race'; leanLag = 0; liveDelta = null; ghostIdx = 0;
+  document.body.classList.add('playing');
+  hud.el.classList.add('on'); document.body.dataset.vista = Store.data.settings.vista; $('bRecal').style.display = isTouchDevice ? '' : 'none';
+  $('bEndTA').style.display = opt.mode === 'ta' ? '' : 'none';
+  $('bRestart').style.display = opt.mode === 'champ' ? 'none' : '';
+  hud.lights.classList.remove('on'); fadeV = 1; fadeTarget = 0; fadeEl.style.opacity = 1;
+  input.enabled = true;
+  const needCal = isTouchDevice && Store.data.settings.steerMode !== 'touch';
+  if (needCal) { showScreen('scr-calib'); calStart = performance.now(); $('bCal').style.display = ''; $('bCalSkip').style.display = ''; $('bCalTouch').style.display = 'none'; }
+  else { hideScreens(); goRace(); }
+}
+let calStart = 0;
+function goRace() {
+  hideScreens();
+  if (race.mode === 'ta') { showMsg('TIME ATTACK<small>giro di lancio</small>', 2.2); }
+  else { race.startCountdown(); hud.lights.classList.add('on'); }
+  if (isTouchDevice) {
+    const touch = input.steerMode() === 'touch';
+    $('zhL').textContent = touch ? '◀ TRASCINA PER PIEGARE ▶' : '◀ FRENO';
+    $('zhR').innerHTML = touch ? 'GAS<br><small style="display:block">scorri giù = FRENO</small>' : 'GAS ▶';
+    $('zoneHint').classList.add('on'); setTimeout(() => $('zoneHint').classList.remove('on'), touch ? 5000 : 3500);
+  }
+}
+$('bStart').onclick = () => {
+  requestSensorsAndScreen(); audio.init();
+  Store.data.last = Object.assign({}, sel); Store.save();
+  if (sel.mode === 'champ') {
+    let ch = Store.data.champ;
+    if (!ch) {
+      ch = Store.data.champ = { cls: sel.cls, diff: sel.diff, laps: sel.laps, round: 0, tracks: CONFIG.tracks.map(t => t.id), points: {}, playerName: 'Tu', fast: {} };
+      ch.points[ch.playerName] = 0; CONFIG.riders.forEach(r => ch.points[r.name] = 0); Store.save();
+    }
+    beginRace({ mode: 'champ', cls: ch.cls, diff: ch.diff, laps: ch.laps, track: ch.tracks[ch.round] });
+  } else beginRace({ mode: sel.mode, cls: sel.cls, diff: sel.diff, laps: sel.laps, track: sel.track });
+};
+// calibrazione
+$('bCal').onclick = () => { input.calibrate(); goRace(); };
+$('bCalSkip').onclick = () => { goRace(); };
+$('bCalTouch').onclick = () => { goRace(); };
+function drawCalib() {
+  const c = $('calWheel'), x = c.getContext('2d'), W = c.width;
+  x.clearRect(0, 0, W, W); x.save(); x.translate(W / 2, W / 2);
+  const deg = input.hasMotion ? wrapAngle(input.rawAngle - input.calib) / DEG * (Store.data.settings.inv ? -1 : 1) : 0;
+  x.rotate(-deg * DEG);
+  x.lineWidth = 18; x.strokeStyle = '#e8202a'; x.beginPath(); x.arc(0, 0, W * 0.4, 0, 7); x.stroke();
+  x.fillStyle = '#f2f4f7'; x.fillRect(-W * 0.4, -8, W * 0.8, 16); x.fillRect(-8, 0, 16, W * 0.4);
+  x.fillStyle = '#ffd21f'; x.fillRect(-6, -W * 0.4 - 12, 12, 24);
+  x.restore();
+  const t = $('calTxt');
+  if (!input.hasMotion && performance.now() - calStart > 1800) {
+    const brave = !!navigator.brave;
+    t.innerHTML = (brave ? '⚠️ Brave blocca i sensori di movimento. Per sterzare ruotando il telefono apri il gioco con Chrome, Firefox o Samsung Internet.'
+      : '⚠️ Sensore di movimento non disponibile o permesso negato. Su iPhone consenti "Movimento e orientamento" e ricarica (serve HTTPS).')
+      + '<br>Intanto puoi giocare con lo <b>sterzo touch</b>: trascina il pollice sinistro, pollice destro = gas, scorri giù = freno.';
+    $('bCal').style.display = 'none'; $('bCalSkip').style.display = 'none'; $('bCalTouch').style.display = '';
+  }
+  else if (input.hasMotion) { $('bCal').style.display = ''; $('bCalSkip').style.display = ''; $('bCalTouch').style.display = 'none'; }
+  if (input.hasMotion) t.innerHTML = `Tieni il telefono come un volante nella posizione neutra, poi tocca <b>CALIBRA</b>. Rotazione attuale: <b>${deg.toFixed(0)}°</b>`;
+}
+// pausa
+function pauseGame() {
+  if (mode !== 'race' || paused || !race) return;
+  if (currentScreen === 'scr-results' || currentScreen === 'scr-calib') return;
+  paused = true; audio.suspend(); input.enabled = false; showScreen('scr-pause');
+}
+function resumeGame() { paused = false; audio.resume(); input.enabled = true; input.pointers.clear(); hideScreens(); }
+input.onPause = () => { if (paused && currentScreen === 'scr-pause') resumeGame(); else pauseGame(); };
+input.onRecal = () => { if (mode === 'race') { input.calibrate(); showMsg('<small>centro sterzo ricalibrato</small>', 1); } };
+$('bPause').onclick = pauseGame;
+$('bRecal').onclick = () => input.onRecal();
+$('bResume').onclick = resumeGame;
+$('bPRecal').onclick = () => { input.calibrate(); resumeGame(); showMsg('<small>centro sterzo ricalibrato</small>', 1); };
+$('bPSettings').onclick = () => { settingsReturn = 'scr-pause'; showScreen('scr-settings'); };
+$('bRestart').onclick = () => { const o = race.opt; requestSensorsAndScreen(); beginRace(Object.assign({}, o)); };
+$('bEndTA').onclick = () => { paused = false; audio.resume(); finishSession(); };
+$('bQuit').onclick = () => { paused = false; audio.resume(); quitToMenu(); };
+function quitToMenu() {
+  input.enabled = false; showScreen('scr-title'); startDemo();
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) { }
+  try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) { }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+$('bResMenu').onclick = quitToMenu;
+$('bResRetry').onclick = () => { requestSensorsAndScreen(); beginRace(Object.assign({}, race.opt)); };
+$('bResNext').onclick = () => {
+  requestSensorsAndScreen();
+  const ch = Store.data.champ;
+  if (ch && ch.round < ch.tracks.length) beginRace({ mode: 'champ', cls: ch.cls, diff: ch.diff, laps: ch.laps, track: ch.tracks[ch.round] });
+  else quitToMenu();
+};
+
+// ---- fine sessione: record, punti, classifica
+function updateRecord(trackId, cls, lapT, frames) {
+  const key = trackId + '|' + cls, R = Store.data.records, old = R[key];
+  if (!old || lapT < old.lap) {
+    R[key] = { lap: lapT, date: Date.now() }; Store.save();
+    if (frames && frames.length > 10) Store.saveGhost(trackId, cls, { t: lapT, frames });
+    return true;
+  }
+  return false;
+}
+function finishSession() {
+  if (!race || mode !== 'race') return;
+  mode = 'results'; input.enabled = false;
+  const r = race, pl = r.player, T = r.T, opt = r.opt;
+  let h = '';
+  if (opt.mode === 'ta') {
+    $('resTitle').textContent = 'Time Attack — ' + T.def.name;
+    const laps = pl.lapTimes; const rec = Store.data.records[T.id + '|' + opt.cls];
+    h += `<p class="note">Record ${CONFIG.bikes[opt.cls].name}: <b style="color:var(--yel)">${rec ? fmtTime(rec.lap) : '—'}</b></p>`;
+    h += '<table><tr><th>Giro</th><th>Tempo</th><th>Stato</th></tr>' + laps.map((l, i) => `<tr class="${l.t === pl.best ? 'me' : ''}"><td>${i + 1}</td><td>${fmtTime(l.t)}</td><td>${l.valid ? 'valido' : 'non valido'}</td></tr>`).join('') + '</table>';
+    if (!laps.length) h += '<p class="note">Nessun giro completato.</p>';
+    $('bResNext').style.display = 'none'; $('bResRetry').style.display = '';
+  } else {
+    $('resTitle').textContent = (opt.mode === 'champ' ? 'Campionato · ' : 'Gara · ') + T.def.name;
+    const res = r.results(), P = CONFIG.scoring.points, lead = res[0].t;
+    const fastWho = r.fastest.who;
+    let myPos = 0;
+    h += '<table><tr><th>Pos</th><th>Pilota</th><th>Team</th><th>Tempo</th><th>Giro migliore</th><th>Punti</th></tr>';
+    res.forEach((e, i) => {
+      const pts = (P[i] || 0) + (e.r === fastWho ? CONFIG.scoring.fastestLapChampBonus : 0);
+      e.pts = pts; if (e.r.isPlayer) myPos = i + 1;
+      h += `<tr class="${e.r.isPlayer ? 'me' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${hexCss(e.r.col.c1)}"></span>#${e.r.num} ${e.r.name}</td><td>${e.r.team}</td><td>${i === 0 ? fmtTime(e.t) : fmtGap(e.t - lead)}${e.r.finished ? '' : '*'}</td><td>${isFinite(e.r.best) ? fmtTime(e.r.best) : '—'}${e.r === fastWho ? ' ⏱' : ''}</td><td>${pts}</td></tr>`;
+    });
+    h += '</table><p class="note">* tempo stimato · ⏱ giro più veloce (+1 punto)</p>';
+    // punteggio stile del giocatore
+    const S = CONFIG.scoring.style, st = r.style;
+    const sPos = Math.max(0, 13 - myPos) * S.perPosition, sFast = fastWho === pl ? S.fastestLap : 0, sOv = st.overtakes * S.overtake, sLean = Math.round(st.leanTime * S.leanPerSec), sClean = pl.cleanLaps * S.cleanLap, sBri = st.brividi * S.brivido;
+    h += `<div class="cols"><div><h3>I tuoi giri</h3><table><tr><th>Giro</th><th>Tempo</th></tr>${pl.lapTimes.map((l, i) => `<tr class="${l.t === pl.best ? 'me' : ''}"><td>${i + 1}</td><td>${fmtTime(l.t)}${l.valid ? '' : ' (fuori pista)'}</td></tr>`).join('')}</table></div>`;
+    h += `<div><h3>Punteggio stile</h3><table><tr><td>Posizione (P${myPos})</td><td>${sPos}</td></tr><tr><td>Giro veloce</td><td>${sFast}</td></tr><tr><td>Sorpassi ×${st.overtakes}</td><td>${sOv}</td></tr><tr><td>Piega oltre ${S.leanThreshold}° (${st.leanTime.toFixed(1)} s)</td><td>${sLean}</td></tr><tr><td>Giri puliti ×${pl.cleanLaps}</td><td>${sClean}</td></tr><tr><td>Brividi ×${st.brividi}</td><td>${sBri}</td></tr><tr class="me"><td>Totale</td><td>${sPos + sFast + sOv + sLean + sClean + sBri}</td></tr></table></div></div>`;
+    // campionato
+    if (opt.mode === 'champ' && Store.data.champ) {
+      const ch = Store.data.champ;
+      res.forEach(e => { const n = e.r.isPlayer ? ch.playerName : e.r.name; ch.points[n] = (ch.points[n] || 0) + e.pts; });
+      ch.round++;
+      const done = ch.round >= ch.tracks.length;
+      h += `<h3>Classifica campionato ${done ? '— FINALE' : `dopo ${ch.round}/${ch.tracks.length} gare`}</h3>` + standingsTable(ch);
+      if (done) { const top = Object.entries(ch.points).sort((a, b) => b[1] - a[1])[0]; h += `<h2 style="margin-top:12px">🏆 Campione: ${top[0]}</h2>`; Store.data.lastChamp = ch; Store.data.champ = null; }
+      Store.save();
+      $('bResNext').style.display = done ? 'none' : ''; $('bResRetry').style.display = 'none';
+    } else { $('bResNext').style.display = 'none'; $('bResRetry').style.display = ''; }
+  }
+  // record per pista/classe (giri validi)
+  const validBest = Math.min(...pl.lapTimes.filter(l => l.valid).map(l => l.t), Infinity);
+  if (isFinite(validBest) && opt.mode !== 'ta') updateRecord(T.id, opt.cls, validBest, null);
+  $('resBody').innerHTML = h;
+  hud.el.classList.remove('on');
+  showScreen('scr-results');
+}
+
+// ---- eventi di gara -> messaggi, audio, record
+function handleEvents() {
+  if (!race) return;
+  const pl = race.player;
+  while (race.msgQueue.length) {
+    const e = race.msgQueue.shift();
+    switch (e.type) {
+      case 'go': showMsg('VIA!', 1); hud.lights.classList.remove('on'); break;
+      case 'lap': {
+        audio.lapBeep();
+        const lt = e.val, last = e.r.lapTimes[e.r.lapTimes.length - 1];
+        if (race.mode === 'ta') {
+          const rec = Store.data.records[race.T.id + '|' + race.cls];
+          const isRec = last.valid && updateRecord(race.T.id, race.cls, lt, race.lastLapFrames);
+          if (last.valid && (isRec || !race.ghost || lt < race.ghost.t)) race.ghost = { t: lt, frames: race.lastLapFrames };
+          showMsg(`${fmtTime(lt)}<small>${!last.valid ? 'GIRO NON VALIDO' : isRec ? 'NUOVO RECORD!' : rec ? fmtGap(lt - rec.lap) + ' dal record' : ''}</small>`, 2.6);
+          if (isRec) audio.fastLap();
+          ghostIdx = 0;
+          if (e.r.lapTimes.length >= race.laps) setTimeout(() => { if (mode === 'race') finishSession(); }, 2500);
+        } else if (!e.r.finished) showMsg(`GIRO ${e.r.lap + 1}/${race.laps}<small>${fmtTime(lt)}${last.valid ? '' : ' · fuori pista'}</small>`, 2);
+        break;
+      }
+      case 'fastlap': if (race.mode !== 'ta' && race.time > 5) { audio.fastLap(); setTimeout(() => showMsg('GIRO VELOCE<small>' + fmtTime(e.val) + '</small>', 1.8), 2100); } break;
+      case 'overtake': showMsg(`<small>+${CONFIG.scoring.style.overtake} SORPASSO · ${e.r.name}</small>`, 1.1); break;
+      case 'finish': audio.cheer(); showMsg(`🏁 P${pl.pos}<small>BANDIERA A SCACCHI</small>`, 3); setTimeout(() => { if (mode === 'race' && race && race.player && race.player.finished) finishSession(); }, 3500); break;
+      case 'respawn': setFade(0); break;
+      case 'brivido': audio.noiseBurst('bandpass', 900, 0.35, 0.35, 0.8); vibrate(25); showMsg(`<small>+${CONFIG.scoring.style.brivido} ${e.r ? 'SFIORATO ' + e.r.name.split(' ').pop().toUpperCase() : 'A UN PELO DAL MURO'}</small>`, 1); break;
+      case 'contact': showMsg('<small>CONTATTO!</small>', 1); break;
+    }
+  }
+  if (pl) {
+    const ph = pl.phys;
+    while (ph.events.length) {
+      const ev = ph.events.shift();
+      if (ev === 'up') audio.shift(true);
+      else if (ev === 'down') audio.shift(false);
+      else if (ev === 'crash') { audio.crash(); vibrate([80, 40, 160]); showMsg(`CADUTA!<small>${ph.crashReason === 'piega' ? 'troppa piega a bassa velocità' : ph.crashReason === 'muro' ? 'impatto contro il muro' : 'contatto'}</small>`, 2.2); crashCam = 0; }
+      else if (ev === 'wall') { vibrate(50); audio.noiseBurst('lowpass', 400, 0.25, 0.4); }
+    }
+  }
+}
+
+// =====================================================================
+// ==== CAMERA ============================================================
+const _oc = new THREE.Vector3(), cam3 = { yaw: 0, roll: 0, occhioY: 1.13, fov: 62, sguardo: 0, t: 0, tv: null, raff: 0 };
+function cambiaVista() { const st = Store.data.settings; st.vista = st.vista === 'casco' ? 'dietro' : 'casco'; Store.save(); document.body.dataset.vista = st.vista; cam3.yaw = race?.player?.phys.yaw ?? 0; }
+function inquadra(fov, vicino) { camera.fov = fov; if (camera.near !== vicino) camera.near = vicino; }
+function updatePlayerCamera(dt) {
+  const pl = race.player, ph = pl.phys, C = CONFIG.camera, b = ph.b, st = Store.data.settings, vn = clamp(ph.v / b.vmax, 0, 1.05), m = pl.model, fx = -Math.sin(ph.yaw), fz = -Math.cos(ph.yaw), suolo = pl.y ?? 0, pend = Math.atan(race.T.sample(race.T.pend, ph.s));
+  shakeT += dt; cam3.roll = damp(cam3.roll, ph.lean, 9, dt); cam3.sguardo = damp(cam3.sguardo, clamp(race.T.sample(race.T.lineK, ph.s + ph.v * 0.55) * 26, -0.34, 0.34) * clamp(ph.v / 15, 0, 1), 4, dt);
+  // aria: cresce col quadrato della velocità; uscire dalla scia dà uno schiaffo, in scia si balla
+  const raff = ph.slip; const colpo = Math.max(0, cam3.raff - raff); cam3.raff = damp(cam3.raff, raff, 1.6, dt); const amp = C.shake * (0.15 + vn * vn * (1 + raff * 1.8 + colpo * 3)) + ph.gravelAmt * 0.012 + ph.kerbAmt * 0.006 + ph.sbacchetta * 0.006, t = shakeT, tx = (Math.sin(t * 37.1) + Math.sin(t * 59.3 + 1.3) + Math.sin(t * 11.7)) * amp, ty = (Math.sin(t * 43.7 + 2.1) + Math.sin(t * 71.9)) * amp;
+  cam3.fov = damp(cam3.fov, st.fov + C.fovVel * vn * vn - ph.brake * 3, 4, dt); resa.vel = damp(resa.vel, ph.crashed ? 0 : vn * vn * vn * (1 + raff * 0.3), 5, dt); resa.stringe = vn * vn * 0.32;
+  if (ph.crashed) {
+    crashCam += dt; const l = ph.crashLato, tx0 = ph.x - fx * (4.6 - Math.min(1.6, crashCam)) - Math.cos(ph.yaw) * l * 2.6, tz0 = ph.z - fz * (4.6 - Math.min(1.6, crashCam)) + Math.sin(ph.yaw) * l * 2.6; if (crashCam <= dt * 1.5) camera.position.set(tx0, suolo + 1.3, tz0); camera.position.set(damp(camera.position.x, tx0, 6, dt), damp(camera.position.y, suolo + 1.25, 4, dt), damp(camera.position.z, tz0, 6, dt)); camera.up.set(0, 1, 0); camera.lookAt(ph.x, suolo + 0.5, ph.z); camera.rotation.z += Math.sin(t * 31) * 0.02 * Math.max(0, 1 - crashCam) + l * 0.10; inquadra(58, 0.2); cam3.yaw = ph.yaw; if (crashCam > 1.9) setFade(1); return;
+  }
+  const piegaN = clamp(ph.lean / 1.0, -1, 1);
+  if (st.vista === 'casco' && mode === 'race') {
+    cam3.occhioY = damp(cam3.occhioY, 1.135 + (1 - pl.posa.c) * 0.085, 6, dt); m.g.updateMatrixWorld(true); _oc.set(-0.15 - ph.brake * -0.05, cam3.occhioY - 0.05 * Math.abs(piegaN), -pl.posa.h * 0.15).applyMatrix4(m.fisso.matrixWorld); camera.position.copy(_oc); camera.position.y += ty * 0.8;
+    camera.rotation.set(pend + ph.impenna * 0.75 + ph.becco * 1.2 - 0.065 + tx, ph.yaw + cam3.sguardo + ph.scivola * 0.3 + ty * 0.6, cam3.roll * C.rollCasco + ph.sbacchetta * Math.sin(t * 62) * 0.006, 'YXZ'); inquadra(cam3.fov, 0.07);
+  } else {
+    cam3.yaw += wrapAngle(ph.yaw - cam3.yaw) * (1 - Math.exp(-5.5 * dt)); const d = C.dist + vn * 0.5 - ph.brake * 0.35, gx = -Math.sin(cam3.yaw), gz = -Math.cos(cam3.yaw), px = ph.x - gx * d, pz = ph.z - gz * d, sd = race.T.L, sy = world.C.y((((ph.s - d) % sd) + sd) % sd, ph.d);
+    camera.position.set(px + Math.cos(cam3.yaw) * piegaN * 0.55, Math.max(sy, suolo - 1.5) + C.alt - vn * 0.42 + ph.molla * 2 + ty * 2, pz - Math.sin(cam3.yaw) * piegaN * 0.55); camera.rotation.set(pend * 0.8 - 0.105 + vn * 0.035 + tx * 0.6, cam3.yaw + cam3.sguardo * 0.55, cam3.roll * C.rollDietro, 'YXZ'); inquadra(cam3.fov - 4, 0.25);
+  }
+}
+// regia del menu: camere fisse a bordo pista e inseguimenti
+function updateDemoCamera(dt) {
+  demoT += dt; const T = race.T, C = world.C; if (demoT > 8 || !cam3.tv) { demoT = 0; demoFocus = Math.floor(Math.random() * 5); cam3.tv = null; }
+  const r = (race.order || race.riders)[Math.min(demoFocus, race.riders.length - 1)]; if (r.y == null) return;
+  if (!cam3.tv) { cam3.tv = { fisso: race.time > 6 && Math.random() < 0.6 }; const s = r.s + Math.max(60, r.v * 3.2), i = Math.floor((s % T.L) / T.ds) % T.N, l = T.k[i] > 0 ? 1 : -1, d = l * (T.halfW + 2.4), o = T.pointAt(s, d, {}); if (cam3.tv.fisso) camera.position.set(o.x, C.y(s % T.L, d) + 1.1, o.z); else camera.position.set(r.x + Math.sin(r.yaw) * 5, r.y + 1.5, r.z + Math.cos(r.yaw) * 5); }
+  const fx = -Math.sin(r.yaw), fz = -Math.cos(r.yaw);
+  if (cam3.tv.fisso) { camera.lookAt(r.x, r.y + 0.7, r.z); const d = camera.position.distanceTo(_oc.set(r.x, r.y, r.z)); inquadra(clamp(480 / d, 12, 60), 0.2); }
+  else { const a = demoT * 0.22 - 0.7, tx = r.x - fx * 5.2 * Math.cos(a) + Math.cos(r.yaw) * 5 * Math.sin(a), tz = r.z - fz * 5.2 * Math.cos(a) - Math.sin(r.yaw) * 5 * Math.sin(a); camera.position.set(damp(camera.position.x, tx, 9, dt), damp(camera.position.y, r.y + 1.15, 4, dt), damp(camera.position.z, tz, 9, dt)); camera.lookAt(r.x + fx * 2.5, r.y + 0.75, r.z + fz * 2.5); inquadra(52, 0.2); }
+}
+
+// =====================================================================
+// ==== AUDIO PER FRAME ===================================================
+const _lp = new THREE.Vector3();
+function updateAudio(dt) {
+  if (!audio.ready || !race || mode !== 'race' || paused) { if (audio.ready && mode !== 'race') audio.silenceAmbient(); return; }
+  const pl = race.player, ph = pl.phys;
+  if (engine) engine.set(ph.rpm, ph.load, ph.crashed ? 0.25 : 1, 1, 0);
+  // folla vicino alle tribune
+  let near = 0; for (const s of world.C.tribune || []) near = Math.max(near, 1 - Math.hypot(s.x - ph.x, s.z - ph.z) / 160);
+  audio.ambient(dt, ph.v, ph.squeal, ph.gravelAmt, clamp(near, 0, 1));
+  // avversari: 3 voci sui piloti più vicini, con Doppler e panning
+  if (aiVoices.length) {
+    const lx = ph.x, lz = ph.z, lvx = -Math.sin(ph.yaw) * ph.v, lvz = -Math.cos(ph.yaw) * ph.v, rx = Math.cos(ph.yaw), rz = -Math.sin(ph.yaw);
+    const cand = race.riders.filter(r => !r.isPlayer).map(r => ({ r, d: Math.hypot(r.x - lx, r.z - lz) })).sort((a, b) => a.d - b.d).slice(0, aiVoices.length);
+    const keep = new Set(cand.map(c => c.r));
+    aiVoices.forEach(v => { if (v.r && !keep.has(v.r)) v.r = null; });
+    for (const c of cand) if (!aiVoices.some(v => v.r === c.r)) { const free = aiVoices.find(v => !v.r); if (free) free.r = c.r; }
+    for (const v of aiVoices) {
+      if (!v.v) continue;
+      if (!v.r) { v.v.set(3000, 0, 0); continue; }
+      const r = v.r, dx = r.x - lx, dz = r.z - lz, d = Math.max(1, Math.hypot(dx, dz)), ux = dx / d, uz = dz / d;
+      const svx = -Math.sin(r.yaw) * r.v, svz = -Math.cos(r.yaw) * r.v;
+      const closing = -((svx - lvx) * ux + (svz - lvz) * uz);
+      const pitch = clamp(343 / (343 - closing), 0.75, 1.35);
+      const gain = Math.pow(1 / (1 + d / 9), 1.5);
+      v.v.set(r.ai.rpm, r.ai.load, gain, pitch, ux * rx + uz * rz);
+    }
+  }
+}
+
+// =====================================================================
+// ==== HUD PER FRAME ====================================================
+const dashState = { rpm: 0, redline: 1, shiftUp: 1, gear: 1, kmh: 0, lean: 0, leanWarn: false, posText: '', lapText: '', timeText: '', subText: '', deltaCol: '', bikeName: '', extra: '' };
+let dashAcc = 0, hudAcc = 0;
+function computeLiveDelta() {
+  const g = race.ghost, pl = race.player, ph = pl.phys;
+  if (!g || !g.frames || pl.lap < 0) return null;
+  const f = g.frames; let best = -1, bd = 1e9;
+  const from = Math.max(0, ghostIdx - 20), to = Math.min(f.length - 1, ghostIdx + 60);
+  for (let k = from; k <= to; k++) { const d = Math.hypot(f[k][1] - ph.x, f[k][2] - ph.z); if (d < bd) { bd = d; best = k; } }
+  if (bd > 25) { for (let k = 0; k < f.length; k++) { const d = Math.hypot(f[k][1] - ph.x, f[k][2] - ph.z); if (d < bd) { bd = d; best = k; } } }
+  if (best < 0 || bd > 25) return null;
+  ghostIdx = best;
+  return (race.time - pl.lapStart) - f[best][0];
+}
+function updateHUD(dt) {
+  const pl = race.player, ph = pl.phys, b = ph.b;
+  hudAcc += dt; dashAcc += dt;
+  const total = race.riders.length;
+  const lapTime = pl.lap >= 0 ? race.time - pl.lapStart : 0;
+  if (hudAcc > 1 / 15) {
+    hudAcc = 0;
+    if (race.mode === 'ta') {
+      hud.pos.innerHTML = 'TA'; hud.lap.textContent = pl.lap < 0 ? 'GIRO DI LANCIO' : `GIRO ${Math.min(pl.lap + 1, race.laps)}/${race.laps}`;
+      liveDelta = computeLiveDelta();
+      hud.time.firstChild.nodeValue = pl.lap < 0 ? '-:--.---' : fmtTime(lapTime);
+      hud.delta.textContent = liveDelta != null ? fmtGap(liveDelta).slice(0, -1) : (isFinite(pl.best) ? 'best ' + fmtTime(pl.best) : '');
+      hud.delta.style.color = liveDelta == null ? '#9aa4b2' : liveDelta <= 0 ? '#27d36b' : '#ff4a4a';
+      hud.gap.style.display = pl.lapValid ? 'none' : ''; hud.gap.innerHTML = '<span style="color:#ff4a4a">GIRO NON VALIDO</span>';
+    } else {
+      hud.pos.innerHTML = `P${pl.pos}<small>/${total}</small>`;
+      hud.lap.textContent = race.state !== 'race' ? 'GRIGLIA' : pl.finished ? 'ARRIVO' : `GIRO ${Math.max(1, Math.min(pl.lap + 1, race.laps))}/${race.laps}`;
+      hud.time.firstChild.nodeValue = fmtTime(race.state === 'race' ? lapTime : 0);
+      const last = pl.lapTimes[pl.lapTimes.length - 1];
+      hud.delta.textContent = last ? 'ultimo ' + fmtTime(last.t) : ''; hud.delta.style.color = '#9aa4b2';
+      // distacchi davanti/dietro
+      const ord = race.order || [], i = ord.indexOf(pl); let gh = '';
+      const vref = Math.max(15, ph.v);
+      if (i > 0) { const a = ord[i - 1]; gh += `▲ ${a.name.split(' ').pop()} <b>${((a.prog - pl.prog) / vref).toFixed(1)}</b><br>`; }
+      if (i >= 0 && i < ord.length - 1) { const a = ord[i + 1]; gh += `▼ ${a.name.split(' ').pop()} <b>${((pl.prog - a.prog) / vref).toFixed(1)}</b>`; }
+      hud.gap.style.display = race.state === 'race' && gh ? '' : 'none'; hud.gap.innerHTML = gh;
+    }
+    if (ph.wrongWayT > 1.2) showMsg('CONTROMANO!', 0.3);
+    hud.pg.style.height = (input.throttle * 100) + '%'; hud.pb.style.height = (input.brake * 100) + '%';
+    hud.steer.style.left = (58 - input.steer * 56) + 'px';
+    drawMinimap(race);
+    // luci semaforo (DOM + gantry)
+    const lo = race.state === 'countdown' ? race.lightsOn : 0;
+    hud.lights.querySelectorAll('i').forEach((el, k) => el.classList.toggle('r', k < lo));
+    world.C.semaforo(lo);
+    $('hVel').firstChild.nodeValue = Math.round(ph.v * 3.6); $('hMar').textContent = ph.gear; $('hGiri').style.width = clamp(ph.rpm / b.redline, 0, 1) * 100 + '%'; $('hGiri').style.background = ph.rpm / b.redline > 0.9 ? '#e8202a' : '#f2f4f7';
+  }
+  if (cockpit && dashAcc > 1 / Q.dashHz) {
+    dashAcc = 0;
+    Object.assign(dashState, {
+      rpm: ph.rpm, redline: b.redline, shiftUp: b.shiftUp, gear: ph.gear, kmh: ph.v * 3.6, lean: ph.lean / DEG, leanWarn: ph.leanWarn,
+      posText: race.mode === 'ta' ? 'TIME ATTACK' : `POS ${pl.pos}/${total}`,
+      lapText: race.mode === 'ta' ? (pl.lap < 0 ? 'OUT LAP' : `GIRO ${Math.min(pl.lap + 1, race.laps)}/${race.laps}`) : `GIRO ${Math.max(1, Math.min(pl.lap + 1, race.laps))}/${race.laps}`,
+      timeText: fmtTime(lapTime),
+      subText: race.mode === 'ta' && liveDelta != null ? fmtGap(liveDelta).slice(0, -1) : (isFinite(pl.best) ? 'BEST ' + fmtTime(pl.best) : 'BEST -:--.---'),
+      deltaCol: race.mode === 'ta' && liveDelta != null ? (liveDelta <= 0 ? '#27d36b' : '#ff4a4a') : '#8b97a6',
+      bikeName: b.name.toUpperCase(), extra: ph.slip > 0.25 ? 'SCIA ▲' : (ph.surface >= 2 ? 'FUORI PISTA' : '')
+    });
+    if (Store.data.settings.vista === 'casco') drawDash(cockpit.dash, dashState);
+  }
+}
+
+// =====================================================================
+// ==== LOOP =============================================================
+let last = performance.now(), fpsAcc = 0, fpsN = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = (now - last) / 1000; last = now; if (!(dt > 0)) dt = 0.016; dt = Math.min(dt, 0.05);
+  input.update(dt);
+  if (currentScreen === 'scr-calib') drawCalib();
+  if (race && !paused) {
+    if (mode === 'race') race.update(dt, input);
+    else if (mode === 'demo' || mode === 'results') race.update(dt, { steer: 0, throttle: 0, brake: 0 });
+    handleEvents();
+  }
+  if (race) {
+    if (race.player && (mode === 'race' || mode === 'results')) {
+      updatePlayerCamera(paused ? 0 : dt);
+      if (mode === 'race') updateHUD(dt);
+    } else updateDemoCamera(dt);
+  }
+  updateAudio(dt);
+  // messaggi e dissolvenza
+  if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) hud.msg.classList.remove('on'); }
+  fadeV = damp(fadeV, fadeTarget, 5, dt); fadeEl.style.opacity = fadeV.toFixed(3);
+  if (race && world.C) disegna(dt);
+  fpsAcc += dt; fpsN++; if (fpsAcc > 1) { window.__piegaFps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
+}
+
+// ---- avvio
+let cmd = null;
+async function boot() {
+  window.__piegaCarica = true; const testo = $('loadTxt'); Q = CONFIG.quality[Store.data.settings.quality] || CONFIG.quality.media; applyQuality(); testo.textContent = 'Carico moto e piste…';
+  [im, officina] = await Promise.all([immagini('texture/', Q.liv, renderer, ['asfalto_c', 'asfalto_n', 'erba_c', 'erba_n', 'ghiaia_c', 'ghiaia_n', 'alberi', 'pubblico', 'cielo'], p => { testo.textContent = `Carico moto e piste… ${Math.round(p * 100)}%`; }), Officina.carica('modelli/')]);
+  cmd = comandi({ dove: '#hud', nascondi: '#hud>*:not(.sz-comandi)', attivo: () => mode === 'race' && !paused });
+  $('bVista').onclick = cambiaVista; addEventListener('keydown', e => { if (e.key.toLowerCase() === 'v' && !e.repeat && mode === 'race') cambiaVista(); });
+  renderSetup(); await startDemo(); window.__piegaReady = true; last = performance.now(); requestAnimationFrame(frame);
+}
+// per le prove automatiche
+window.__piega = { TrackData, get race() { return race; }, get mode() { return mode; }, get scala() { return scala; }, beginRace, finishSession, input, Store, CONFIG, world, renderer, S3, showScreen, cambiaVista };
+boot().catch(e => { console.error(e); $('loadTxt').textContent = 'Errore di avvio: ' + e.message; });
+
+</script>
+</body>
+</html>
