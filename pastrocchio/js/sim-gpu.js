@@ -63,7 +63,7 @@ const GRIGLIA = L => COMUNE(L) + `
  let m=f32(atomicExchange(&g[n*4u+3u],0))/FIS;
  let mo=vec3f(f32(atomicExchange(&g[n*4u],0)),f32(atomicExchange(&g[n*4u+1u],0)),f32(atomicExchange(&g[n*4u+2u],0)))/FIS;
  if(m<=1e-5){gv[n]=vec4f(0.);return;}
- var v=mo/m;if(u.muro>.5){v.z+=9.81*u.dt;}else{v.y-=9.81*u.dt;}
+ var v=mo/m;if(u.muro>.5){v.z+=9.81*u.dt*(2.-u.muro);}else{v.y-=9.81*u.dt;}
  let i=vec3i(i32(n)/(NY*NZ),(i32(n)/NZ)%NY,i32(n)%NZ);let x=vec3f(i)*DX-vec3f(MEZZO,0.,MEZZO);
  for(var k=0u;k<${BOLLE}u;k++){ // l'aria chiusa non si comprime: spinge via lo slime
   let b=e[k];let d=x-b.x;let l=length(d);
@@ -378,7 +378,7 @@ struct G{c:vec3f,r:f32,col:vec4f,chim:f32,n:f32,forza:f32,z:f32}
     const u = new ArrayBuffer(512 * k), F = new Float32Array(u), I = new Uint32Array(u);
     for (let i = 0; i < k; i++) {
       const o = i * 128; I[o] = this.n; I[o + 1] = this.m;
-      F.set([h, this.carica, this.colla ?? 1, i * h, this.scambio ?? 0.03, this.spinta ?? 0.4, this.piatto ? +this.piatto : 0, this.attrito ?? 1, this.doseR || 0, this.muro ? 1 : 0, ...(this.pugno || FERMO)], o + 2);
+      F.set([h, this.carica, this.colla ?? 1, i * h, this.scambio ?? 0.03, this.spinta ?? 0.4, this.piatto ? +this.piatto : 0, this.attrito ?? 1, this.doseR || 0, +this.muro || 0, ...(this.pugno || FERMO)], o + 2);
       F.set(this.imp || UNO, o + 48); F.set(this.tin || FERMO, o + 52); this.giochi?.forEach((g, j) => { g.s.forEach((q, n) => F.set(q, o + 56 + (j * SFERE + n) * 4)); F.set(g.v, o + 56 + (MAX_GIOCHI * SFERE + j) * 4); });
       dita.slice(0, DITA).forEach((d, j) => F.set([d.x, d.y, d.z, d.r, d.vx, d.vy, d.vz, d.modo], o + 16 + j * 8));
     }

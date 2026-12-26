@@ -64,11 +64,11 @@ void main(){
   vec3 p=vC.xyz+a+d*t;vec4 c=uVP*vec4(p,1.);gl_FragDepth=c.z/c.w*.5+.5;o0=vec4(n,distance(p,uOcchio));o1=vT;return;}
  float q=dot(vQ,vQ);if(q>1.)discard;float z=sqrt(1.-q);vec3 n=uDx*vQ.x+uSu*vQ.y-uAv*z;vec3 p=vC.xyz+n*vC.w;vec4 c=uVP*vec4(p,1.);gl_FragDepth=c.z/c.w*.5+.5;o0=vec4(n,distance(p,uOcchio));o1=vT;}`;
 
-export const SCENA_F = LUCI + `
+const MASSA = LUCI + `
 in vec2 vUv;out vec4 o;
 uniform vec3 uOcchio,uDx,uSu,uAv;uniform vec2 uCampo,uPx;uniform float uTempo,uIso,uPassi,uCima,uPieno;uniform vec3 uCella;
 uniform sampler3D uDens,uCol;uniform sampler2D uSf0,uSf1;
-uniform vec4 uFA[${MAX_FILI}],uFB[${MAX_FILI}];uniform int uNF,uUno;uniform vec4 uFC[${MAX_FILI}];uniform bool uMuro;uniform vec4 uGoccia,uGocciaT;uniform float uFm;uniform bool uPiatto;uniform vec4 uPala;uniform float uPalaOn;uniform sampler3D uPasta,uNato;uniform vec3 uRic;
+uniform vec4 uFA[${MAX_FILI}],uFB[${MAX_FILI}];uniform int uNF,uUno;uniform vec4 uFC[${MAX_FILI}];uniform bool uMuro;uniform float uDensa;uniform vec3 uSmalto;uniform vec4 uGoccia,uGocciaT;uniform float uFm;uniform bool uPiatto;uniform vec4 uPala;uniform float uPalaOn;uniform sampler3D uPasta,uNato;uniform vec3 uRic;
 const vec3 BMIN=vec3(-${f(LATO / 2)},0.,-${f(LATO / 2)}),BDIM=vec3(${f(LATO)},${f(ALTO)},${f(LATO)});
 
 float gFilo;vec4 gFc=vec4(0.);
@@ -108,7 +108,7 @@ float ombra(vec3 p){vec2 q=p.xz+CHIAVE.xz/CHIAVE.y*.03;float r=length(q);float c
 vec3 muro(vec3 a,vec3 d){
  vec3 p=a+d*((PY-a.y)/d.y);vec2 u=p.xz/.0480+vec2(.5,.13),q=floor(u),g=abs(fract(u)-.5);float m=max(g.x,g.y),fuga=smoothstep(.476,.484,m),orlo=smoothstep(.445,.478,m)*(1.-fuga);
  vec3 n=normalize(vec3(0.,1.,0.)+vec3(rumore(u*2.3+q*7.)-.5,0.,rumore(u*2.3+q*7.+40.)-.5)*.035+vec3(step(g.y,g.x)*sign(fract(u.x)-.5),0.,step(g.x,g.y)*sign(fract(u.y)-.5))*orlo*.45);
- vec3 b=mix(vec3(.50,.545,.54)*(.94+.12*casuale(q))*(.97+.05*rumore(u*3.)),vec3(.33,.34,.335)*(.85+.3*rumore(p.xz*1500.)),fuga);
+ vec3 b=mix(uSmalto*(.94+.12*casuale(q))*(.97+.05*rumore(u*3.)),(uSmalto*.3+.17)*(.85+.3*rumore(p.xz*1500.)),fuga);
  float s=0.,s2=0.;for(int i=1;i<=5*uUno;i++){s+=min(1.,grezza(p+CHIAVE*.0055*float(i)));s2+=min(1.,grezza(p+vec3(0.,.004,0.)+CHIAVE*.014*float(i)));}
  vec4 k=pigmento(p+vec3(0.,.003,0.));float v=sat(dot(n,CHIAVE)*.8+.3);
  b*=(.50+.62*exp(-dot(p.xz-vec2(-.05,-.06),p.xz-vec2(-.05,-.06))*11.))*v*v*1.15*mix(vec3(1.),exp(-k.rgb*.8)*(1.-.4*k.a)*.74,sat(s*.45))*(1.-.28*sat(s2*.5));
@@ -148,8 +148,13 @@ vec3 perlina(vec3 n,vec3 d,vec4 t){
  return c+studio(reflect(d,n),ruv)*sp*F;}
 // Quanta luce arriva dalla lampada attraverso lo slime sopra il punto.
 vec3 luceDentro(vec3 p,vec4 c){float s=0.;for(int i=1;i<=5*uUno;i++)s+=min(1.,grezza(p+CHIAVE*.0042*float(i))*1.4);return exp(-(vec3(.10)+c.rgb*.55+c.a*.24)*s);}
-vec3 assorbe(vec4 c){return c.rgb*(uMuro?900.:330.)+vec3(2.2,1.2,1.6);} // sul muro lo strato è di pochi millimetri: pigmento più forte
+vec3 assorbe(vec4 c){return c.rgb*uDensa+vec3(2.2,1.2,1.6);} // sul muro lo strato è di pochi millimetri: pigmento più forte
 
+// Spatola di silicone: una lastra con il bordo tondo e un manico corto.
+vec3 conSpatola(vec3 c,vec3 a,vec3 d,inout float vicino){if(uPalaOn>0.){float ca=cos(uPala.w),sa=sin(uPala.w);vec3 q=a-uPala.xyz-vec3(0.,.012,0.);vec3 k=vec3(ca*q.x+sa*q.z,q.y,-sa*q.x+ca*q.z),e=vec3(ca*d.x+sa*d.z,d.y,-sa*d.x+ca*d.z);vec3 m=vec3(${f(PALA.mezza + PALA.r)},.018,${f(PALA.r * 0.55)});vec3 n1=(-sign(e)*m-k)/e,n2=(sign(e)*m-k)/e;float A=max(max(n1.x,n1.y),n1.z),B=min(min(n2.x,n2.y),n2.z);
+  if(A<B&&A>0.&&A<vicino){vec3 h=k+e*A;vec3 f0=step(n1.yzx,n1.xyz)*step(n1.zxy,n1.xyz)*-sign(e);vec3 n=normalize(f0+pow(abs(h/m),vec3(8.))*sign(h)*.55);n=vec3(ca*n.x-sa*n.z,n.y,sa*n.x+ca*n.z);float l=sat(dot(n,CHIAVE)*.6+.4),F=.04+.5*pow(1.-sat(dot(-d,n)),5.);vec3 z=vec3(.86,.30,.40)*(l*l*1.0+.28);z=z+studio(reflect(d,n),.14)*F;c=mix(c,z,uPalaOn);vicino=A;}}return c;}
+`;
+export const SCENA_F = MASSA + `
 // Quello che si vede dietro allo slime partendo da p in direzione d: parete interna, vetro, piano.
 vec3 oltre(vec3 p,vec3 d,bool fuori){
  vec2 h=sfera(p,d,CC,RI);vec3 w=p+d*max(h.y,0.);
@@ -226,9 +231,7 @@ void main(){
  if(grano)c+=sfK*perlina(gN,sfD,gT);else c+=sfK*oltre(sfP,sfD,fuori);
  // Goccia che cade dal contagocce.
  if(uGoccia.w>0.){vec2 g=sfera(a,d,uGoccia.xyz,uGoccia.w);if(g.x<1e8&&g.x<vicino){vec3 n=normalize(a+d*g.x-uGoccia.xyz);float F=.03+.97*pow(1.-sat(dot(-d,n)),4.);c=mix(c*uGocciaT.rgb,studio(reflect(d,n),.02),F);}}
- // Spatola di silicone: una lastra con il bordo tondo e un manico corto.
- if(uPalaOn>0.){float ca=cos(uPala.w),sa=sin(uPala.w);vec3 q=a-uPala.xyz-vec3(0.,.012,0.);vec3 k=vec3(ca*q.x+sa*q.z,q.y,-sa*q.x+ca*q.z),e=vec3(ca*d.x+sa*d.z,d.y,-sa*d.x+ca*d.z);vec3 m=vec3(${f(PALA.mezza + PALA.r)},.018,${f(PALA.r * 0.55)});vec3 n1=(-sign(e)*m-k)/e,n2=(sign(e)*m-k)/e;float A=max(max(n1.x,n1.y),n1.z),B=min(min(n2.x,n2.y),n2.z);
-  if(A<B&&A>0.&&A<vicino){vec3 h=k+e*A;vec3 f0=step(n1.yzx,n1.xyz)*step(n1.zxy,n1.xyz)*-sign(e);vec3 n=normalize(f0+pow(abs(h/m),vec3(8.))*sign(h)*.55);n=vec3(ca*n.x-sa*n.z,n.y,sa*n.x+ca*n.z);float l=sat(dot(n,CHIAVE)*.6+.4),F=.04+.5*pow(1.-sat(dot(-d,n)),5.);vec3 z=vec3(.86,.30,.40)*(l*l*1.0+.28);z=z+studio(reflect(d,n),.14)*F;c=mix(c,z,uPalaOn);vicino=A;}}
+ c=conSpatola(c,a,d,vicino);
  // Parete davanti e orlo arrotondato.
  if(fronte){vec3 n=(pe-CC)/RE;float cs=abs(dot(d,n));c=vetro(c,d,n,min(.02,SP/max(cs,.16)));if(frontei){vec3 m=(pi-CC)/RI;c=mix(c,studio(reflect(d,-m),.03),.035);}}
  if(!uPiatto){float rr=sqrt(RI*RI-(ORLO-CYY)*(ORLO-CYY))+SP*.5,ra=SP*.62;float tt=(ORLO-a.y)/d.y;tt-=.012;for(int i=0;i<14*uUno;i++){vec3 p=a+d*tt-vec3(0.,ORLO,0.);float D=length(vec2(length(p.xz)-rr,p.y))-ra;tt+=D;if(D<2e-5||D>.05)break;}
@@ -236,4 +239,65 @@ void main(){
   if(D<px&&tt<vicino+.002){vec3 q=vec3(normalize(p.xz)*rr,0.).xzy;vec3 n=normalize(p-q);float cs=sat(dot(-d,n));float F=.05+.95*pow(1.-cs,4.);vec3 z=mix(c*vec3(.80,.87,.85)*(.72+.3*cs),studio(refract(d,n,.66),.12)*.32,.35);z=mix(z,studio(reflect(d,n),.02),min(1.,F));c=mix(z,c,sat(D/px));}}
  o=vec4(clamp(c,0.,8.),1.); // un pixel guasto non deve accendere tutto l'alone
 }`;
+// Controluce: lo slime sta su una lastra di vetro, davanti a uno sfondo qualsiasi (dipinto qui, o la telecamera).
+// Lo sfondo passa rifratto e filtrato secondo lo spessore attraversato; dove lo slime è torbido arriva solo luce sparsa.
+export const LUCE_F = MASSA + `
+uniform sampler2D uSfondo,uDiffuso;uniform vec2 uCopri;uniform float uAmb,uRif,uPicco;uniform vec4 uLampi[3];uniform vec3 uLampiC[3];uniform bool uBordo;
+vec2 verso(vec2 u){return (u-.5)*uCopri+.5;}
+vec2 specchio(vec2 u){return 1.-abs(1.-mod(u,2.));}
+vec3 dietro(vec2 u,float l){vec3 c=textureLod(uSfondo,specchio(verso(u)),l).rgb;float m=smoothstep(.6,1.,max(c.r,max(c.g,c.b)));return c*(1.+uPicco*m*m);}
+vec3 sparsa(vec2 u){return textureLod(uDiffuso,specchio(verso(u)),0.).rgb;}
+// Microbolle: una per celletta, attaccate al posto di nascita, così scorrono e si allungano con la materia. x orlo, y riflesso.
+vec2 bollicine(vec3 g,vec3 e){vec2 o=vec2(0.);vec3 i=floor(g),x=g-i;i+=71.;float h=casuale(i.xy*1.37+i.z*17.7),k=casuale(i.yz*1.73+i.x*9.1+3.);if(h>.30)return o;
+ vec3 c=.28+.44*fract(vec3(h*77.,k*91.,(h+k)*53.))-x;float r=.05+.22*k*k*k;c-=e*dot(c,e);float q=length(c)/r;if(q>1.3)return o;
+ o.x=smoothstep(.45,.95,q)*(1.-smoothstep(.95,1.3,q));o.y=1.-smoothstep(.10,.34,length(c/r-vec3(-.35,.1,-.4)+e*dot(vec3(-.35,.1,-.4),e)));return o;}
+void main(){
+ vec2 s=(vUv*2.-1.)*uCampo;vec3 d=normalize(uAv+uDx*s.x+uSu*s.y),a=uOcchio;vec4 s0=texture(uSf0,vUv),s1=texture(uSf1,vUv);float tS=s0.w>0.?s0.w:1e9;
+ float t0=max(0.,(uCima-a.y)/d.y),t1=(PY-a.y)/d.y,tv=t1;vec2 bx=(vec2(-MZ)*sign(d.xz)-a.xz)/d.xz,by=(vec2(MZ)*sign(d.xz)-a.xz)/d.xz;t0=max(t0,max(bx.x,bx.y));t1=min(t1,min(by.x,by.y));
+ float H=clamp((t1-t0)/uPassi,.0011,.0024),r0=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ float t=t0+H*r0,tp=t;bool preso=false,fine=false;
+ if(t1>t0&&uPieno>0.)for(int i=0;i<150*uUno;i++){if(t>t1&&!fine){t=t1-.0002;fine=true;}if(t>t1||t>tS)break;vec3 p=a+d*t;float k=rapido(p);
+  if(k>uIso){float x=tp,y=t;for(int j=0;j<5*uUno;j++){float m=(x+y)*.5;if(campo(a+d*m)>uIso)y=m;else x=m;}t=(x+y)*.5;preso=true;break;}
+  tp=t;float h=H*(k<.02?1.5:1.);if(uNF>0)h=min(h,max(.00028,gFilo*.8));t+=h;}
+ vec3 c;float vicino=tS;vec3 gN=vec3(0.,1.,0.),gD=d,gK=vec3(0.);vec4 gT=vec4(0.);bool grano=false;
+ if(!preso){
+  c=dietro(vUv,0.);vec3 p=a+d*tv;vec2 q=abs(p.xz);float m=max(q.x,q.y);
+  if(uBordo){float l=.0955,w=tv*uCampo.y*3.*uPx.y+.0006;c*=m<l?.96:1.;c=mix(c,sparsa(vUv)*vec3(.55,.9,.8)*.7+.05*uAmb,(1.-smoothstep(0.,w,abs(m-l)))*.75);}
+  if(m<.0955)c+=studio(reflect(d,vec3(0.,1.,0.)),.03)*.03*uAmb;
+  if(tS<1e8){if(s1.w>.1){grano=true;gN=s0.xyz;gT=s1;gK=vec3(1.);c*=0.;}else{float cs=sat(dot(-d,s0.xyz));c=c*(1.-.45*(1.-cs))+studio(reflect(d,s0.xyz),.03)*(.03+.9*pow(1.-cs,4.))*uRif;}}
+ }else{
+  vec3 p=a+d*t;vicino=t;if(uNF>0)tingi(p);vec3 n=normale(p,max(.0016,uCella.x*1.05));
+  n=normalize(vec3(n.x,max(n.y,.45*(1.-smoothstep(0.,.004,p.y-PY))),n.z));if(dot(n,d)>-.02)n=normalize(n-d*(dot(n,d)+.03));
+  vec4 pg=pigmento(p-n*.0022),pa=pasta(p-n*.0025);float A=pa.x,Nv=pa.y;
+  float ruv=.012+.30*sat(A*1.5)*(1.-.55*pa.z)+.38*sat(Nv*1.9),gr=min(.15,A*.22)+.92*Nv;if(gr>.01){vec3 g=nato(p-n*.0015)*680.;n=normalize(n+gr*1.5*(vec3(grana(g),grana(g.yzx*1.9+31.),grana(g.zxy*1.35+67.))-.5));}
+  float cosv=sat(dot(-d,n)),F=.032+.968*pow(1.-cosv,5.);vec3 e=refract(d,n,1./1.41);
+  vec2 dev=vec2(dot(e-d,uDx),dot(e-d,uSu)),uv2=vUv+dev*clamp(s0.w-t,.003,.02)/(uCampo*2.*t);vec4 b0=texture(uSf0,uv2),b1=texture(uSf1,uv2);if(!(b0.w>t-.0006)){b0=s0;b1=s1;}float prof=b0.w>t-.0006?max(0.,(b0.w-t)*.96):1e9;
+  // Tragitto dentro la massa, fino al vetro: spessore vero, colore per colore.
+  float corsa=min(.09,(PY-p.y)/min(e.y,-.12)),ds=max(corsa/30.,.00022),x=ds*r0,sc=0.,spesso=0.;vec3 ab=vec3(0.),q=p;bool urto=false,contatto=false;float ult=0.;
+  for(int i=0;i<30*uUno;i++){if(x>prof){urto=true;break;}if(x>corsa)break;q=p+e*x;float k=rapido(q);if(k>uIso*.7){vec4 m=pigmento(q),z=pasta(q);ab+=assorbe(m)*ds;sc+=(4.+m.a*m.a*1100.+m.a*22.+2600.*z.x*z.x+1900.*z.y+5000.*z.z)*ds;spesso+=ds;ult=x;}x+=ds;}
+  contatto=!urto&&grezza(p+e*corsa)>uIso*.7;
+  // Uscita: contro il vetro la faccia è piana, altrimenti è la superficie di dietro.
+  vec3 w=e;if(!urto){vec3 nb=contatto?vec3(0.,1.,0.):-normale(p+e*ult,.0022);if(dot(nb,e)>0.)nb=-nb;w=refract(e,nb,1.41);if(dot(w,w)<.5)w=normalize(e+d);}
+  vec2 u=vec2(dot(w,uDx),dot(w,uSu))/max(.3,dot(w,uAv))-s;u=vUv+clamp(u,-.9,.9)/(uCampo*2.)*.34;
+  vec3 T=exp(-ab);float ball=exp(-sc),opaco=1.-exp(-sc*.8);
+  // Tre strati di microbolle, dal davanti al vetro.
+  vec2 mb=vec2(0.);float pulito=(1.-sat(sc*.5))*smoothstep(.0008,.003,spesso);if(pulito>.02)for(int i=0;i<3*uUno;i++){vec3 g=nato(p+e*spesso*(.2+.3*float(i)))*(330.+70.*float(i));g=vec3(.8*g.x+.6*g.z,g.y*1.6,.8*g.z-.6*g.x)+float(i)*13.7;mb+=bollicine(g,e)*(1.-.22*float(i));}mb=min(mb,1.)*pulito;
+  vec3 sp=sparsa(u),fondo=dietro(u+mb.x*.05,.3+min(5.,sc*4.+ruv*5.*gr));
+  vec3 am=vec3(.93,.98,1.)*uAmb;float lu=sat(dot(n,CHIAVE)*.62+.38);vec3 tin=exp(-pg.rgb*1.75);
+  vec3 passa=T*ball*(1.-F);
+  c=exp(-ab*1.35)*(1.-ball)/(1.+.55*sc)*sp*1.05+tin*opaco*(lu*lu*.75+.28)*am;
+  // Bordi: poca materia e superficie inclinata raccolgono la luce delle lampade anche dove lo sfondo è scuro.
+  float orlo=pow(1.-cosv,1.6);vec3 gl=sp*.55;for(int i=0;i<3*uUno;i++){vec2 r=(uLampi[i].xy-vUv)*vec2(uCampo.x/uCampo.y,1.);gl+=uLampiC[i]*(.10*exp(-dot(r,r)*5.)+.05*exp(-dot(r,r)*40.));}
+  c+=exp(-ab*.75)*gl*(orlo*.75+.10*(1.-ball)+mb.x*.30+.05)*(1.-.8*opaco*(1.-orlo));c+=mb.y*(.35*uAmb+.25*gl)*T;
+  if(urto){if(b1.w>.1){grano=true;gN=b0.xyz;gD=e;gT=b1;gK=passa;}else{float cb=sat(dot(-e,b0.xyz)),ri=smoothstep(.62,.28,cb);c+=passa*(fondo*(1.-.7*ri)+gl*ri*.5+studio(reflect(e,b0.xyz),.05)*.3*ri*uAmb);}}
+  else c+=passa*fondo*(1.-.4*mb.x);
+  vec3 lr=studio(reflect(d,n),ruv);
+  if(pa.z>.01){float h=cosv*1.3+dot(n,vec3(.55,.1,.35))+dot(p,vec3(6.,3.,5.));vec3 a1=.5+.5*cos(6.283*(h*vec3(1.,1.,.5)+vec3(.62,.12,.0)));vec3 mt=mix(tin*sqrt(tin),mix(tin*tin,vec3(.10+.55*a1.x*a1.x,.08+.72*a1.y,.42+.55*a1.z),.8),pa.w);c=mix(c,mt*(lr*1.15/(1.+.42*max(0.,lr.g*1.15-.4)))*(.72+.6*(1.-cosv))*uAmb+c*.25,pa.z*opaco);}
+  c+=lr*F*(1.-.7*sat(gr*2.))*uRif;
+ }
+ if(grano){vec3 k=perlina(gN,gD,gT);float cs=sat(dot(-gD,gN));vec3 sp=sparsa(vUv);bool vet=gT.a>.3&&gT.a<.45;k=k*uAmb+gT.rgb*sp*(gT.a<.3?.10:vet?.5+.6*cs:.16+.45*pow(1.-cs,2.));if(vet)k+=gT.rgb*dietro(vUv-vec2(dot(gN,uDx),dot(gN,uSu))*.12,2.)*.5*cs;c+=gK*k;}
+ if(uGoccia.w>0.){vec2 g=sfera(a,d,uGoccia.xyz,uGoccia.w);if(g.x<1e8&&g.x<vicino){vec3 n=normalize(a+d*g.x-uGoccia.xyz);c=mix(c*uGocciaT.rgb,studio(reflect(d,n),.02),.03+.97*pow(1.-sat(dot(-d,n)),4.));}}
+ c=conSpatola(c,a,d,vicino);
+ o=vec4(clamp(c,0.,8.),1.);
+}`.replaceAll('MZ', f(LATO / 2));
 export const FINALE = `uniform float uVign;vec3 finale(vec3 c,vec2 uv){vec2 q=uv-.5;c*=1.-uVign*dot(q,q);c=aces(c*.92);c=pow(c,vec3(1./2.2));float g=dot(c,vec3(.3,.59,.11));return clamp(mix(vec3(g),c,1.1),0.,1.);}`;

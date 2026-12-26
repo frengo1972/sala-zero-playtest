@@ -38,8 +38,8 @@ export function fisica(a, n) { const n2 = n * n, n3 = n2 * n; _f[0] = (1 + 1.6 *
 export const MURO_WGSL = `
 fn aderisce(m:vec2f,x:vec3f)->vec3f{let a=m.x;let n=m.y;let luc=(1.-min(1.,1.9*a))*(1.-min(1.,1.9*n));
  let onda=.5+.5*sin(x.x*230.+2.4*sin(x.x*97.+1.)+1.2*sin(x.z*41.));
- return vec3f(mix(2600.+1500.*a,mix(9000.,2200.,onda*onda),luc),mix(9000.*(1.-.6*max(0.,2.*a-1.))*(1.-.7*n),0.,luc),mix(900.*(1.-.45*max(0.,2.*a-1.))*(1.+2.*n),6000.,luc));}`;
-export function aderisce(a, n, x, z, o) { const luc = (1 - Math.min(1, 1.9 * a)) * (1 - Math.min(1, 1.9 * n)), w = 0.5 + 0.5 * Math.sin(x * 230 + 2.4 * Math.sin(x * 97 + 1) + 1.2 * Math.sin(z * 41)), q = Math.max(0, 2 * a - 1); o[0] = (2600 + 1500 * a) * (1 - luc) + (9000 - 6800 * w * w) * luc; o[1] = 9000 * (1 - 0.6 * q) * (1 - 0.7 * n) * (1 - luc); o[2] = 900 * (1 - 0.45 * q) * (1 + 2 * n) * (1 - luc) + 6000 * luc; return o; }
+ return vec3f(mix(2600.+1500.*a,mix(24000.,650.,smoothstep(.45,.95,onda)),luc),mix(9000.*(1.-.6*max(0.,2.*a-1.))*(1.-.7*n),0.,luc),mix(900.*(1.-.45*max(0.,2.*a-1.))*(1.+2.*n),6000.,luc));}`;
+export function aderisce(a, n, x, z, o) { const luc = (1 - Math.min(1, 1.9 * a)) * (1 - Math.min(1, 1.9 * n)), w = 0.5 + 0.5 * Math.sin(x * 230 + 2.4 * Math.sin(x * 97 + 1) + 1.2 * Math.sin(z * 41)), q = Math.max(0, 2 * a - 1); o[0] = (2600 + 1500 * a) * (1 - luc) + (24000 - 23350 * liscio((w - 0.45) / 0.5)) * luc; o[1] = 9000 * (1 - 0.6 * q) * (1 - 0.7 * n) * (1 - luc); o[2] = 900 * (1 - 0.45 * q) * (1 + 2 * n) * (1 - luc) + 6000 * luc; return o; }
 // Attrito con la superficie: si usa la composizione media della ciotola.
 export const attritoDi = (a, n) => 1 + 0.4 * a + 0.4 * n ** 4;
 export const LIVELLI = {

@@ -33,7 +33,7 @@ export class SimCPU {
   }
   // Nodi vicini o dentro la superficie: si calcolano solo quando cambia.
   base(piatto, muro) {
-    this.piatto = piatto; this.muro = !!muro; this.vetro = new Float32Array(NX * NY * NZ * 4);
+    this.piatto = piatto; this.muro = +muro || 0; this.vetro = new Float32Array(NX * NY * NZ * 4);
     for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++) {
       const n = ((i * NY + j) * NZ + k) * 4, X = i * DX - M, Y = j * DX, Z = k * DX - M, l = Math.hypot(X, Y - CY, Z), r = Math.hypot(X, Z), w = this.vetro;
       if (muro) { if (Y <= Math.max(PIANO.y, DX * 2.05)) { w[n + 1] = 1; w[n + 3] = 5; } else if (Math.abs(X) > MURO.x) { w[n] = -Math.sign(X); w[n + 3] = 3; } if (Z > MURO.mensola || Z < MURO.su) { w[n + 2] = -Math.sign(Z); w[n + 3] = Z > 0 ? 6 : 3; w[n] = w[n + 1] = 0; } }
@@ -109,7 +109,7 @@ export class SimCPU {
     const bolle = []; for (let i = 0; i < BOLLE; i++) if (e[i * 8 + 3] > 0.0025) bolle.push(i * 8);
     for (let i = 0, n = 0; i < NX; i++) for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++, n += 4) {
       const m = g[n + 3]; if (m <= 1e-5) { g[n] = g[n + 1] = g[n + 2] = g[n + 3] = 0; continue; }
-      let vx = g[n] / m, vy = g[n + 1] / m - (this.muro ? 0 : 9.81 * h), vz = g[n + 2] / m + (this.muro ? 9.81 * h : 0);
+      let vx = g[n] / m, vy = g[n + 1] / m - (this.muro ? 0 : 9.81 * h), vz = g[n + 2] / m + (this.muro ? 9.81 * h * (2 - this.muro) : 0);
       const X = i * DX - M, Y = j * DX, Z = k * DX - M;
       for (const o of bolle) { const dx = X - e[o], dy = Y - e[o + 1], dz = Z - e[o + 2], R = e[o + 3] + DX * 0.3, l = norma(dx, dy, dz); if (l < R && l > 1e-6) { const a = ((vx - e[o + 4]) * dx + (vy - e[o + 5]) * dy + (vz - e[o + 6]) * dz) / l, f = 0.12 * (1 - l / R); if (a < f) { const q = (f - a) / l; vx += dx * q; vy += dy * q; vz += dz * q; } } }
       if (u.giochi) for (const { s, v: w } of u.giochi) for (const q of s) {
@@ -236,7 +236,7 @@ export class SimCPUPagina {
   perlina(x, y, z, r, v) { if (this.m >= this.maxCorpi) return -1; this.manda('perlina', x, y, z, r, v); return this.m++; }
   bolla(...a) { this.manda('bolla', ...a); }
   brillantini(...a) { this.manda('brillantini', ...a); }
-  set piatto(v) { this.manda('base', v, !!this.muro); }
+  set piatto(v) { this.manda('base', v, +this.muro || 0); }
   goccia(...a) { this.manda('goccia', ...a); }
   passo(dt, dita, ricevi) { if (this.occupato) return false; this.occupato = true; this.ricevi = ricevi; this.manda('passo', dt, dita, { carica: this.carica, colla: this.colla ?? 1, scambio: this.scambio ?? 0.03, spinta: this.spinta ?? 0.4, attrito: this.attrito ?? 1, pugno: this.pugno, imp: this.imp || [1, 1, 1, 1], tin: this.tin, doseR: this.doseR, giochi: this.giochi, dita }, this.epoca); return true; }
   distruggi() { this.w.terminate(); }

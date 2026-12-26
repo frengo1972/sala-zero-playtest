@@ -1,10 +1,11 @@
 import { creaGL, programma, VS_PIENO, seContestoPerso } from './motore/gl.js';
 import { Luce } from './motore/luce.js';
 import { Qualita } from './motore/qualita.js';
-import { LAMINE_V, LAMINE_F, SFERE_V, SFERE_F, SCENA_F, FINALE, mappaStudio, LATO_STUDIO, STRATI_STUDIO } from './shader.js';
+import { LAMINE_V, LAMINE_F, SFERE_V, SFERE_F, SCENA_F, LUCE_F, FINALE, mappaStudio, LATO_STUDIO, STRATI_STUDIO } from './shader.js';
 import { CIOTOLA, LATO, ALTO, PIANO, MAX_BRILLI } from './materia.js';
 import { Solidi, SOLIDI_V, SOLIDI_F } from './solidi.js';
 import { MAX_FILI } from './fili.js';
+import { Sfondo } from './sfondo.js';
 
 const norma = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, croce = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], punto = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const halfInNumero = h => { const e = h >> 10 & 31, m = h & 1023; return e ? 2 ** (e - 15) * (1 + m / 1024) : m / 1024 * 2 ** -14; };
@@ -14,7 +15,7 @@ export class Scena {
     this.tela = tela; const c = creaGL(tela); if (!c) throw new Error('WebGL2 assente');
     this.gl = c.gl; this.c = c; this.q = new Qualita(c.gl, { min: 0.4, max: Math.min(1.5, devicePixelRatio || 1), inizio: Math.min(1, devicePixelRatio || 1) });
     this.iso = 0.34; this.cima = 0.05; this.tinte = new Uint8Array(4 * 4096); this.nCorpi = 0; this.zoom = 1; this.margini = [0, 0]; // pixel coperti sopra e sotto dai comandi
-    this.A = new Float32Array(MAX_FILI * 4); this.B = new Float32Array(MAX_FILI * 4); this.nFili = 0; this.goccia = [0, 0, 0, 0]; this.gocciaT = [1, 1, 1, 1]; this.piatto = 0; this.muro = false; this.FC = new Float32Array(MAX_FILI * 4); this.oggetti = []; // [nome, matrice]
+    this.A = new Float32Array(MAX_FILI * 4); this.B = new Float32Array(MAX_FILI * 4); this.nFili = 0; this.goccia = [0, 0, 0, 0]; this.gocciaT = [1, 1, 1, 1]; this.piatto = 0; this.muro = false; this.vetro = false; this.smalto = [0.50, 0.545, 0.54]; this.gira = [0, 0]; this.nomeSfondo = 'Lampada'; this.FC = new Float32Array(MAX_FILI * 4); this.oggetti = []; // [nome, matrice]
     this.conPasta = true; this.ric = [0, 0, 0]; this.pala = [0, 0, 0, 0]; this.palaOn = 0; this.nBrilli = 0;
     this.prepara();
     seContestoPerso(tela, () => { this.persa = true; }, () => { this.persa = false; this.vol = null; this.prepara(); this.q = new Qualita(this.gl, { min: 0.4, max: this.q.max }); if (this.ultimo) this.carica(this.ultimo); });
@@ -25,6 +26,7 @@ export class Scena {
     this.studio = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, this.studio); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.R11F_G11F_B10F, LATO_STUDIO, LATO_STUDIO, STRATI_STUDIO, 0, gl.RGB, gl.FLOAT, this.mappa ||= mappaStudio());
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
+    this.pV = null; if (this.vetro) this.preparaVetro();
     this.vao = gl.createVertexArray(); this.bC = gl.createBuffer(); this.bT = gl.createBuffer(); this.vuoto = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bC); gl.bufferData(gl.ARRAY_BUFFER, 4096 * 32, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(0, 1);
@@ -32,6 +34,8 @@ export class Scena {
     this.vaoL = gl.createVertexArray(); this.bL = gl.createBuffer(); gl.bindVertexArray(this.vaoL); gl.bindBuffer(gl.ARRAY_BUFFER, this.bL); gl.bufferData(gl.ARRAY_BUFFER, MAX_BRILLI * 16, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(0, 1);
     gl.bindVertexArray(null); this.sf = null;
   }
+  // Il disegno del controluce si compila solo quando serve.
+  preparaVetro() { if (this.pV) return; this.pV = programma(this.gl, VS_PIENO, LUCE_F, 'controluce'); this.sfondo = new Sfondo(this.gl); this.sfondo.scegli(this.nomeSfondo); }
   tinta(i, r, g, b, tipo) { this.tinte.set([r * 255, g * 255, b * 255, tipo * 255], i * 4); this.tinteNuove = true; }
   // Riceve il volume della simulazione. Gli array valgono solo durante la chiamata: ciò che serve dopo si copia.
   carica(r) {
@@ -84,7 +88,7 @@ export class Scena {
   }
   // Il muro si guarda di fronte, appena dall'alto: in su sullo schermo è verso z negativo.
   cameraMuro(w, h) {
-    const asp = w / h, tan = Math.tan(0.27), H = this.tela.clientHeight || h, [sopra, sotto] = this.margini, libero = Math.max(0.4, 1 - (sopra + sotto) / H), dir = norma([0, 1, -0.15]), dist = Math.max(0.092 / (tan * asp), 0.095 / (tan * libero)) / this.zoom;
+    const asp = w / h, tan = Math.tan(0.27), H = this.tela.clientHeight || h, [sopra, sotto] = this.margini, libero = Math.max(0.4, 1 - (sopra + sotto) / H), gx = this.vetro ? this.gira[0] : 0, gy = this.vetro ? this.gira[1] : 0, k = 0.149 + gy, dir = norma([Math.sin(gx) * Math.cos(k), Math.cos(gx) * Math.cos(k), -Math.sin(k)]), dist = Math.max(0.092 / (tan * asp), 0.095 / (tan * libero)) / this.zoom;
     const av = dir.map(x => -x), dx = norma(croce(av, [0, 0, -1])), su = croce(dx, av), o = dir.map((d, i) => [0, PIANO.y, 0.001][i] + d * dist); for (let i = 0; i < 3; i++) o[i] -= su[i] * (sotto - sopra) / H * tan * dist;
     return this.inquadra(o, av, dx, su, tan, asp);
   }
@@ -121,7 +125,7 @@ export class Scena {
     for (const [nome, M, velo, vc] of this.oggetti) { const g = this.solidi.prendi(nome); gl.bindVertexArray(g.vao); this.pO.usa({ uVP: c.VP, uOcchio: c.o, uM: M, uVelo: velo || [0, 0, 0, 0], uVeloC: vc || [0, 0, 0, 0] }); gl.drawArrays(gl.TRIANGLES, 0, g.n); }
     if (this.nBrilli) { gl.bindVertexArray(this.vaoL); this.pL.usa({ uVP: c.VP, uOcchio: c.o, uMin: c.campo[1] * 1.5 / h }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nBrilli); }
     gl.disable(gl.DEPTH_TEST); this.luce.scena(w, h); gl.bindVertexArray(this.vuoto); const v = this.vol;
-    this.pC.usa({ uOcchio: c.o, uDx: c.dx, uSu: c.su, uAv: c.av, uCampo: c.campo, uPx: [1 / w, 1 / h], uTempo: tempo, uIso: this.iso, uRic: this.ric, uPassi: 62, uCima: this.cima, uPieno: this.n ? 1 : 0, uCella: [LATO / v.vx, ALTO / v.vy, LATO / v.vz], uDens: { tex: v.d }, uCol: { tex: v.c }, uSf0: { tex: this.sf.a }, uSf1: { tex: this.sf.b }, uFA: this.A, uFB: this.B, uNF: this.nFili, uUno: 1, uPiatto: this.piatto ? 1 : 0, uPala: this.pala, uPalaOn: this.palaOn, uPasta: { tex: v.p }, uNato: { tex: v.g }, uStudio: { tex: this.studio }, uFm: Math.hypot(...c.o) * c.campo[1] * 1.3 / h, uFC: this.FC, uMuro: this.muro ? 1 : 0, uGoccia: this.goccia, uGocciaT: this.gocciaT });
-    this.luce.pieno(); this.luce.mostra(W, H, { forza: 0.10, soglia: 1.1, grana: Math.floor(tempo * 60) }, { uVign: 0.5 }); this.q.fine();
+    (this.vetro ? this.pV : this.pC).usa({ ...(this.vetro ? this.sfondo.dati(w / h) : {}), uDensa: this.vetro ? 560 : this.muro ? 1500 : 330, uSmalto: this.smalto, uOcchio: c.o, uDx: c.dx, uSu: c.su, uAv: c.av, uCampo: c.campo, uPx: [1 / w, 1 / h], uTempo: tempo, uIso: this.iso, uRic: this.ric, uPassi: 62, uCima: this.cima, uPieno: this.n ? 1 : 0, uCella: [LATO / v.vx, ALTO / v.vy, LATO / v.vz], uDens: { tex: v.d }, uCol: { tex: v.c }, uSf0: { tex: this.sf.a }, uSf1: { tex: this.sf.b }, uFA: this.A, uFB: this.B, uNF: this.nFili, uUno: 1, uPiatto: this.piatto ? 1 : 0, uPala: this.pala, uPalaOn: this.palaOn, uPasta: { tex: v.p }, uNato: { tex: v.g }, uStudio: { tex: this.studio }, uFm: Math.hypot(...c.o) * c.campo[1] * 1.3 / h, uFC: this.FC, uMuro: this.muro ? 1 : 0, uGoccia: this.goccia, uGocciaT: this.gocciaT });
+    this.luce.pieno(); this.luce.mostra(W, H, { forza: this.vetro ? 0.16 : 0.10, soglia: 1.1, grana: Math.floor(tempo * 60) }, { uVign: 0.5 }); this.q.fine();
   }
 }
