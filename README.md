@@ -4,9 +4,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Orpelli · 0.1.0
+### Orpelli · 0.1.1
 
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/orpelli/?v=0.1.0) del 26 dicembre 2026, origine `99a40c1`, gioco `f4c0089`. Si addobba un albero di Natale, lo si accende e gli si gira intorno. Giro completo riuscito con Chromium a 390×844, 844×390 e 1366×768 prima dell'invio. Da provare: telefoni veri, Safari, Firefox, somiglianza con un albero vero, comodità nello stendere le lucine, musica.
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/orpelli/?v=0.1.1) del 26 dicembre 2026, origine `6aa2ee6`, gioco `36e1280`. Si addobba un albero di Natale, lo si accende e gli si gira intorno. Giro completo riuscito con Chromium a 390×844, 844×390 e 1366×768 sulla 0.1.0; la 0.1.1 aggiunge solo i crediti nel menu. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/orpelli/?v=0.1.1), commit `4b89d91`, su richiesta del proprietario. Da provare: telefoni veri, Safari, Firefox, somiglianza con un albero vero, comodità nello stendere le lucine, musica.
 
 ### APEX GP 2 3.0.0
 
