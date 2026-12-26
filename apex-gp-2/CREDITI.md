@@ -27,6 +27,6 @@ three.js r170, licenza MIT: testo in `js/vendor/three-LICENSE.txt`.
 
 Sintetizzato nel browser con la Web Audio API.
 
-## Tracciati e rilievi
+## Città e tracciati
 
-Tracciati disegnati da Sala Zero osservando mappe pubbliche dei circuiti: riproducono la sequenza delle curve, non sono un rilievo. Colline, dislivelli e mare sono stimati.
+Porto Vecchio, Le Torri, Collina Alta e Tangenziale sono città inventate da Sala Zero: strade, dislivelli, palazzi, insegne e luci sono originali, senza mappe reali. Palazzi, lampioni, gallerie, pioggia e riflessi sono calcolati dal gioco, senza immagini esterne.

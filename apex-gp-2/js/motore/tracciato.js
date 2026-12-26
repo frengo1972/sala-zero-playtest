@@ -1,4 +1,4 @@
-// Sala Zero, motore 1.3.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// Sala Zero, motore 1.4.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 // Tracciato di un circuito da punti di controllo: campioni a passo costante, curvatura, vie di fuga, cordoli, traiettoria ideale, cartelli di frenata.
 // new Tracciato({ id, points: [[x, z], ...], width }, regole). Convenzioni: avanti = (-sin yaw, -cos yaw); d + a sinistra; k + a sinistra. Nato in PIEGA!, usato anche da APEX GP 2 e da circuito.js.
 import * as THREE from '../vendor/three.module.js';

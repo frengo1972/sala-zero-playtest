@@ -1,4 +1,4 @@
-// Sala Zero, motore 1.3.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// Sala Zero, motore 1.4.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 // Polvere, fumo e scintille: un solo disegno di punti. emetti(tipo, x, y, z, vx, vy, vz, quanti); passo(dt) a ogni fotogramma.
 import * as THREE from '../vendor/three.module.js';
 const TIPI = { polvere: { c: [.42, .35, .26], a: .34, r: .5, cresce: 2.6, vita: 1.5, g: -.6, att: 1.6 }, fumo: { c: [.62, .62, .64], a: .20, r: .35, cresce: 2.4, vita: 1.1, g: .5, att: 1.8 }, erba: { c: [.09, .12, .035], a: .8, r: .05, cresce: .1, vita: .8, g: -9, att: .5 }, scintille: { c: [16, 7, 1.8], a: 1, r: .035, cresce: 0, vita: .55, g: -9, att: .3 } };

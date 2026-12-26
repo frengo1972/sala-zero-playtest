@@ -1,4 +1,4 @@
-// Sala Zero, motore 1.3.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// Sala Zero, motore 1.4.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 // Resa fotografica per i giochi in three.js: luce HDR, cielo fotografico che illumina la scena, ombra che segue chi guida, ombre di contatto, bagliore, scia di velocità.
 // Nata in Creuza (js/scena.js) e resa generale. livello: 0 telefono, 1 medio, 2 alto.
 import * as THREE from '../vendor/three.module.js';

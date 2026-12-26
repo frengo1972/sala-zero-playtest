@@ -1,4 +1,4 @@
-// Sala Zero, motore 1.3.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// Sala Zero, motore 1.4.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 // Traiettoria consigliata disegnata sull'asfalto: verde si apre, gialla si chiude, rossa si frena. Nata in PIEGA!, usata anche da APEX GP 2.
 // passo({ T: Tracciato, C: Circuito, V: velocità giusta per campione, s, v, freno, acceso }) a ogni fotogramma; nascondi() quando si cambia pista.
 import * as THREE from '../vendor/three.module.js';
