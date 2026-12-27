@@ -6,12 +6,13 @@ import { scheda } from './progressi.js';
 import { pref } from './preferenze.js';
 
 const ESITI = { giusto: '', battitura: 'errore di battitura', posto: 'fuori posto', mancante: 'mancante', sbagliato: 'sbagliato' };
-const cronometro = c => { const t0 = performance.now(), i = setInterval(() => c.tempo(durata(Math.floor((performance.now() - t0) / 1000))), 250); c.tempo('0 s'); c.segnale.addEventListener('abort', () => clearInterval(i)); return () => { clearInterval(i); c.tempo(''); return (performance.now() - t0) / 1000; }; };
+const cronometro = (c, limite) => { const t0 = performance.now(), segna = () => { const s = Math.floor((performance.now() - t0) / 1000); c.tempo(limite ? `Restano ${durata(Math.max(0, limite - s))}` : durata(s)); }, i = setInterval(segna, 250); segna(); c.segnale.addEventListener('abort', () => clearInterval(i)); return () => { clearInterval(i); c.tempo(''); return (performance.now() - t0) / 1000; }; };
 
 async function memorizza(c, vista, titolo) {
-  const ferma = cronometro(c); c.fase(titolo || 'Memorizza');
-  await gesto(c.segnale, ok => { c.el.replaceChildren(vista, h('div', { class: 'basso' }, bottone('Ho memorizzato', ok, 'azione larga'))); c.el.scrollTop = 0; });
-  return ferma();
+  // con un tempo massimo il cronometro va all'indietro e a zero si passa da soli al richiamo
+  const limite = c.p.limite, ferma = cronometro(c, limite); c.fase(titolo || 'Memorizza'); let scade;
+  await gesto(c.segnale, ok => { if (limite) { scade = setTimeout(ok, limite * 1000); c.segnale.addEventListener('abort', () => clearTimeout(scade)); } c.el.replaceChildren(vista, h('div', { class: 'basso' }, bottone('Ho memorizzato', ok, 'azione larga'))); c.el.scrollTop = 0; });
+  clearTimeout(scade); return Math.min(ferma(), limite || Infinity);
 }
 function chiudi(giuste, esiti, tm, tr, extra = {}) {
   const k = R.conta(esiti), giusti = k.giusto + k.battitura / 2, n = giuste.length;
@@ -45,7 +46,7 @@ async function sequenza(c, parole, riordina) {
   return chiudi(parole, esiti, tm, tr, { ...gara(esiti, 20), dettagli: correzione(parole.map((p, i) => [i + 1, p, date[i], esiti[i]])) });
 }
 export const parole = c => sequenza(c, R.paroleDi(c.p.fascia, c.p.quante), c.p.riordina);
-export const domini = c => sequenza(c, R.elementiDi(c.p.dominio, c.p.quante), c.p.riordina);
+export const domini = c => sequenza(c, R.elementiDi(c.p.elenco || c.p.dominio, c.p.quante), c.p.riordina);
 
 // ---- Numeri ----
 export async function numeri(c) {

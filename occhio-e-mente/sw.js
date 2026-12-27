@@ -1,5 +1,5 @@
 // Uso senza rete: prima la rete, poi la copia. Il dominio è condiviso con gli altri giochi, quindi tocca solo le proprie copie.
-const PREFISSO = 'occhio-e-mente:' + new URL(self.registration.scope).pathname + ':', COPIA = PREFISSO + '0.1.0';
+const PREFISSO = 'occhio-e-mente:' + new URL(self.registration.scope).pathname + ':', COPIA = PREFISSO + '0.2.0';
 const FILE = ['./', 'app.webmanifest', 'css/stile.css', 'icone/icona.svg', 'icone/icona-192.png', 'pagine/dati-conto.html', 'testi/indice.json',
   ...['app', 'disegni', 'fonetica', 'grafici', 'lettura', 'memoria', 'metodo', 'parole', 'preferenze', 'progressi', 'regole', 'testi', 'ui', 'motore/conto', 'motore/salva'].map(f => `js/${f}.js`),
   ...['atkinson-hyperlegible', 'literata', 'lexend', 'opendyslexic'].flatMap(f => [400, 700].map(p => `font/${f}-latin-${p}-normal.woff2`))];

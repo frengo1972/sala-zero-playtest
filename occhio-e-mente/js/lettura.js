@@ -7,16 +7,16 @@ import { brano, altriBrani } from './testi.js';
 const centro = (...x) => h('div', { class: 'centro' }, x);
 
 export async function campo(c) {
-  const { distanza, tipo, ms, prove } = c.p; let giuste = 0; let risposta = 0;
+  const { distanza, tipo, ms, prove, quanti = 2 } = c.p; let giuste = 0; let risposta = 0;
   for (let k = 0; k < prove; k++) {
     c.avanti(k / prove); c.fase('Fissa il punto');
-    const [a, b] = R.lampoLaterale(tipo), punto = h('i', { class: 'punto' }), sx = h('span', {}, a), dx = h('span', {}, b), v = h('div', { class: 'laterale' }, punto);
+    const [a, b] = R.lampoLaterale(tipo, quanti), punto = h('i', { class: 'punto' }), sx = h('span', {}, a), dx = h('span', {}, b), v = h('div', { class: 'laterale' }, punto);
     c.el.replaceChildren(centro(v)); await attendi(800 + Math.random() * 500, c.segnale);
     sx.style.left = `max(1.6em, ${50 - distanza / 2}%)`; dx.style.left = `min(100% - 1.6em, ${50 + distanza / 2}%)`;
-    v.append(sx, dx); await attendi(ms, c.segnale); sx.textContent = dx.textContent = tipo === 'parole' ? '####' : '##'; await attendi(120, c.segnale); sx.remove(); dx.remove();
+    v.append(sx, dx); await attendi(ms, c.segnale); sx.textContent = dx.textContent = tipo === 'parole' ? '####' : '#'.repeat(quanti); await attendi(120, c.segnale); sx.remove(); dx.remove();
     c.fase('Che cosa hai visto?'); const r0 = performance.now(); let date;
     if (tipo === 'parole') date = await gesto(c.segnale, ok => { const r = ['', '']; const colonna = (g, i) => { const bb = R.simili(g, 4).map(w => bottone(w, () => { r[i] = w; bb.forEach(x => x.setAttribute('aria-pressed', String(x.textContent === w))); if (r[0] && r[1]) setTimeout(() => ok(r), 160); }, 'scelta')); return h('div', {}, h('b', {}, i ? 'A destra' : 'A sinistra'), bb); }; c.el.replaceChildren(centro(h('div', { class: 'lati' }, colonna(a, 0), colonna(b, 1)))); });
-    else date = await gesto(c.segnale, ok => { let s = ''; const q = [h('div', { class: 'scritto num' }), h('div', { class: 'scritto num' })], m = () => { q[0].textContent = s.slice(0, 2); q[1].textContent = s.slice(2); }; m(); c.el.replaceChildren(centro(h('div', { class: 'lati' }, h('div', {}, 'A sinistra', q[0]), h('div', {}, 'A destra', q[1]))), h('div', { class: 'basso' }, tastierino(tipo === 'cifre' ? [...'0123456789'] : R.LETTERE, { scrivi: x => { if (s.length < 4) { s += x; m(); if (s.length === 4) setTimeout(() => s.length === 4 && ok([s.slice(0, 2), s.slice(2)]), 260); } }, cancella: () => { s = s.slice(0, -1); m(); }, fine: () => ok([s.slice(0, 2), s.slice(2)]) }))); });
+    else date = await gesto(c.segnale, ok => { let s = ''; const q = [h('div', { class: 'scritto num' }), h('div', { class: 'scritto num' })], m = () => { q[0].textContent = s.slice(0, quanti); q[1].textContent = s.slice(quanti); }; m(); c.el.replaceChildren(centro(h('div', { class: 'lati' }, h('div', {}, 'A sinistra', q[0]), h('div', {}, 'A destra', q[1]))), h('div', { class: 'basso' }, tastierino(tipo === 'cifre' ? [...'0123456789'] : R.LETTERE, { scrivi: x => { if (s.length < quanti * 2) { s += x; m(); if (s.length === quanti * 2) setTimeout(() => s.length === quanti * 2 && ok([s.slice(0, quanti), s.slice(quanti)]), 260); } }, cancella: () => { s = s.slice(0, -1); m(); }, fine: () => ok([s.slice(0, quanti), s.slice(quanti)]) }))); });
     risposta += performance.now() - r0; const g = (date[0] === a) + (date[1] === b); giuste += g;
     c.fase(g === 2 ? 'Giusto' : 'Era questo'); c.el.replaceChildren(centro(h('div', { class: 'lati lampo', style: { '--n': 10 } }, h('span', {}, a), h('span', {}, b)))); await attendi(g === 2 ? 350 : 1100, c.segnale);
   }
@@ -39,11 +39,11 @@ export async function lampo(c) {
 }
 
 export async function schulte(c) {
-  const { lato, verso } = c.p, n = lato * lato, ordine = R.mescola(Array.from({ length: n }, (_, i) => i + 1)); let cerca = verso > 0 ? 1 : n, err = 0; const tempi = []; let t = performance.now(); const t0 = t;
+  const { lato, mescola, buono = 1.5 } = c.p, n = lato * lato, fila = R.ordineSchulte(n, c.p), ordine = R.mescola(Array.from({ length: n }, (_, i) => i + 1)); let cerca = fila[0], err = 0; const tempi = []; let t = performance.now(); const t0 = t;
   const i = setInterval(() => c.tempo(durata(Math.floor((performance.now() - t0) / 1000))), 250); c.segnale.addEventListener('abort', () => clearInterval(i)); c.fase(`Cerca il ${cerca}`);
-  await gesto(c.segnale, ok => c.el.replaceChildren(h('div', { class: 'schulte num', style: { 'grid-template-columns': `repeat(${lato}, 1fr)`, '--lato': lato } }, ordine.map((x, i) => h('button', { type: 'button', class: lato % 2 && i === (n - 1) / 2 ? 'mezzo' : '', onpointerdown: e => tocca(e.currentTarget, x), onclick: e => { if (!e.detail) tocca(e.currentTarget, x); } }, String(x))), lato % 2 ? null : h('i', { class: 'punto' })), (tocca.ok = ok, '')));
-  function tocca(b, x) { if (x !== cerca) { err++; b.classList.add('no'); setTimeout(() => b.classList.remove('no'), 220); return; } const a = performance.now(); tempi.push((a - t) / 1000); t = a; cerca += verso; c.avanti(tempi.length / n); if (tempi.length === n) tocca.ok(); else c.fase(`Cerca il ${cerca}`); }
-  clearInterval(i); c.tempo(''); const s = (performance.now() - t0) / 1000, per = s / n, resa = err <= 2 && per <= 1.5 ? 1 : per > 2.8 || err > n / 3 ? .4 : .75;
+  await gesto(c.segnale, ok => c.el.replaceChildren(h('div', { class: 'schulte num', style: { 'grid-template-columns': `repeat(${lato}, 1fr)`, '--lato': lato } }, ordine.map((x, i) => h('button', { type: 'button', class: lato % 2 && i === (n - 1) / 2 ? 'mezzo' : '', onpointerdown: e => tocca(e.currentTarget), onclick: e => { if (!e.detail) tocca(e.currentTarget); } }, String(x))), lato % 2 ? null : h('i', { class: 'punto' })), (tocca.ok = ok, '')));
+  function tocca(b) { const x = +b.textContent; if (x !== cerca) { err++; b.classList.add('no'); setTimeout(() => b.classList.remove('no'), 220); return; } const a = performance.now(); tempi.push((a - t) / 1000); t = a; cerca = fila[tempi.length]; c.avanti(tempi.length / n); if (tempi.length === n) return tocca.ok(); c.fase(`Cerca il ${cerca}`); if (mescola) { const nuovi = R.mescola(ordine); c.el.querySelectorAll('.schulte button').forEach((y, i) => { y.textContent = String(nuovi[i]); }); } }
+  clearInterval(i); c.tempo(''); const s = (performance.now() - t0) / 1000, per = s / n, resa = err <= 2 && per <= buono ? 1 : per > buono * 1.87 || err > n / 3 ? .4 : .75;
   return { resa, punti: Math.round(n / s * 600 * Math.max(.3, 1 - err / n)) / 10, tm: s, tr: 0, n, err, misure: [['Tempo', durata(s)], ['Per numero', (Math.round(per * 100) / 100).toLocaleString('it-IT') + ' s'], ['Tocchi sbagliati', err]] };
 }
 

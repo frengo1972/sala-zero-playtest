@@ -12,13 +12,13 @@ import * as T from './testi.js';
 import { grafico } from './grafici.js';
 import { conto } from './motore/conto.js';
 
-export const VERSIONE = '0.1.0';
+export const VERSIONE = '0.2.0';
 const { ESERCIZI: E } = R, GIOCA = { ...lv, ...mm, metodo }, $ = q => document.querySelector(q), pagina = $('#pagina'), prova = $('#prova');
 const ISTRUZIONI = {
   campo: ['Tieni lo sguardo sul punto al centro per tutto il tempo.', 'Due cose appaiono ai lati e spariscono subito.', 'Scrivi o tocca che cosa hai visto, prima a sinistra e poi a destra.'],
   fissita: ['Un punto si accende sopra ogni gruppo di parole.', 'Guarda il punto e cogli tutto il gruppo in un colpo d’occhio.', 'Alla fine rispondi alle domande: conta anche quanto hai capito.'],
   lampo: ['Guarda il centro. Il numero appare per un istante.', 'Scrivilo. Si passa da soli al successivo.'],
-  schulte: ['Tieni lo sguardo sul punto al centro e cerca i numeri con la coda dell’occhio.', 'Toccali in ordine, più in fretta che puoi.'],
+  schulte: ['Tieni lo sguardo sul punto al centro e cerca i numeri con la coda dell’occhio.', 'Toccali nell’ordine richiesto, più in fretta che puoi. In alto leggi sempre il prossimo.'],
   lettura: ['Leggi al tuo passo, senza correre.', 'Tocca «Ho finito di leggere» in fondo, poi rispondi alle domande.'],
   parole: ['Memorizza le parole nell’ordine in cui le vedi. Collega ogni parola alla successiva con un’immagine.', 'Quando sei pronto, ripetile in ordine.', 'Un piccolo errore di battitura costa mezzo punto.'],
   domini: ['Memorizza l’elenco nell’ordine in cui lo vedi.', 'Quando sei pronto, ripetilo in ordine.'],
@@ -58,7 +58,7 @@ function prepara(es) {
   const e = E[es]; if (!e) return vai('#/');
   const s = scelta[es] ??= {}, corpo = h('div', { class: 'preparazione ' + e.area });
   s.liv = P.livello(es);
-  const calcola = () => { const p = { ...R.parametri(es, s.liv) }; if (es === 'numeri') p.gruppo = s.gruppo || 2; if (es === 'domini') p.dominio = s.dominio && s.dominio !== 'caso' ? s.dominio : null; if (es === 'parole' || es === 'domini') p.riordina = s.modo ? s.modo === 'riordina' : s.liv <= 2; if (es === 'fissita' && s.parole) p.parole = s.parole; if (es === 'lettura') Object.assign(p, { min: T.LUNGHEZZE[s.minuti || 1][0], max: T.LUNGHEZZE[s.minuti || 1][1], gr: s.gr || '', testo: s.testo }); if (es === 'metodo') p.passo = s.passo || 'suoni'; if (es === 'carte' && pref.semi === 'italiani') p.quante = Math.min(40, p.quante); return p; };
+  const calcola = () => { const p = { ...R.parametri(es, s.liv) }; if (es === 'numeri') p.gruppo = s.gruppo || 2; if (es === 'domini') p.dominio = s.dominio && s.dominio !== 'caso' ? s.dominio : null; if (es === 'parole' || es === 'domini') p.riordina = s.modo ? s.modo === 'riordina' : s.liv <= 2; if (es === 'fissita' && s.parole) p.parole = s.parole; if (es === 'lettura') Object.assign(p, { min: T.LUNGHEZZE[s.minuti || 1][0], max: T.LUNGHEZZE[s.minuti || 1][1], gr: s.gr || '', testo: s.testo }); if (es === 'metodo') p.passo = s.passo || 'suoni'; return es === 'carte' ? R.perMazzo(p, pref.semi) : p; };
   const rifai = () => {
     const p = calcola(), passo = d => { s.liv = Math.min(e.max, Math.max(1, s.liv + d)); s.parole = null; rifai(); }, ultimo = P.proveDi(es).at(-1), m = P.migliore(es);
     corpo.replaceChildren(...[
@@ -78,7 +78,7 @@ function prepara(es) {
   };
   rifai(); mostra(testata(e.nome), corpo);
 }
-const velocita = (p, f) => { const o = h('output', { class: 'num' }, `${p.parole} parole al minuto`); return h('div', { class: 'campo' }, h('label', { for: 'vel' }, 'Velocità'), h('input', { id: 'vel', type: 'range', min: '100', max: '700', step: '10', value: String(p.parole), oninput: e => { o.textContent = `${e.target.value} parole al minuto`; }, onchange: e => f(+e.target.value) }), o); };
+const velocita = (p, f) => { const o = h('output', { class: 'num' }, `${p.parole} parole al minuto`); return h('div', { class: 'campo' }, h('label', { for: 'vel' }, 'Velocità'), h('input', { id: 'vel', type: 'range', min: '100', max: '800', step: '10', value: String(p.parole), oninput: e => { o.textContent = `${e.target.value} parole al minuto`; }, onchange: e => f(+e.target.value) }), o); };
 const tavolaSuoni = () => h('table', { class: 'suoni' }, h('tbody', {}, SUONI.map(([c, s, e]) => h('tr', {}, h('td', {}, c), h('td', {}, s), h('td', { class: 'tenue' }, e)))));
 
 // ---- Una prova ----
@@ -89,11 +89,12 @@ async function gioca(es, liv, p, opz = {}) {
   prova.replaceChildren(h('div', { class: 'sopra' }, h('button', { type: 'button', class: 'icona', 'aria-label': 'Interrompi la prova', onclick: () => esci() }, segno('x')), h('div', { style: { flex: 1, display: 'grid', gap: '.35rem' } }, fase, h('div', { class: 'avanti' }, barra)), tempo), el);
   navigator.wakeLock?.request('screen').then(w => { sveglia = w; if (a.signal.aborted) w.release(); }).catch(() => {});
   const c = { p, el, segnale: a.signal, avanti: q => { barra.style.width = Math.round(q * 100) + '%'; }, tempo: t => { tempo.textContent = t; }, fase: t => { fase.textContent = t; } };
-  if (es === 'domini' && !p.dominio) p.dominio = R.pesca(Object.keys(DOMINI), 1)[0];
+  if (es === 'carte') p = c.p = R.perMazzo(p, pref.semi);
+  if (es === 'domini') { const altri = R.mescola(Object.keys(DOMINI).filter(d => d !== p.dominio)); p.dominio ||= altri.pop(); p.elenco = [p.dominio, ...altri].slice(0, p.elenchi || 1); }
   try {
     const r = await GIOCA[es](c); if (a.signal.aborted) return; c.avanti(1);
     const { dettagli, misure, nota, conti, gara, ...dato } = r; for (const k of ['resa', 'tm', 'tr']) dato[k] = Math.round(dato[k] * 100) / 100;
-    if (es === 'domini') dato.d = p.dominio; if (es === 'parole' || es === 'domini') dato.gr = p.riordina ? 'riordina' : 'scrivi';
+    if (es === 'domini') dato.d = p.elenco.join(', '); if (es === 'parole' || es === 'domini') dato.gr = p.riordina ? 'riordina' : 'scrivi';
     const reg = P.registra({ es, liv: e.max > 1 ? liv : 0, ...dato, ...opz.segni }); esito(c, es, liv, p, r, reg, opz);
   } catch (x) { if (x instanceof Interrotta || a.signal.aborted) return; console.error(x); esci(); avviso(x.message === 'testi' ? 'Testi non raggiungibili. Collegati alla rete e riprova.' : 'La prova si è interrotta per un errore. Riprova.'); }
   finally { sveglia?.release().catch(() => {}); }
@@ -106,11 +107,11 @@ function esito(c, es, liv, p, r, reg, opz) {
   c.fase(e.nome); c.tempo(''); const altro = serie?.coda.length;
   c.el.replaceChildren(h('div', { class: 'esito' }, h('div', { style: { display: 'grid', gap: '.4rem' } }, h('h1', { tabindex: '-1' }, titolo), h('p', {}, h('b', { class: 'num' }, numero(r.punti)), ` ${e.unita}. `, cambio), parti.length ? h('p', { class: 'tenue' }, 'Errori: ' + parti.join(', ') + '.') : null, r.gara != null ? h('p', { class: 'tenue' }, `Con la regola delle gare valgono ${r.gara} punti su ${r.n}.`) : null, r.nota ? h('p', {}, r.nota) : null, reg.salvata ? null : h('p', {}, 'Il telefono non ha salvato la prova: la memoria del browser è piena o bloccata.')),
     h('dl', { class: 'misure' }, m.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', { class: 'num' }, String(b))))), r.dettagli),
-    h('div', { class: 'basso', style: { 'margin-top': 'auto' } }, serie ? bottone(altro ? `Avanti: ${E[serie.coda[0].es].nome}` : 'Concludi', () => prossima(r), 'azione larga') : [bottone('Ancora', () => { const l = reg.dopo; scelta[es] && (scelta[es].testo = null); gioca(es, l === reg.prima ? liv : l, l === reg.prima ? { ...p, testo: null, ...(es === 'domini' && scelta.domini?.dominio == null ? { dominio: null } : {}) } : { ...R.parametri(es, l), ...tieni(es, p, l) }); }, 'azione larga'), bottone('Torna agli esercizi', () => { esci(); vai('#/'); }, 'piatta')]));
+    h('div', { class: 'basso', style: { 'margin-top': 'auto' } }, serie ? bottone(altro ? `Avanti: ${E[serie.coda[0].es].nome}` : 'Concludi', () => prossima(r), 'azione larga') : [bottone('Ancora', () => { const l = reg.dopo; scelta[es] && (scelta[es].testo = null); gioca(es, l === reg.prima ? liv : l, l === reg.prima ? { ...p, testo: null, ...(es === 'domini' && (scelta.domini?.dominio || 'caso') === 'caso' ? { dominio: null } : {}) } : { ...R.parametri(es, l), ...tieni(es, p, l) }); }, 'azione larga'), bottone('Torna agli esercizi', () => { esci(); vai('#/'); }, 'piatta')]));
   c.el.scrollTop = 0; c.el.querySelector('h1').focus({ preventScroll: true });
   if (serie) serie.ultimo = { es, liv, resa: r.resa };
 }
-const tieni = (es, p, l) => es === 'numeri' ? { gruppo: p.gruppo } : es === 'domini' ? { dominio: p.dominio, riordina: p.riordina } : es === 'parole' ? { riordina: scelta.parole?.modo ? p.riordina : l <= 2 } : {};
+const tieni = (es, p, l) => es === 'numeri' ? { gruppo: p.gruppo } : es === 'domini' ? { dominio: scelta.domini?.dominio && scelta.domini.dominio !== 'caso' ? p.dominio : null, riordina: p.riordina } : es === 'parole' ? { riordina: scelta.parole?.modo ? p.riordina : l <= 2 } : {};
 
 // ---- Serie: prova iniziale e allenamento del giorno ----
 function avviaSerie(tipo) {
@@ -215,7 +216,7 @@ async function paginaConto() {
 const info = () => mostra(testata('Metodo, fonti e crediti', '#/preferenze'), h('div', { class: 'info' },
   h('h2', {}, 'Che cosa aspettarsi'), h('p', {}, 'La velocità di lettura cresce un poco con la pratica, ma oltre un certo punto la comprensione cala. Per questo il gioco conta la velocità solo insieme alle risposte giuste. ', h('a', { href: 'https://www.psychologicalscience.org/publications/speed_reading.html', target: '_blank', rel: 'noopener' }, 'Sintesi degli studi')), h('p', {}, 'Le tabelle di Schulte allenano l’attenzione. Non ci sono prove solide che rendano più veloce la lettura.'),
   h('h2', {}, 'Conversione fonetica'), h('p', {}, 'Conta il suono, non la lettera. Le vocali e la H non valgono nulla, una doppia vale una cifra. «Scatola» comincia con 07, perché la C è dura; «sci» vale 0.'), tavolaSuoni(),
-  h('h2', {}, 'Punteggi'), h('p', {}, 'Memoria: elementi giusti al minuto. Il tempo di richiamo pesa un quarto di quello di memorizzazione. Lettura: parole al minuto per la quota di risposte giuste. Due prove buone di fila alzano il livello, due cattive lo abbassano.'),
+  h('h2', {}, 'Punteggi'), h('p', {}, 'Memoria: elementi giusti al minuto. Il tempo di richiamo pesa un quarto di quello di memorizzazione. Lettura: parole al minuto per la quota di risposte giuste. Due prove buone di fila alzano il livello, due cattive lo abbassano. Nei livelli più alti di parole, elenchi, numeri, carte e tabelle il tempo per memorizzare è limitato.'),
   h('h2', {}, 'Testi'), h('p', {}, 'I classici sono di pubblico dominio e vengono da ', h('a', { href: 'https://it.wikisource.org/', target: '_blank', rel: 'noopener' }, 'Wikisource'), ', con licenza CC BY-SA 4.0 per la trascrizione. I testi di oggi vengono da ', h('a', { href: 'https://it.wikipedia.org/', target: '_blank', rel: 'noopener' }, 'Wikipedia'), ', con licenza ', h('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/deed.it', target: '_blank', rel: 'noopener' }, 'CC BY-SA 4.0'), ', e da ', h('a', { href: 'https://it.wikinews.org/', target: '_blank', rel: 'noopener' }, 'Wikinotizie'), ', con licenza ', h('a', { href: 'https://creativecommons.org/licenses/by/4.0/deed.it', target: '_blank', rel: 'noopener' }, 'CC BY 4.0'), '. Sono estratti, senza note né immagini: ogni brano rimanda alla versione esatta da cui viene, con l’elenco dei suoi autori.'),
   h('h2', {}, 'Caratteri e disegni'), h('p', {}, 'Atkinson Hyperlegible, Literata, Lexend e OpenDyslexic: licenza SIL Open Font. Disegni di Phosphor Icons: licenza MIT.'), h('p', { class: 'tenue' }, `Occhio e Mente ${VERSIONE}, Sala Zero. `, h('a', { href: 'pagine/dati-conto.html' }, 'Dati e privacy'))));
 

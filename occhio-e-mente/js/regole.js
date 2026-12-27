@@ -8,51 +8,58 @@ export const pesca = (v, n) => mescola(v).slice(0, n);
 const stringi = (x, a, b) => Math.min(b, Math.max(a, x));
 
 export const ESERCIZI = {
-  campo: { area: 'lv', nome: 'Campo visivo', segno: 'arrows-out-line-horizontal', max: 24, cosa: 'Fissa il punto al centro e cogli che cosa appare ai lati.', unita: '% di larghezza' },
-  fissita: { area: 'lv', nome: 'Punti di fissità', segno: 'path', max: 24, cosa: 'Leggi una riga con 4, 3, 2 e 1 sguardi.', unita: 'parole al minuto, comprese' },
+  campo: { area: 'lv', nome: 'Campo visivo', segno: 'arrows-out-line-horizontal', max: 36, cosa: 'Fissa il punto al centro e cogli che cosa appare ai lati.', unita: '% di larghezza' },
+  fissita: { area: 'lv', nome: 'Punti di fissità', segno: 'path', max: 36, cosa: 'Leggi una riga con 4, 3, 2 e 1 sguardi.', unita: 'parole al minuto, comprese' },
   lampo: { area: 'lv', nome: 'Numeri lampo', segno: 'lightning', max: 30, cosa: 'Leggi un numero che appare per un istante.', unita: 'punti' },
-  schulte: { area: 'lv', nome: 'Tabella di Schulte', segno: 'grid-nine', max: 10, cosa: 'Tocca i numeri in ordine, con lo sguardo al centro.', unita: 'numeri al minuto' },
+  schulte: { area: 'lv', nome: 'Tabella di Schulte', segno: 'grid-nine', max: 24, cosa: 'Tocca i numeri in ordine, con lo sguardo al centro.', unita: 'numeri al minuto' },
   lettura: { area: 'lv', nome: 'Lettura con verifica', segno: 'book-open-text', max: 1, cosa: 'Leggi un brano al tuo passo e rispondi alle domande.', unita: 'parole al minuto, comprese' },
-  parole: { area: 'm', nome: 'Parole', segno: 'text-aa', max: 20, cosa: 'Sequenze di parole, da concrete e corte ad astratte e lunghe.', unita: 'elementi al minuto' },
-  domini: { area: 'm', nome: 'Domini', segno: 'globe-hemisphere-west', max: 19, cosa: 'Città, alberi, animali e altri elenchi da ripetere in ordine.', unita: 'elementi al minuto' },
-  numeri: { area: 'm', nome: 'Numeri', segno: 'hash', max: 24, cosa: 'Da 6 a 100 cifre, a gruppi.', unita: 'cifre al minuto' },
-  carte: { area: 'm', nome: 'Carte', segno: 'cards', max: 16, cosa: 'Da 5 carte al mazzo intero.', unita: 'carte al minuto' },
-  tabelle: { area: 'm', nome: 'Tabelle', segno: 'grid-four', max: 24, cosa: 'Celle piene e vuote, poi numeri e oggetti, fino a 10×10.', unita: 'celle al minuto' },
+  parole: { area: 'm', nome: 'Parole', segno: 'text-aa', max: 28, cosa: 'Sequenze di parole, da concrete e corte ad astratte e lunghe.', unita: 'elementi al minuto' },
+  domini: { area: 'm', nome: 'Domini', segno: 'globe-hemisphere-west', max: 27, cosa: 'Città, alberi, animali e altri elenchi da ripetere in ordine.', unita: 'elementi al minuto' },
+  numeri: { area: 'm', nome: 'Numeri', segno: 'hash', max: 32, cosa: 'Da 6 a 200 cifre, poi contro il tempo.', unita: 'cifre al minuto' },
+  carte: { area: 'm', nome: 'Carte', segno: 'cards', max: 22, cosa: 'Da 5 carte al mazzo intero, poi contro il tempo.', unita: 'carte al minuto' },
+  tabelle: { area: 'm', nome: 'Tabelle', segno: 'grid-four', max: 36, cosa: 'Celle piene e vuote, poi numeri e oggetti, fino a 10×10.', unita: 'celle al minuto' },
   metodo: { area: 'm', nome: 'Scuola del metodo', segno: 'graduation-cap', max: 1, cosa: 'Suoni, cifre e il tuo schedario da 00 a 99.', unita: 'risposte giuste al minuto' },
 };
 
 // ---- Livelli ----
 export const NOMI_FASCE = ['Concrete e corte', 'Concrete e lunghe', 'Miste', 'Astratte e corte', 'Astratte e lunghe'];
 const CONTI = [5, 10, 20, 40];
+// Livelli in cima, aggiunti dopo i primi: quelli di prima non cambiano, così i progressi salvati restano validi.
+const PAROLE_ALTE = [[2, 60], [4, 60], [2, 80], [4, 80], [2, 100, 600], [4, 80, 480], [2, 120, 600], [4, 80, 300]]; // fascia, quante, secondi
+const NUMERI_ALTI = [[100, 180], [100, 150], [100, 120], [120, 120], [140, 120], [160, 120], [180, 120], [200, 120]]; // cifre, secondi
+const CARTE_ALTE = [240, 180, 150, 120, 90, 60], DOMINI_ALTI = [[50, 2], [60, 2], [70, 2], [80, 3], [90, 3], [100, 3], [100, 3, 900], [100, 3, 600]]; // quanti, elenchi, secondi
+const TABELLE_ALTE = { posti: [[50], [50, 120], [50, 90], [50, 60]], numeri: [[45], [60], [80], [100]], oggetti: [[45], [60], [80], [100]] };
 export const TIPI_TABELLA = { posti: 'Solo celle piene o vuote', numeri: 'Numeri', oggetti: 'Oggetti' };
 export function parametri(es, liv) {
   const e = ESERCIZI[es], l = stringi(liv, 1, e.max), i = l - 1;
   switch (es) {
     // ogni tre livelli la distanza cresce; a parità di distanza cambia il contenuto
-    case 'campo': { const g = Math.floor(i / 3); return { distanza: 30 + g * 9, tipo: ['cifre', 'lettere', 'parole'][i % 3], ms: Math.round(300 - g * 22), prove: 10 }; }
-    case 'fissita': { const punti = 4 - Math.floor(i / 6), k = i % 6; return { punti, parole: [170, 210, 250, 280][4 - punti] + k * [20, 25, 30, 35][4 - punti], colonna: punti === 1 ? 14 + k * 2 : 0 }; }
+    case 'campo': if (i >= 24) return { distanza: 93, tipo: ['cifre', 'lettere', 'parole'][i % 3], quanti: 3, ms: [130, 110, 95, 80][Math.floor(i / 3) - 8], prove: 10 }; else { const g = Math.floor(i / 3); return { distanza: 30 + g * 9, tipo: ['cifre', 'lettere', 'parole'][i % 3], ms: Math.round(300 - g * 22), prove: 10 }; }
+    case 'fissita': { if (i >= 24) return { punti: 1, parole: 455 + (i - 23) * 20, colonna: 24 + i - 23 }; const punti = 4 - Math.floor(i / 6), k = i % 6; return { punti, parole: [170, 210, 250, 280][4 - punti] + k * [20, 25, 30, 35][4 - punti], colonna: punti === 1 ? 14 + k * 2 : 0 }; }
     // un livello accorcia il tempo, il successivo aggiunge una cifra
     case 'lampo': { const passi = [1000, 600]; const cifre = 3 + Math.floor(i / 2); return { cifre, ms: Math.max(100, Math.round(passi[i % 2] * Math.pow(0.93, Math.floor(i / 2)))), prove: 8 }; }
-    case 'schulte': return { lato: 3 + (i % 5), verso: i < 5 ? 1 : -1 };
-    case 'parole': return { fascia: Math.floor(i / 4), quante: CONTI[i % 4] };
-    case 'domini': return { quante: Math.min(40, 5 + i * 2) };
-    case 'numeri': return { cifre: i < 8 ? 6 + i * 2 : Math.min(100, 20 + (i - 7) * 5), gruppo: 2 };
-    case 'carte': return { quante: i < 15 ? 5 + i * 3 : 52 };
-    case 'tabelle': { const lato = 3 + Math.floor(i / 3), tipo = ['posti', 'numeri', 'oggetti'][i % 3]; const piene = tipo === 'posti' ? Math.round(lato * lato * 0.42) : Math.round(lato * lato * (lato < 5 ? 0.4 : 0.3)); return { lato, tipo, piene }; }
+    // in cima: la tabella 8×8, poi i due estremi alternati (1, 25, 2, 24...), poi i numeri che cambiano posto a ogni tocco
+    case 'schulte': if (i >= 12) return { lato: 5 + i % 4, verso: 1, alterna: i < 16 || i >= 20, mescola: i >= 16, buono: i < 16 ? 2.2 : i < 20 ? 2.5 : 3 }; if (i >= 10) return { lato: 8, verso: i === 10 ? 1 : -1, buono: 1.8 }; return { lato: 3 + (i % 5), verso: i < 5 ? 1 : -1 };
+    case 'parole': if (i >= 20) { const [fascia, quante, limite] = PAROLE_ALTE[i - 20]; return { fascia, quante, limite }; } return { fascia: Math.floor(i / 4), quante: CONTI[i % 4] };
+    case 'domini': if (i >= 19) { const [quante, elenchi, limite] = DOMINI_ALTI[i - 19]; return { quante, elenchi, limite }; } return { quante: Math.min(40, 5 + i * 2) };
+    case 'numeri': if (i >= 24) return { cifre: NUMERI_ALTI[i - 24][0], limite: NUMERI_ALTI[i - 24][1], gruppo: 2 }; return { cifre: i < 8 ? 6 + i * 2 : Math.min(100, 20 + (i - 7) * 5), gruppo: 2 };
+    case 'carte': if (i >= 16) return { quante: 52, limite: CARTE_ALTE[i - 16] }; return { quante: i < 15 ? 5 + i * 3 : 52 };
+    case 'tabelle': { const lato = 3 + Math.floor(i / 3), tipo = ['posti', 'numeri', 'oggetti'][i % 3]; if (i >= 24) { const [piene, limite] = TABELLE_ALTE[tipo][lato - 11]; return { lato: 10, tipo, piene, limite }; } const piene = tipo === 'posti' ? Math.round(lato * lato * 0.42) : Math.round(lato * lato * (lato < 5 ? 0.4 : 0.3)); return { lato, tipo, piene }; }
     default: return {};
   }
 }
+const tempo = s => s >= 120 && s % 60 === 0 ? `${s / 60} minuti` : `${s} secondi`, entro = p => p.limite ? `, da memorizzare in ${tempo(p.limite)}` : '';
 export function descrivi(es, p) {
   switch (es) {
-    case 'campo': return `${{ cifre: 'Cifre', lettere: 'Lettere', parole: 'Parole' }[p.tipo]} al ${p.distanza}% della larghezza, per ${p.ms} ms`;
+    case 'campo': return `${p.quanti === 3 && p.tipo !== 'parole' ? { cifre: 'Tre cifre', lettere: 'Tre lettere' }[p.tipo] : { cifre: 'Cifre', lettere: 'Lettere', parole: 'Parole' }[p.tipo]} al ${p.distanza}% della larghezza, per ${p.ms} ms`;
     case 'fissita': return `${p.punti} ${p.punti === 1 ? 'punto' : 'punti'} per riga, ${p.parole} parole al minuto`;
     case 'lampo': return `${p.cifre} cifre per ${p.ms < 1000 ? p.ms + ' ms' : '1 secondo'}`;
-    case 'schulte': return `${p.lato}×${p.lato}, ${p.verso > 0 ? 'dal più piccolo al più grande' : 'dal più grande al più piccolo'}`;
-    case 'parole': return `${p.quante} parole. ${NOMI_FASCE[p.fascia]}`;
-    case 'domini': return `${p.quante} elementi${p.dominio ? '. ' + p.dominio : ''}`;
-    case 'numeri': return `${p.cifre} cifre a gruppi di ${p.gruppo}`;
-    case 'carte': return `${p.quante} carte`;
-    case 'tabelle': return `${p.lato}×${p.lato}, ${p.piene} celle piene. ${TIPI_TABELLA[p.tipo]}`;
+    case 'schulte': return `${p.lato}×${p.lato}, ${p.alterna ? 'un numero dal basso e uno dall’alto: 1, ' + p.lato ** 2 + ', 2, ' + (p.lato ** 2 - 1) : p.verso > 0 ? 'dal più piccolo al più grande' : 'dal più grande al più piccolo'}${p.mescola ? '. I numeri cambiano posto a ogni tocco' : ''}`;
+    case 'parole': return `${p.quante} parole${entro(p)}. ${NOMI_FASCE[p.fascia]}`;
+    case 'domini': return `${p.quante} elementi${p.elenchi ? ` da ${p.elenchi} elenchi mescolati` : ''}${entro(p)}${p.dominio && !p.elenchi ? '. ' + p.dominio : ''}`;
+    case 'numeri': return `${p.cifre} cifre a gruppi di ${p.gruppo}${entro(p)}`;
+    case 'carte': return `${p.quante} carte${entro(p)}`;
+    case 'tabelle': return `${p.lato}×${p.lato}, ${p.piene} celle piene${entro(p)}. ${TIPI_TABELLA[p.tipo]}`;
     default: return '';
   }
 }
@@ -62,11 +69,16 @@ export function paroleDi(fascia, n) {
   const F = FASCE, gruppi = [[F.concrete], [F.concreteLunghe], [F.concrete, F.concreteLunghe, F.astratte], [F.astratte], [F.astratteLunghe]][fascia];
   return pesca(gruppi.flatMap(g => pesca(g, Math.ceil(n / gruppi.length))), n);
 }
-export const elementiDi = (dominio, n) => pesca(DOMINI[dominio], n);
+// Più elenchi si mescolano tra loro; una parola che sta in due elenchi, come «rame», compare una volta sola.
+export const elementiDi = (elenchi, n) => pesca([...new Set([].concat(elenchi).flatMap(d => DOMINI[d]))], n);
+// Ordine della tabella di Schulte.
+export const ordineSchulte = (n, { verso, alterna }) => Array.from({ length: n }, (_, i) => alterna ? (i % 2 ? n - (i - 1) / 2 : 1 + i / 2) : verso > 0 ? i + 1 : n - i);
 export const cifreCasuali = n => Array.from({ length: n }, () => caso(0, 9)).join('');
 export const gruppi = (s, n) => s.match(new RegExp(`.{1,${n}}`, 'g')) || [];
 export const SEMI = { francesi: ['picche', 'cuori', 'fiori', 'quadri'], italiani: ['spade', 'coppe', 'bastoni', 'denari'] };
 export function mazzo(tipo) { const n = tipo === 'italiani' ? 10 : 13; return SEMI[tipo].flatMap((_, s) => Array.from({ length: n }, (_, v) => s * 100 + v + 1)); }
+// Il mazzo italiano ha 40 carte: anche il tempo massimo si accorcia in proporzione.
+export const perMazzo = (p, tipo) => { const n = tipo === 'italiani' ? 40 : 52; return p.quante <= n ? p : { ...p, quante: n, ...(p.limite && { limite: Math.round(p.limite * n / p.quante) }) }; };
 export const nomeValore = (c, tipo) => { const v = c % 100; return tipo === 'italiani' ? (v < 8 ? String(v) : ['F', 'C', 'R'][v - 8]) : v === 1 ? 'A' : v < 11 ? String(v) : ['J', 'Q', 'K'][v - 11]; };
 // Ogni carta ha un numero dello schedario: seme 1-4 come prima cifra, valore come seconda (il 10 vale 0). Figure in 5, 6, 7.
 export const numeroCarta = (c, tipo) => { const s = Math.floor(c / 100) + 1, v = c % 100, prima = tipo === 'italiani' ? 8 : 11; return v >= prima ? `${5 + v - prima}${s}` : `${s}${v % 10}`; };
@@ -77,9 +89,9 @@ export function tabella({ lato, tipo, piene }) {
   return celle;
 }
 export const LETTERE = [...'BCDFHLMNRS'];
-export function lampoLaterale(tipo) {
+export function lampoLaterale(tipo, quanti = 2) {
   if (tipo === 'parole') { const s = pesca(BREVI, 2); return s; }
-  const uno = () => tipo === 'cifre' ? String(caso(10, 99)) : pesca(LETTERE, 2).join('');
+  const uno = () => tipo === 'cifre' ? String(caso(10 ** (quanti - 1), 10 ** quanti - 1)) : pesca(LETTERE, quanti).join('');
   return [uno(), uno()];
 }
 export function simili(parola, n) { // alternative che somigliano: stessa iniziale o stessa finale
