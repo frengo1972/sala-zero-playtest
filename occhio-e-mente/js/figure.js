@@ -8,7 +8,7 @@ const SCENE = `una pietra rotonda coperta di muschio
 una sedia di legno rossa
 uno zaino da montagna stracolmo
 un inalatore che soffia una nuvoletta
-uno schermidore mascherato che traccia un segno a zigzag
+uno spadaccino con mascherina, baffetti e capelli neri
 una sella di cuoio lucida
 due soci in giacca si stringono la mano
 un sacco di iuta pieno di patate
