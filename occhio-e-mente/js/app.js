@@ -12,7 +12,7 @@ import * as T from './testi.js';
 import { grafico } from './grafici.js';
 import { conto } from './motore/conto.js';
 
-export const VERSIONE = '0.2.0';
+export const VERSIONE = '0.2.1';
 const { ESERCIZI: E } = R, GIOCA = { ...lv, ...mm, metodo }, $ = q => document.querySelector(q), pagina = $('#pagina'), prova = $('#prova');
 const ISTRUZIONI = {
   campo: ['Tieni lo sguardo sul punto al centro per tutto il tempo.', 'Due cose appaiono ai lati e spariscono subito.', 'Scrivi o tocca che cosa hai visto, prima a sinistra e poi a destra.'],
@@ -30,8 +30,11 @@ const ISTRUZIONI = {
 let serie = null, abort = null;
 
 // ---- Conto Sala Zero ----
+// Nel catalogo pubblico il conto resta spento finché la registrazione non è provata e l'informativa non è riletta:
+// per accenderlo basta togliere questa riga e gli usi di CONTO. Senza conto non parte nessuna richiesta.
+const CONTO = !location.pathname.startsWith('/sala-zero/');
 let statoConto = 'fuori';
-const cz = conto({ url: 'https://tgmwoabfbucvmbqtjilh.supabase.co', chiave: 'sb_publishable_aAWdgTZFYd6tsCqR0H8gtQ_XlDUm7Ez', gioco: 'occhio-e-mente' + (location.pathname.includes('playtest') ? '-playtest' : ''), libreria: 'js/vendor/supabase.js', leggi: P.daSalvare, unisci: P.unisci, stato: s => { statoConto = s; document.dispatchEvent(new Event('conto')); } });
+const cz = !CONTO ? { utente: null, cambiato() {}, avvia: async () => null } : conto({ url: 'https://tgmwoabfbucvmbqtjilh.supabase.co', chiave: 'sb_publishable_aAWdgTZFYd6tsCqR0H8gtQ_XlDUm7Ez', gioco: 'occhio-e-mente' + (location.pathname.includes('playtest') ? '-playtest' : ''), libreria: 'js/vendor/supabase.js', leggi: P.daSalvare, unisci: P.unisci, stato: s => { statoConto = s; document.dispatchEvent(new Event('conto')); } });
 P.quandoCambia(cz.cambiato);
 
 // ---- Pagine ----
@@ -132,7 +135,7 @@ function progressi(es) {
   mostra(h('h1', {}, 'Progressi'), v.length ? h('p', {}, `${numero(v.length)} ${v.length === 1 ? 'prova' : 'prove'} in ${giorni} ${giorni === 1 ? 'giorno' : 'giorni'}.`) : h('p', {}, 'Qui compaiono le tue prove. Comincia da un esercizio.'),
     h('div', { class: 'aree', style: { 'grid-template-columns': '1fr' } }, ['lv', 'm'].map(k => { const c = Object.entries(E).filter(([es, e]) => e.area === k && P.proveDi(es).length); return c.length ? h('section', { class: 'area ' + k }, h('h2', {}, k === 'lv' ? 'Lettura veloce' : 'Memoria'), c.map(([es, e]) => { const m = P.migliore(es); return h('a', { class: 'voce', href: '#/progressi/' + es }, segno(e.segno), h('b', {}, e.nome), h('small', {}, m ? `Record ${numero(m.punti)} ${e.unita}` : 'Ancora nessun record'), h('span', { class: 'liv num' }, e.max > 1 ? `Livello ${P.livello(es)}` : '')); })) : null; })),
     deboli.length ? h('section', { class: 'm giorno' }, h('h2', {}, 'Da ripassare'), h('p', { class: 'tenue' }, 'I numeri dello schedario che sbagli più spesso.'), h('div', { class: 'schede' }, deboli.map(d => h('button', { type: 'button', onclick: () => vai('#/schedario') }, h('b', { class: 'num' }, d.k), P.scheda(d.k)))), bottone('Ripassa adesso', () => { gioca('metodo', 1, { passo: 'schede' }); })) : null,
-    h('section', { class: 'giorno' }, h('h2', {}, 'Copia dei progressi'), h('p', { class: 'tenue' }, 'Salva un file per tenerlo al sicuro o per passare a un altro telefono. Caricarlo unisce le prove, senza cancellare quelle che hai.'), h('div', { class: 'fila' }, bottone('Salva il file', esporta, 'piatta'), bottone('Carica un file', importa, 'piatta')), h('a', { href: '#/conto' }, cz.utente ? 'Gestisci il conto Sala Zero' : 'Ritrova i progressi su ogni dispositivo con il conto Sala Zero')));
+    h('section', { class: 'giorno' }, h('h2', {}, 'Copia dei progressi'), h('p', { class: 'tenue' }, 'Salva un file per tenerlo al sicuro o per passare a un altro telefono. Caricarlo unisce le prove, senza cancellare quelle che hai.'), h('div', { class: 'fila' }, bottone('Salva il file', esporta, 'piatta'), bottone('Carica un file', importa, 'piatta')), CONTO && h('a', { href: '#/conto' }, cz.utente ? 'Gestisci il conto Sala Zero' : 'Ritrova i progressi su ogni dispositivo con il conto Sala Zero')));
 }
 function progressiDi(es) {
   const e = E[es], tutte = P.proveDi(es), gruppi = [...new Set(tutte.map(p => p.gr).filter(Boolean))], nomi = { oggi: 'Italiano di oggi', classico: 'Classici', miei: 'I miei testi', riordina: 'Riordinate', scrivi: 'Scritte', ...Object.fromEntries(Object.entries(PASSI).map(([k, v]) => [k, v[0]])) }, corpo = h('div', { class: 'preparazione ' + e.area }); let gr = gruppi.length > 1 ? tutte.at(-1).gr : null;
@@ -185,7 +188,7 @@ function preferenze() {
     scelte('Righe già lette, nei punti di fissità', [[true, 'Coperte'], [false, 'Visibili']], pref.copri, v => metti('copri', v)),
     scelte('Punteggio di memoria', [[false, 'Elementi giusti'], [true, 'Regola delle gare']], pref.gara, v => metti('gara', v)), h('p', { class: 'tenue' }, 'Regola delle gare: su una riga di 40 cifre, 20 parole o un mazzo, un errore dimezza i punti e due li azzerano.'),
     h('div', { class: 'fila' }, bottone('Torna alle preferenze di partenza', () => fermo(() => { P.dati.pref = {}; P.scrivi(false); applica(); }), 'piatta')),
-    h('section', { class: 'giorno' }, h('h2', {}, 'Dati'), h('a', { href: '#/conto' }, 'Conto Sala Zero'), h('a', { href: '#/info' }, 'Metodo, fonti e crediti'), bottone('Cancella tutti i progressi', () => { if (confirm(`Cancellare tutte le prove, i livelli e i record${cz.utente ? ', anche dal conto Sala Zero' : ''}? Non si può annullare. Lo schedario resta.`)) { P.azzera(); avviso('Progressi cancellati.'); } }, 'piatta pericolo')));
+    h('section', { class: 'giorno' }, h('h2', {}, 'Dati'), CONTO && h('a', { href: '#/conto' }, 'Conto Sala Zero'), h('a', { href: '#/info' }, 'Metodo, fonti e crediti'), bottone('Cancella tutti i progressi', () => { if (confirm(`Cancellare tutte le prove, i livelli e i record${cz.utente ? ', anche dal conto Sala Zero' : ''}? Non si può annullare. Lo schedario resta.`)) { P.azzera(); avviso('Progressi cancellati.'); } }, 'piatta pericolo')));
 }
 
 // ---- Conto ----
@@ -218,10 +221,10 @@ const info = () => mostra(testata('Metodo, fonti e crediti', '#/preferenze'), h(
   h('h2', {}, 'Conversione fonetica'), h('p', {}, 'Conta il suono, non la lettera. Le vocali e la H non valgono nulla, una doppia vale una cifra. «Scatola» comincia con 07, perché la C è dura; «sci» vale 0.'), tavolaSuoni(),
   h('h2', {}, 'Punteggi'), h('p', {}, 'Memoria: elementi giusti al minuto. Il tempo di richiamo pesa un quarto di quello di memorizzazione. Lettura: parole al minuto per la quota di risposte giuste. Due prove buone di fila alzano il livello, due cattive lo abbassano. Nei livelli più alti di parole, elenchi, numeri, carte e tabelle il tempo per memorizzare è limitato.'),
   h('h2', {}, 'Testi'), h('p', {}, 'I classici sono di pubblico dominio e vengono da ', h('a', { href: 'https://it.wikisource.org/', target: '_blank', rel: 'noopener' }, 'Wikisource'), ', con licenza CC BY-SA 4.0 per la trascrizione. I testi di oggi vengono da ', h('a', { href: 'https://it.wikipedia.org/', target: '_blank', rel: 'noopener' }, 'Wikipedia'), ', con licenza ', h('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/deed.it', target: '_blank', rel: 'noopener' }, 'CC BY-SA 4.0'), ', e da ', h('a', { href: 'https://it.wikinews.org/', target: '_blank', rel: 'noopener' }, 'Wikinotizie'), ', con licenza ', h('a', { href: 'https://creativecommons.org/licenses/by/4.0/deed.it', target: '_blank', rel: 'noopener' }, 'CC BY 4.0'), '. Sono estratti, senza note né immagini: ogni brano rimanda alla versione esatta da cui viene, con l’elenco dei suoi autori.'),
-  h('h2', {}, 'Caratteri e disegni'), h('p', {}, 'Atkinson Hyperlegible, Literata, Lexend e OpenDyslexic: licenza SIL Open Font. Disegni di Phosphor Icons: licenza MIT.'), h('p', { class: 'tenue' }, `Occhio e Mente ${VERSIONE}, Sala Zero. `, h('a', { href: 'pagine/dati-conto.html' }, 'Dati e privacy'))));
+  h('h2', {}, 'Caratteri e disegni'), h('p', {}, 'Atkinson Hyperlegible, Literata, Lexend e OpenDyslexic: licenza SIL Open Font. Disegni di Phosphor Icons: licenza MIT.'), h('p', { class: 'tenue' }, `Occhio e Mente ${VERSIONE}, Sala Zero. `, CONTO ? h('a', { href: 'pagine/dati-conto.html' }, 'Dati e privacy') : 'Prove, preferenze e testi restano su questo dispositivo.')));
 
 // ---- Indirizzi ----
-const PAGINE = { '': casa, es: prepara, progressi, schedario, testi, preferenze, conto: paginaConto, info }, BARRA = [['', 'Esercizi', 'target'], ['progressi', 'Progressi', 'chart-line-up'], ['preferenze', 'Preferenze', 'text-aa']];
+const PAGINE = { '': casa, es: prepara, progressi, schedario, testi, preferenze, ...(CONTO && { conto: paginaConto }), info }, BARRA = [['', 'Esercizi', 'target'], ['progressi', 'Progressi', 'chart-line-up'], ['preferenze', 'Preferenze', 'text-aa']];
 function disegna() {
   const [, a = '', b] = location.hash.split('/'), casella = ['conto', 'info'].includes(a) ? 'preferenze' : a === 'progressi' || a === 'preferenze' ? a : '';
   $('#barra').replaceChildren(...BARRA.map(([k, n, s]) => h('a', { href: '#/' + k, 'aria-current': k === casella ? 'page' : null }, segno(s), n))); (PAGINE[a] || casa)(b);
