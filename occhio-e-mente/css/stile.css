@@ -206,6 +206,47 @@ th { color: var(--tenue); font-weight: 400; }
 .suoni td, .suoni th { text-align: left; }
 .suoni td:first-child { font-size: 1.3rem; font-weight: 700; color: var(--acc); }
 
+/* Schedario con i disegni */
+.guida { display: grid; place-items: center; text-align: center; text-decoration: none; }
+a.azione { display: grid; place-items: center; text-decoration: none; }
+.figura { display: block; width: var(--fig, 84px); aspect-ratio: 1; border-radius: 10px; background: #fff no-repeat; background-size: 500% 500%; flex: none; }
+.figura.grande { --fig: min(46vw, 180px); }
+.immagine { display: grid; justify-items: center; align-content: start; gap: .3rem; text-align: center; min-width: 0; line-height: 1.2; }
+.immagine b { overflow-wrap: anywhere; }
+.immagine small, .immagine .tenue { color: var(--tenue); font-size: .85rem; }
+.immagine.grande { --fig: min(46vw, 180px); gap: .5rem; }
+.immagine.grande b { font-size: 1.35rem; }
+.immagine.grande .tenue { font-size: 1rem; max-width: 18rem; }
+.schede button b.num, .chi b { color: var(--acc); }
+.schede .immagine b { color: var(--testo); }
+.schede button:has(.carta) { align-items: center; }
+.schede:not(.con) .immagine { justify-items: start; text-align: left; }
+.schede.con { grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); }
+.schede.con button { flex-direction: column; align-items: center; gap: .35rem; padding: .6rem .4rem; }
+.seme { display: grid; gap: .7rem; }
+.chi { display: grid; justify-items: center; gap: .25rem; }
+.chi .carta { width: 44px; font-size: 1.1rem; }
+.chi .carta svg { width: 1.1rem; height: 1.1rem; }
+.chi.grande .carta { width: 104px; font-size: 2.4rem; border-radius: 12px; }
+.chi.grande .carta svg { width: 2.4rem; height: 2.4rem; }
+.righe-carte { display: grid; gap: .5rem; }
+.riga-carta { display: grid; grid-template-columns: 48px repeat(3, minmax(0, 1fr)); gap: .4rem; align-items: center; }
+.riga-carta button { border: 0; border-radius: 8px; background: var(--piano); padding: .45rem .3rem; min-height: 60px; height: 100%; --fig: min(100%, 92px); display: grid; justify-items: center; align-content: start; }
+.riga-carta .immagine { width: 100%; font-size: .95rem; }
+.terna { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; width: 100%; --fig: min(100%, 130px); }
+.terna .immagine { --fig: min(100%, 130px); }
+.terna .immagine.grande b { font-size: 1.1rem; }
+.terna .immagine.grande .tenue { font-size: .88rem; }
+.centrato { display: grid; justify-items: center; }
+.carta-studio { min-height: 24rem; display: grid; align-content: start; gap: 1.4rem; }
+.retro { display: grid; justify-items: center; gap: .8rem; text-align: center; }
+.sotto > * { flex: 1; }
+.scheda-aperta { width: min(100% - 1.6rem, 30rem); max-height: calc(100dvh - 1.6rem); overflow: auto; border: 0; border-radius: 14px; padding: 1rem 1.2rem 1.4rem; background: var(--fondo); color: var(--testo); }
+.scheda-aperta::backdrop { background: rgb(0 0 0 / .5); }
+.carte.terne { grid-template-columns: repeat(3, minmax(0, 1fr)) .3rem repeat(3, minmax(0, 1fr)); }
+.carte.terne .carta:nth-child(6n+4) { grid-column: 5; }
+.info ol { margin: 0; padding-left: 1.3rem; display: grid; gap: .4rem; }
+
 /* Preferenze */
 .sfondi { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.2rem, 1fr)); gap: .5rem; }
 .sfondo { min-height: 62px; border: 1.5px solid var(--riga); border-radius: 10px; padding: .5rem .7rem; text-align: left; display: flex; align-items: end; font-size: .92rem; position: relative; }

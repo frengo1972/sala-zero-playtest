@@ -18,7 +18,7 @@ export const ESERCIZI = {
   numeri: { area: 'm', nome: 'Numeri', segno: 'hash', max: 32, cosa: 'Da 6 a 200 cifre, poi contro il tempo.', unita: 'cifre al minuto' },
   carte: { area: 'm', nome: 'Carte', segno: 'cards', max: 22, cosa: 'Da 5 carte al mazzo intero, poi contro il tempo.', unita: 'carte al minuto' },
   tabelle: { area: 'm', nome: 'Tabelle', segno: 'grid-four', max: 36, cosa: 'Celle piene e vuote, poi numeri e oggetti, fino a 10×10.', unita: 'celle al minuto' },
-  metodo: { area: 'm', nome: 'Scuola del metodo', segno: 'graduation-cap', max: 1, cosa: 'Suoni, cifre e il tuo schedario da 00 a 99.', unita: 'risposte giuste al minuto' },
+  metodo: { area: 'm', nome: 'Scuola del metodo', segno: 'graduation-cap', max: 1, cosa: 'Suoni, cifre, schedario da 00 a 99 e carte.', unita: 'risposte giuste al minuto' },
 };
 
 // ---- Livelli ----
@@ -75,7 +75,7 @@ export const elementiDi = (elenchi, n) => pesca([...new Set([].concat(elenchi).f
 export const ordineSchulte = (n, { verso, alterna }) => Array.from({ length: n }, (_, i) => alterna ? (i % 2 ? n - (i - 1) / 2 : 1 + i / 2) : verso > 0 ? i + 1 : n - i);
 export const cifreCasuali = n => Array.from({ length: n }, () => caso(0, 9)).join('');
 export const gruppi = (s, n) => s.match(new RegExp(`.{1,${n}}`, 'g')) || [];
-export const SEMI = { francesi: ['picche', 'cuori', 'fiori', 'quadri'], italiani: ['spade', 'coppe', 'bastoni', 'denari'] };
+export const SEMI = { francesi: ['cuori', 'quadri', 'fiori', 'picche'], italiani: ['coppe', 'denari', 'bastoni', 'spade'] };
 export function mazzo(tipo) { const n = tipo === 'italiani' ? 10 : 13; return SEMI[tipo].flatMap((_, s) => Array.from({ length: n }, (_, v) => s * 100 + v + 1)); }
 // Il mazzo italiano ha 40 carte: anche il tempo massimo si accorcia in proporzione.
 export const perMazzo = (p, tipo) => { const n = tipo === 'italiani' ? 40 : 52; return p.quante <= n ? p : { ...p, quante: n, ...(p.limite && { limite: Math.round(p.limite * n / p.quante) }) }; };

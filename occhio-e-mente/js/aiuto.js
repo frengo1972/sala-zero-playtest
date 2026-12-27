@@ -1,0 +1,75 @@
+// Aiuto: per ogni esercizio lo scopo, lo svolgimento, il metodo, un esempio e la misura.
+export const AIUTO = {
+  campo: {
+    scopo: 'Vedere più parole con un solo sguardo, senza muovere gli occhi.',
+    come: ['Tieni lo sguardo sul punto al centro per tutto il tempo.', 'Due cose appaiono ai lati e spariscono subito.', 'Scrivi o tocca che cosa hai visto, prima a sinistra e poi a destra.'],
+    metodo: ['Rilassa lo sguardo, come quando guardi un paesaggio.', 'Non cercare di leggere una lettera alla volta. Cogli la forma intera.', 'Se sbagli spesso un lato, dedica più attenzione a quel lato.'],
+    misura: 'Conta quante cose riconosci. Salendo di livello aumenta la distanza dal centro e diminuisce il tempo.',
+  },
+  fissita: {
+    scopo: 'Leggere una riga con meno soste degli occhi: da quattro punti fino a uno solo.',
+    come: ['Un punto si accende sopra ogni gruppo di parole.', 'Guarda il punto e cogli tutto il gruppo in un colpo d’occhio.', 'Alla fine rispondi alle domande: conta anche quanto hai capito.'],
+    metodo: ['Segui il ritmo dei punti e non tornare indietro.', 'Guarda il punto, non la prima parola del gruppo.', 'Quando capisci almeno tre quarti del testo, prova un punto in meno o una velocità più alta.'],
+    misura: 'Il punteggio unisce velocità e risposte giuste. Correre senza capire non fa salire.',
+  },
+  lampo: {
+    scopo: 'Riconoscere numeri sempre più lunghi in sempre meno tempo.',
+    come: ['Guarda il centro. Il numero appare per un istante.', 'Scrivilo. Si passa da soli al successivo.'],
+    metodo: ['Dividi il numero in gruppi di due o tre cifre.', 'Non ripetere le cifre a voce. Conserva l’immagine del numero e poi leggila.'],
+    esempio: '407 218 si coglie meglio di 407218: sono due gruppi, non sei cifre.',
+    misura: 'Conta quanti numeri scrivi giusti. Salendo di livello aumentano le cifre e diminuisce il tempo.',
+  },
+  schulte: {
+    scopo: 'Allenare l’attenzione e la visione ai lati del punto che guardi.',
+    come: ['Tieni lo sguardo sul punto al centro e cerca i numeri con la coda dell’occhio.', 'Toccali nell’ordine richiesto, più in fretta che puoi. In alto leggi sempre il prossimo.'],
+    metodo: ['Prima di cominciare guarda la tabella intera per un momento.', 'Mentre tocchi un numero, cerca già il successivo.', 'Se perdi il punto, torna al centro e riparti.'],
+    misura: 'Conta il tempo per completare la tabella. Gli errori lo peggiorano.',
+  },
+  lettura: {
+    scopo: 'Misurare quanto leggi in fretta quando capisci davvero.',
+    come: ['Leggi al tuo passo, senza correre.', 'Tocca «Ho finito di leggere» in fondo, poi rispondi alle domande.'],
+    metodo: ['Prima di leggere guarda il titolo e chiediti di che cosa parlerà il testo.', 'Leggi per gruppi di parole e non tornare indietro senza motivo.', 'Rallenta nei punti difficili. Un buon lettore cambia velocità.'],
+    misura: 'Parole al minuto per la quota di risposte giuste.',
+  },
+  parole: {
+    scopo: 'Ricordare una sequenza di parole nell’ordine esatto, dalle più concrete alle più astratte.',
+    come: ['Memorizza le parole nell’ordine in cui le vedi. Collega ogni parola alla successiva con un’immagine.', 'Quando sei pronto, ripetile in ordine.', 'Un piccolo errore di battitura costa mezzo punto.'],
+    metodo: ['Trasforma ogni parola in un’immagine grande, buffa e in movimento.', 'Unisci la prima parola alla seconda, la seconda alla terza e così via.', 'Per una parola astratta usa un oggetto che la ricorda: per «giustizia» una bilancia.', 'Per gli elenchi lunghi usa un percorso che conosci, come le stanze di casa. Metti due o tre immagini in ogni stanza.'],
+    esempio: 'Cane, ombrello, pizza: un cane apre un ombrello, e dall’ombrello piovono pizze.',
+    misura: 'Contano le parole giuste, il tempo per memorizzare e, meno, il tempo per ripetere.',
+  },
+  domini: {
+    scopo: 'Ricordare in ordine un elenco di cose simili, come alberi, città o materiali.',
+    come: ['Memorizza l’elenco nell’ordine in cui lo vedi.', 'Quando sei pronto, ripetilo in ordine.'],
+    metodo: ['Le cose simili si confondono. Cerca in ognuna il dettaglio che la distingue.', 'Se il nome non ti dà un’immagine, usa una parola dal suono simile.', 'Collega le immagini in una storia, oppure mettile lungo un percorso che conosci.'],
+    esempio: 'Abete, pioppo, salice: un abete di Natale abbraccia un pioppo altissimo, che si asciuga le lacrime con i rami del salice.',
+    misura: 'Contano gli elementi giusti, il tempo per memorizzare e, meno, il tempo per ripetere.',
+  },
+  numeri: {
+    scopo: 'Ricordare numeri lunghi, trasformando le cifre in immagini.',
+    come: ['Trasforma ogni coppia di cifre in una parola del tuo schedario e collega le parole in una storia.', 'Quando sei pronto, scrivi le cifre.'],
+    metodo: ['Ogni cifra ha un suono. Due suoni formano una parola, e ogni parola ha la sua immagine.', 'Studia lo schedario a gruppi di dieci, finché l’immagine arriva subito.', 'Collega le immagini nell’ordine dei numeri.', 'Quando ripeti, ripercorri la storia e leggi le cifre dai suoni.'],
+    figure: ['14', '92', '71'], esempio: '14 92 71 diventa torre, pane, gatto: dalla torre cade un pane, e un gatto lo prende al volo.',
+    misura: 'Contano le cifre giuste, il tempo per memorizzare e, meno, il tempo per ripetere.',
+  },
+  carte: {
+    scopo: 'Ricordare l’ordine delle carte, fino al mazzo intero.',
+    come: ['Trasforma ogni carta nella sua immagine e collega le immagini in una storia.', 'Quando sei pronto, rimetti le carte in ordine.'],
+    metodo: ['Il seme dà la prima cifra: cuori 1, quadri 2, fiori 3, picche 4. Il valore dà la seconda, e il 10 vale 0.', 'Nelle figure l’ordine cambia: J 5, Q 6, K 7, e poi la cifra del seme.', 'Una immagine per carta: è il modo più semplice. Usa le stesse parole dello schedario dei numeri.', 'Soggetto, azione, oggetto: ogni carta ha tre parole. La prima carta dà chi agisce, la seconda che cosa fa, la terza con che cosa.', 'Così tre carte diventano una sola scena, e un mazzo intero diventa 17 scene e una carta.'],
+    terna: ['14', '27', '31'], esempio: '4 di cuori, 7 di quadri, asso di fiori: 14, 27, 31. Un toro spinge sott’acqua una moto.',
+    misura: 'Contano le carte al posto giusto, il tempo per memorizzare e, meno, il tempo per ripetere.',
+  },
+  tabelle: {
+    scopo: 'Ricordare dove si trovano le cose, e non solo quali sono.',
+    come: ['Memorizza quali celle sono piene e che cosa contengono.', 'Quando sei pronto, ricostruisci la tabella.'],
+    metodo: ['Cerca prima la forma che disegnano le celle piene: una scala, una croce, una lettera.', 'Dividi le tabelle grandi in quattro parti e memorizzane una alla volta.', 'Leggi gli oggetti riga per riga, come una storia. Per i numeri usa lo schedario.'],
+    misura: 'Contano le celle giuste e il tempo. Una cella riempita per errore toglie un punto.',
+  },
+  metodo: {
+    scopo: 'Imparare a trasformare numeri e carte in immagini, senza pensarci.',
+    come: ['Prima impara i dieci suoni, poi passa alle parole e infine allo schedario.'],
+    metodo: ['Conta il suono, non la lettera. Le vocali e la H non valgono nulla, una doppia vale una cifra.', 'Studia prima le schede nella pagina «Schedario», poche al giorno.', 'Poi mettiti alla prova qui. Tornano più spesso quelle che sbagli.', 'Se una proposta non ti dice niente, cambiala: l’immagine che inventi tu resta di più.'],
+    esempio: 'Torre: T vale 1, R vale 4, quindi 14.',
+    misura: 'Conta quante risposte giuste dai in un minuto.',
+  },
+};

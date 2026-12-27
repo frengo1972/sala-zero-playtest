@@ -2,7 +2,8 @@
 import { h, segno, oggetto, bottone, gesto, tastierino, durata } from './ui.js';
 import { OGGETTI } from './parole.js';
 import * as R from './regole.js';
-import { scheda } from './progressi.js';
+import { scheda, schedaCarta } from './progressi.js';
+import { RUOLI } from './figure.js';
 import { pref } from './preferenze.js';
 
 const ESITI = { giusto: '', battitura: 'errore di battitura', posto: 'fuori posto', mancante: 'mancante', sbagliato: 'sbagliato' };
@@ -73,12 +74,13 @@ const ITALIANI = { spade: 'M118 16h20l10 24v112h32v24h-40v56h-24v-56H76v-24h32V4
 export function segnoSeme(nome) { if (DISEGNO[nome]) return segno(DISEGNO[nome], nome); const s = segno('spade', nome); s.firstChild.setAttribute('d', ITALIANI[nome]); s.firstChild.setAttribute('fill-rule', 'evenodd'); return s; }
 const nomeSeme = (x, tipo) => R.SEMI[tipo][Math.floor(x / 100)];
 const TINTE = { spade: '#1f5fa8', coppe: '#b3261e', bastoni: '#2c7038', denari: '#96660a' };
-const carta = (x, tipo, el = 'div', p = {}) => { const s = nomeSeme(x, tipo), e = h(el, { ...p, class: 'carta' + (ROSSI.includes(s) ? ' rossa' : '') + (p.class || '') }, R.nomeValore(x, tipo), segnoSeme(s)); if (TINTE[s]) e.style.color = TINTE[s]; return e; };
+export const nomeCarta = (x, tipo) => { const v = x % 100, f = tipo === 'italiani' ? ['fante', 'cavallo', 're'][v - 8] : ['jack', 'donna', 're'][v - 11]; return `${f || (v === 1 ? 'asso' : v)} di ${nomeSeme(x, tipo)}`; };
+export const carta = (x, tipo, el = 'div', p = {}) => { const s = nomeSeme(x, tipo), e = h(el, { ...p, class: 'carta' + (ROSSI.includes(s) ? ' rossa' : '') + (p.class || '') }, R.nomeValore(x, tipo), segnoSeme(s)); if (TINTE[s]) e.style.color = TINTE[s]; return e; };
 export async function carte(c) {
   const tipo = pref.semi, tutte = R.mazzo(tipo), giuste = R.pesca(tutte, Math.min(c.p.quante, tutte.length));
-  const tm = await memorizza(c, h('div', { class: 'carte' }, giuste.map(x => carta(x, tipo)))), date = Array(giuste.length).fill(null), ferma = cronometro(c); let qui = 0, seme = 0; c.fase('Rimetti le carte in ordine');
+  const tm = await memorizza(c, h('div', { class: 'carte' + (pref.metodoCarte === 'tre' ? ' terne' : '') }, giuste.map(x => carta(x, tipo)))), date = Array(giuste.length).fill(null), ferma = cronometro(c); let qui = 0, seme = 0; c.fase('Rimetti le carte in ordine');
   await gesto(c.segnale, ok => {
-    const posti = h('div', { class: 'carte', style: { flex: 1, 'align-content': 'start' } }), semi = h('div', { class: 'semi' }), valori = h('div', { class: 'valori' }), perSeme = tutte.length / 4;
+    const posti = h('div', { class: 'carte' + (pref.metodoCarte === 'tre' ? ' terne' : ''), style: { flex: 1, 'align-content': 'start' } }), semi = h('div', { class: 'semi' }), valori = h('div', { class: 'valori' }), perSeme = tutte.length / 4;
     const mostra = () => {
       posti.replaceChildren(...date.map((x, i) => { const p = { type: 'button', onclick: () => { qui = i; date[i] = null; mostra(); }, 'aria-label': `Posto ${i + 1}` }; return x == null ? h('button', { ...p, class: 'carta vuota' + (i === qui ? ' qui' : '') }, String(i + 1)) : carta(x, tipo, 'button', { ...p, class: i === qui ? ' qui' : '' }); }));
       posti.children[qui]?.scrollIntoView({ block: 'nearest' });
@@ -87,9 +89,9 @@ export async function carte(c) {
     };
     c.el.replaceChildren(posti, h('div', { class: 'basso' }, semi, valori, bottone('Ho finito', ok, 'azione larga'))); mostra();
   });
-  const tr = ferma(), esiti = R.confronta(giuste, date), nome = x => `${R.nomeValore(x, tipo)} di ${nomeSeme(x, tipo)}`, sb = [], gi = [];
+  const tr = ferma(), esiti = R.confronta(giuste, date), nome = x => nomeCarta(x, tipo), sb = [], gi = [];
   giuste.forEach((x, i) => (esiti[i] === 'giusto' ? gi : sb).push(R.numeroCarta(x, tipo)));
-  return chiudi(giuste, esiti, tm, tr, { ...gara(esiti, 52), sb, gi, dettagli: correzione(giuste.map((x, i) => { const k = R.numeroCarta(x, tipo); return [i + 1, nome(x), date[i] == null ? '' : nome(date[i]), esiti[i], `${k} ${scheda(k)}`]; })) });
+  return chiudi(giuste, esiti, tm, tr, { ...gara(esiti, 52), sb, gi, dettagli: correzione(giuste.map((x, i) => { const k = R.numeroCarta(x, tipo); return [i + 1, nome(x), date[i] == null ? '' : nome(date[i]), esiti[i], `${k} ${pref.metodoCarte === 'tre' ? schedaCarta(k, RUOLI[i % 3][0]) : scheda(k)}`]; })) });
 }
 
 // ---- Tabelle ----

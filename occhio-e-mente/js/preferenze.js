@@ -2,7 +2,7 @@
 import { dati, scrivi } from './progressi.js';
 export const CARATTERI = { atkinson: ['Atkinson', 'Molto leggibile', 'Atkinson, system-ui, sans-serif'], literata: ['Literata', 'Da libro, con le grazie', 'Literata, Georgia, serif'], lexend: ['Lexend', 'Largo e arioso', 'Lexend, system-ui, sans-serif'], dyslexic: ['OpenDyslexic', 'Per chi è dislessico', 'OpenDyslexic, sans-serif'], sistema: ['Di sistema', 'Quello del tuo telefono', 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'] };
 export const SFONDI = { auto: ['Automatico', null], chiaro: ['Chiaro', '#f2f5f7'], bianco: ['Bianco', '#ffffff'], carta: ['Carta', '#f7efdc'], verde: ['Salvia', '#dfeadd'], azzurro: ['Cielo', '#dfeaf4'], rosa: ['Cipria', '#f6e6e4'], grigio: ['Pietra', '#d5d9dc'], notte: ['Notte', '#17202e'], nero: ['Nero', '#000000'] };
-export const BASE = { carattere: 'atkinson', sfondo: 'auto', colore: '#e8e2f2', corpo: 20, interlinea: 1.6, gara: false, semi: 'francesi', copri: true };
+export const BASE = { carattere: 'atkinson', sfondo: 'auto', colore: '#e8e2f2', corpo: 20, interlinea: 1.6, gara: false, semi: 'francesi', copri: true, figure: true, metodoCarte: 'una' };
 export const pref = new Proxy({}, { get: (_, k) => dati.pref[k] ?? BASE[k] });
 
 const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), esa = v => '#' + v.map(x => Math.round(x).toString(16).padStart(2, '0')).join('');

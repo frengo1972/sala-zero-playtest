@@ -31,12 +31,12 @@ export function inCifre(testo) {
 
 // Schedario di partenza da 00 a 99: parole concrete, facili da vedere.
 export const SCHEDARIO = `sasso sedia zaino asma zero sella socio sacco zuffa zuppa
-tazza dado tana tuma torre tela doccia tacco tufo topo
+tazza dado tana duomo torre tela doccia tacco tufo topo
 naso nido nonna gnomo nero anello noce anca nave nube
 mazza moto mano mummia muro mela micio mago muffa mappa
 rosa rete rana ramo orrore rullo riccio riga rovo rapa
-lazo lato luna lama lira lillà luce lago lava lupo
-gesso gita cena gemma cera gelo ceci cieco ceffo cibo
+lazo letto luna lama lira lillà luce lago lava lupo
+gesso aceto cena gemma cera gelo ceci cieco ceffo cibo
 gazza gatto cane gomma carro gallo cuccia cuoco caffè cubo
 fossa foto fune fumo faro foglia foce fuoco fava fibbia
 pesce piede pane puma pera palla pece pacco baffo pipa`.split(/\s+/);

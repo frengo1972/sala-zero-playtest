@@ -3,7 +3,9 @@ import { h, segno, bottone, scelte, avviso, numero, giorno, durata, Interrotta }
 import * as R from './regole.js';
 import * as P from './progressi.js';
 import { applica, metti, pref, CARATTERI, SFONDI, tavolozza } from './preferenze.js';
-import { SUONI, inCifre } from './fonetica.js';
+import { SUONI } from './fonetica.js';
+import { AIUTO } from './aiuto.js';
+import * as S from './studio.js';
 import { DOMINI } from './parole.js';
 import * as lv from './lettura.js';
 import * as mm from './memoria.js';
@@ -12,21 +14,8 @@ import * as T from './testi.js';
 import { grafico } from './grafici.js';
 import { conto } from './motore/conto.js';
 
-export const VERSIONE = '0.2.2';
+export const VERSIONE = '0.3.0';
 const { ESERCIZI: E } = R, GIOCA = { ...lv, ...mm, metodo }, $ = q => document.querySelector(q), pagina = $('#pagina'), prova = $('#prova');
-const ISTRUZIONI = {
-  campo: ['Tieni lo sguardo sul punto al centro per tutto il tempo.', 'Due cose appaiono ai lati e spariscono subito.', 'Scrivi o tocca che cosa hai visto, prima a sinistra e poi a destra.'],
-  fissita: ['Un punto si accende sopra ogni gruppo di parole.', 'Guarda il punto e cogli tutto il gruppo in un colpo d’occhio.', 'Alla fine rispondi alle domande: conta anche quanto hai capito.'],
-  lampo: ['Guarda il centro. Il numero appare per un istante.', 'Scrivilo. Si passa da soli al successivo.'],
-  schulte: ['Tieni lo sguardo sul punto al centro e cerca i numeri con la coda dell’occhio.', 'Toccali nell’ordine richiesto, più in fretta che puoi. In alto leggi sempre il prossimo.'],
-  lettura: ['Leggi al tuo passo, senza correre.', 'Tocca «Ho finito di leggere» in fondo, poi rispondi alle domande.'],
-  parole: ['Memorizza le parole nell’ordine in cui le vedi. Collega ogni parola alla successiva con un’immagine.', 'Quando sei pronto, ripetile in ordine.', 'Un piccolo errore di battitura costa mezzo punto.'],
-  domini: ['Memorizza l’elenco nell’ordine in cui lo vedi.', 'Quando sei pronto, ripetilo in ordine.'],
-  numeri: ['Trasforma ogni coppia di cifre in una parola del tuo schedario e collega le parole in una storia.', 'Quando sei pronto, scrivi le cifre.'],
-  carte: ['Ogni carta ha un numero dello schedario. Il seme dà la prima cifra, il valore la seconda.', 'Quando sei pronto, rimetti le carte in ordine.'],
-  tabelle: ['Memorizza quali celle sono piene e che cosa contengono.', 'Quando sei pronto, ricostruisci la tabella.'],
-  metodo: ['Prima impara i dieci suoni, poi passa alle parole e infine allo schedario.'],
-};
 let serie = null, abort = null;
 
 // ---- Conto Sala Zero ----
@@ -38,7 +27,7 @@ const cz = !CONTO ? { utente: null, cambiato() {}, avvia: async () => null } : c
 P.quandoCambia(cz.cambiato);
 
 // ---- Pagine ----
-const testata = (t, su = '#/') => h('header', { class: 'testata' }, h('a', { class: 'icona', href: su, 'aria-label': 'Indietro' }, segno('arrow-left')), h('h1', {}, t));
+const testata = (t, su = '#/', altro) => h('header', { class: 'testata' }, h('a', { class: 'icona', href: su, 'aria-label': 'Indietro' }, segno('arrow-left')), h('h1', {}, t), altro);
 const mostra = (...x) => { pagina.className = 'stretta'; pagina.replaceChildren(...x.flat(9).filter(Boolean)); };
 const vai = h => { if (location.hash === h) disegna(); else location.hash = h; };
 const marchio = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 54 20'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = '<g fill="var(--lv)"><circle cx="4" cy="10" r="3"/><circle cx="14" cy="10" r="4"/><circle cx="26" cy="10" r="5.5"/></g><circle cx="43" cy="10" r="9" fill="var(--m)"/>'; return h('div', { class: 'marchio' }, s, 'Occhio e Mente'); };
@@ -51,6 +40,7 @@ function casa() {
   mostra(marchio(), h('div', { class: 'testa-casa' }, h('h1', { style: { font: 'inherit' } }, frase),
     prime ? h('section', { class: 'giorno' }, h('p', {}, 'Una prova iniziale di circa 10 minuti fissa il tuo punto di partenza e i livelli. Puoi anche saltarla e scegliere un esercizio qui sotto.'), bottone('Fai la prova iniziale', () => avviaSerie('iniziale')))
       : h('section', { class: 'giorno' }, h('h2', {}, giornata.length >= 3 ? 'Allenamento di oggi completato' : 'Allenamento di oggi'), h('ol', {}, a.map(es => h('li', { class: E[es].area }, segno(E[es].segno), h('b', {}, es === 'metodo' ? 'Ripasso dello schedario' : E[es].nome), h('span', { class: 'tenue num' }, E[es].max > 1 ? `Livello ${P.livello(es)}` : '')))), bottone(giornata.length >= 3 ? 'Fanne un altro' : 'Comincia, circa 10 minuti', () => avviaSerie('oggi')))),
+    h('a', { class: 'piatta guida', href: '#/aiuto' }, 'Guida agli esercizi e al metodo'),
     h('div', { class: 'aree' }, area('lv'), area('m')));
   pagina.className = '';
 }
@@ -65,17 +55,17 @@ function prepara(es) {
   const rifai = () => {
     const p = calcola(), passo = d => { s.liv = Math.min(e.max, Math.max(1, s.liv + d)); s.parole = null; rifai(); }, ultimo = P.proveDi(es).at(-1), m = P.migliore(es);
     corpo.replaceChildren(...[
-      h('ul', { class: 'istruzioni' }, ISTRUZIONI[es].map(x => h('li', {}, x))),
+      h('p', {}, h('b', {}, 'Obiettivo. '), AIUTO[es].scopo), h('ul', { class: 'istruzioni' }, AIUTO[es].come.map(x => h('li', {}, x))), h('a', { class: 'piatta guida', href: '#/aiuto/' + es }, 'Leggi il metodo e un esempio'),
       e.max > 1 && h('div', { class: 'campo' }, h('span', { class: 'nome' }, 'Livello'), h('div', { class: 'passo' }, bottone('−', () => passo(-1), 'piatta', { 'aria-label': 'Livello più basso', disabled: s.liv <= 1 }), h('output', { class: 'num' }, `${s.liv} di ${e.max}`), bottone('+', () => passo(1), 'piatta', { 'aria-label': 'Livello più alto', disabled: s.liv >= e.max })), h('p', { class: 'tenue', style: { 'padding-top': '.6rem' } }, R.descrivi(es, p) + '.')),
       es === 'fissita' && [scelte('Punti per riga', [4, 3, 2, 1].map(x => [x, String(x)]), p.punti, v => { s.liv = (4 - v) * 6 + 1; s.parole = null; rifai(); }), velocita(p, v => { s.parole = v; rifai(); })],
       es === 'parole' && scelte('Tipo di parole', R.NOMI_FASCE.map((x, i) => [i, x]), p.fascia, v => { s.liv = v * 4 + (s.liv - 1) % 4 + 1; rifai(); }),
       es === 'domini' && h('div', { class: 'campo' }, h('label', { for: 'dominio' }, 'Dominio'), h('select', { id: 'dominio', onchange: x => { s.dominio = x.target.value; rifai(); } }, h('option', { value: 'caso' }, 'A sorpresa'), Object.keys(DOMINI).map(d => h('option', { value: d, selected: d === s.dominio }, d)))),
       (es === 'parole' || es === 'domini') && scelte('Come rispondi', [['riordina', 'Riordino le parole'], ['scrivi', 'Scrivo le parole']], p.riordina ? 'riordina' : 'scrivi', v => { s.modo = v; }),
-      es === 'numeri' && scelte('Cifre per gruppo', [[2, '2'], [3, '3'], [4, '4']], p.gruppo, v => { s.gruppo = v; rifai(); }),
-      es === 'carte' && [scelte('Mazzo', [['francesi', 'Francese, 52'], ['italiani', 'Italiano, 40']], pref.semi, v => { metti('semi', v); rifai(); }), h('p', { class: 'tenue' }, R.SEMI[pref.semi].map((n, i) => `${n} ${i + 1}`).join(', ') + `. ${pref.semi === 'italiani' ? 'Fante 5, cavallo 6, re 7' : 'J 5, Q 6, K 7'}: nelle figure il seme diventa la seconda cifra.`)],
+      es === 'numeri' && [scelte('Cifre per gruppo', [[2, '2'], [3, '3'], [4, '4']], p.gruppo, v => { s.gruppo = v; rifai(); }), h('a', { class: 'piatta guida', href: '#/schedario/numeri' }, 'Studia lo schedario da 00 a 99')],
+      es === 'carte' && [scelte('Mazzo', [['francesi', 'Francese, 52'], ['italiani', 'Italiano, 40']], pref.semi, v => { metti('semi', v); rifai(); }), S.sceltaMetodo(rifai), h('p', { class: 'tenue' }, 'Prima cifra dal seme: ' + S.cifreSemi()), h('a', { class: 'piatta guida', href: '#/schedario/carte' }, 'Studia lo schedario delle carte')],
       es === 'tabelle' && scelte('Contenuto', Object.entries(R.TIPI_TABELLA), p.tipo, v => { s.liv = Math.floor((s.liv - 1) / 3) * 3 + Object.keys(R.TIPI_TABELLA).indexOf(v) + 1; rifai(); }),
       es === 'lettura' && [scelte('Durata circa', Object.entries(T.LUNGHEZZE).map(([k, v]) => [+k, v[2]]), s.minuti || 1, v => { s.minuti = v; s.testo = null; }), scelte('Lingua', [['', 'Qualsiasi'], ['oggi', 'Italiano di oggi'], ['classico', 'Classici']], s.gr || '', v => { s.gr = v; s.testo = null; }), h('a', { class: 'piatta', href: '#/testi', style: { 'text-decoration': 'none', 'text-align': 'center' } }, 'Scegli dall’archivio o incolla un testo')],
-      es === 'metodo' && [scelte('Passo', Object.entries(PASSI).map(([k, v]) => [k, v[0]]), p.passo, v => { s.passo = v; rifai(); }), h('p', { class: 'tenue' }, PASSI[p.passo][1]), tavolaSuoni(), h('a', { class: 'piatta', href: '#/schedario', style: { 'text-decoration': 'none', 'text-align': 'center' } }, 'Apri lo schedario da 00 a 99')],
+      es === 'metodo' && [scelte('Passo', Object.entries(PASSI).map(([k, v]) => [k, v[0]]), p.passo, v => { s.passo = v; rifai(); }), h('p', { class: 'tenue' }, PASSI[p.passo][1]), tavolaSuoni(), h('a', { class: 'piatta guida', href: '#/schedario/' + (p.passo === 'carte' ? 'carte' : 'numeri') }, p.passo === 'carte' ? 'Studia lo schedario delle carte' : 'Studia lo schedario da 00 a 99')],
       h('div', { class: 'fila' }, bottone('Comincia', () => gioca(es, s.liv, calcola()), 'azione larga')),
       ultimo && h('p', { class: 'tenue' }, `Ultima prova: ${numero(ultimo.punti)} ${e.unita}.${m ? ` Record: ${numero(m.punti)}.` : ''} `, h('a', { href: '#/progressi/' + es }, 'Vedi i progressi'))].flat(9).filter(Boolean));
   };
@@ -134,7 +124,7 @@ function progressi(es) {
   const v = P.dati.prove, giorni = new Set(v.map(p => P.giornoDi(p.t))).size, deboli = P.deboli().slice(0, 12);
   mostra(h('h1', {}, 'Progressi'), v.length ? h('p', {}, `${numero(v.length)} ${v.length === 1 ? 'prova' : 'prove'} in ${giorni} ${giorni === 1 ? 'giorno' : 'giorni'}.`) : h('p', {}, 'Qui compaiono le tue prove. Comincia da un esercizio.'),
     h('div', { class: 'aree', style: { 'grid-template-columns': '1fr' } }, ['lv', 'm'].map(k => { const c = Object.entries(E).filter(([es, e]) => e.area === k && P.proveDi(es).length); return c.length ? h('section', { class: 'area ' + k }, h('h2', {}, k === 'lv' ? 'Lettura veloce' : 'Memoria'), c.map(([es, e]) => { const m = P.migliore(es); return h('a', { class: 'voce', href: '#/progressi/' + es }, segno(e.segno), h('b', {}, e.nome), h('small', {}, m ? `Record ${numero(m.punti)} ${e.unita}` : 'Ancora nessun record'), h('span', { class: 'liv num' }, e.max > 1 ? `Livello ${P.livello(es)}` : '')); })) : null; })),
-    deboli.length ? h('section', { class: 'm giorno' }, h('h2', {}, 'Da ripassare'), h('p', { class: 'tenue' }, 'I numeri dello schedario che sbagli più spesso.'), h('div', { class: 'schede' }, deboli.map(d => h('button', { type: 'button', onclick: () => vai('#/schedario') }, h('b', { class: 'num' }, d.k), P.scheda(d.k)))), bottone('Ripassa adesso', () => { gioca('metodo', 1, { passo: 'schede' }); })) : null,
+    deboli.length ? h('section', { class: 'm giorno' }, h('h2', {}, 'Da ripassare'), h('p', { class: 'tenue' }, 'I numeri dello schedario che sbagli più spesso.'), h('div', { class: 'schede' }, deboli.map(d => h('button', { type: 'button', onclick: () => vai('#/schedario/numeri') }, h('b', { class: 'num' }, d.k), P.scheda(d.k)))), bottone('Ripassa adesso', () => { gioca('metodo', 1, { passo: 'schede' }); })) : null,
     h('section', { class: 'giorno' }, h('h2', {}, 'Copia dei progressi'), h('p', { class: 'tenue' }, 'Salva un file per tenerlo al sicuro o per passare a un altro telefono. Caricarlo unisce le prove, senza cancellare quelle che hai.'), h('div', { class: 'fila' }, bottone('Salva il file', esporta, 'piatta'), bottone('Carica un file', importa, 'piatta')), CONTO && h('a', { href: '#/conto' }, cz.utente ? 'Gestisci il conto Sala Zero' : 'Ritrova i progressi su ogni dispositivo con il conto Sala Zero')));
 }
 function progressiDi(es) {
@@ -153,12 +143,12 @@ function progressiDi(es) {
 function esporta() { const u = URL.createObjectURL(new Blob([JSON.stringify(P.daSalvare())], { type: 'application/json' })), d = new Date(), a = h('a', { href: u, download: `occhio-e-mente_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5e3); }
 function importa() { const i = h('input', { type: 'file', accept: '.json,application/json', onchange: async () => { const f = i.files[0]; if (!f) return; let ok = false; try { ok = f.size < 5e6 && P.unisci(JSON.parse(await f.text())); } catch { /* file non valido */ } if (ok) P.scrivi(); avviso(ok ? 'Progressi uniti.' : 'Questo file non contiene progressi di Occhio e Mente.'); disegna(); } }); i.click(); }
 
-// ---- Schedario ----
-function schedario() {
-  const griglia = h('div', { class: 'schede m' }), una = h('div', { class: 'preparazione m', hidden: true });
-  const tutte = () => griglia.replaceChildren(...Array.from({ length: 100 }, (_, i) => String(i).padStart(2, '0')).map(k => h('button', { type: 'button', onclick: () => apri(k) }, h('b', { class: 'num' }, k), P.scheda(k))));
-  const apri = k => { const i = h('input', { type: 'text', id: 'nuova', value: P.scheda(k), autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', maxlength: '24' }), n = h('p', { class: 'tenue', 'aria-live': 'polite' }), salva = bottone('Salva', () => { P.mettiScheda(k, i.value.trim().toLowerCase()); una.hidden = true; tutte(); avviso(`${k} è ${P.scheda(k)}.`); }), vedi = () => { const v = inCifre(i.value), ok = v === k; salva.disabled = !ok; n.textContent = ok ? 'I suoni tornano.' : `${i.value.trim() ? `Vale ${v || 'niente'}. ` : ''}Servono i suoni ${[...k].map(d => SUONI[d][1]).join(' e poi ')}.`; }; i.addEventListener('input', vedi); i.addEventListener('keydown', e => { if (e.key === 'Enter' && !salva.disabled) salva.click(); }); una.replaceChildren(h('div', { class: 'campo' }, h('label', { for: 'nuova' }, `La tua parola per ${k}`), i, n), h('div', { class: 'fila' }, salva, bottone('Annulla', () => { una.hidden = true; }, 'piatta'))); una.hidden = false; vedi(); una.scrollIntoView({ block: 'center' }); i.select(); };
-  tutte(); mostra(testata('Schedario', '#/es/metodo'), h('p', {}, 'Una parola per ogni numero. Tocca una scheda per mettere la tua: il gioco controlla che i suoni tornino.'), una, griglia);
+// ---- Aiuto ----
+const voceAiuto = es => { const a = AIUTO[es]; return [h('h2', {}, 'Obiettivo'), h('p', {}, a.scopo), h('h2', {}, 'Come si svolge'), h('ol', {}, a.come.map(x => h('li', {}, x))), h('h2', {}, 'Metodo'), h('ul', {}, a.metodo.map(x => h('li', {}, x))),
+  a.esempio && [h('h2', {}, 'Esempio'), a.terna ? S.terna(a.terna) : a.figure ? S.fila(a.figure) : null, h('p', {}, a.esempio)], es === 'metodo' && tavolaSuoni(), h('h2', {}, 'Punteggio'), h('p', {}, a.misura)]; };
+function aiuto(es) {
+  if (es && AIUTO[es]) { const usa = ['numeri', 'carte', 'metodo'].includes(es); return mostra(testata(E[es].nome, '#/es/' + es), h('div', { class: 'info ' + E[es].area }, voceAiuto(es), h('div', { class: 'fila' }, h('a', { class: 'azione', href: '#/es/' + es }, 'Vai all’esercizio'), usa && h('a', { class: 'piatta guida', href: '#/schedario/' + (es === 'carte' ? 'carte' : 'numeri') }, 'Apri lo schedario')))); }
+  mostra(testata('Guida agli esercizi'), h('p', {}, 'Tocca un esercizio per leggere obiettivo, metodo ed esempio.'), h('div', { class: 'aree', style: { 'grid-template-columns': '1fr' } }, ['lv', 'm'].map(k => h('section', { class: 'area ' + k }, h('h2', {}, k === 'lv' ? 'Lettura veloce' : 'Memoria'), Object.entries(E).filter(([, e]) => e.area === k).map(([x, e]) => h('a', { class: 'voce', href: '#/aiuto/' + x }, segno(e.segno), h('b', {}, e.nome), h('small', {}, AIUTO[x].scopo)))))), h('a', { href: '#/info' }, 'Metodo, fonti e crediti'));
 }
 
 // ---- Archivio ----
@@ -223,12 +213,12 @@ const info = () => mostra(testata('Metodo, fonti e crediti', '#/preferenze'), h(
   h('h2', {}, 'Conversione fonetica'), h('p', {}, 'Conta il suono, non la lettera. Le vocali e la H non valgono nulla, una doppia vale una cifra. «Scatola» comincia con 07, perché la C è dura; «sci» vale 0.'), tavolaSuoni(),
   h('h2', {}, 'Punteggi'), h('p', {}, 'Memoria: elementi giusti al minuto. Il tempo di richiamo pesa un quarto di quello di memorizzazione. Lettura: parole al minuto per la quota di risposte giuste. Due prove buone di fila alzano il livello, due cattive lo abbassano. Nei livelli più alti di parole, elenchi, numeri, carte e tabelle il tempo per memorizzare è limitato.'),
   h('h2', {}, 'Testi'), h('p', {}, 'I classici sono di pubblico dominio e vengono da ', h('a', { href: 'https://it.wikisource.org/', target: '_blank', rel: 'noopener' }, 'Wikisource'), ', con licenza CC BY-SA 4.0 per la trascrizione. I testi di oggi vengono da ', h('a', { href: 'https://it.wikipedia.org/', target: '_blank', rel: 'noopener' }, 'Wikipedia'), ', con licenza ', h('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/deed.it', target: '_blank', rel: 'noopener' }, 'CC BY-SA 4.0'), ', e da ', h('a', { href: 'https://it.wikinews.org/', target: '_blank', rel: 'noopener' }, 'Wikinotizie'), ', con licenza ', h('a', { href: 'https://creativecommons.org/licenses/by/4.0/deed.it', target: '_blank', rel: 'noopener' }, 'CC BY 4.0'), '. Sono estratti, senza note né immagini: ogni brano rimanda alla versione esatta da cui viene, con l’elenco dei suoi autori.'),
-  h('h2', {}, 'Caratteri e disegni'), h('p', {}, 'Atkinson Hyperlegible, Literata, Lexend e OpenDyslexic: licenza SIL Open Font. Disegni di Phosphor Icons: licenza MIT.'), h('p', { class: 'tenue' }, `Occhio e Mente ${VERSIONE}, Sala Zero. `, CONTO ? h('a', { href: 'pagine/dati-conto.html' }, 'Dati e privacy') : 'Prove, preferenze e testi restano su questo dispositivo.')));
+  h('h2', {}, 'Caratteri e disegni'), h('p', {}, 'Atkinson Hyperlegible, Literata, Lexend e OpenDyslexic: licenza SIL Open Font. Icone di Phosphor Icons: licenza MIT. Disegni dello schedario generati con ChatGPT.'), h('p', { class: 'tenue' }, `Occhio e Mente ${VERSIONE}, Sala Zero. `, CONTO ? h('a', { href: 'pagine/dati-conto.html' }, 'Dati e privacy') : 'Prove, preferenze e testi restano su questo dispositivo.')));
 
 // ---- Indirizzi ----
-const PAGINE = { '': casa, es: prepara, progressi, schedario, testi, preferenze, ...(CONTO && { conto: paginaConto }), info }, BARRA = [['', 'Esercizi', 'target'], ['progressi', 'Progressi', 'chart-line-up'], ['preferenze', 'Preferenze', 'text-aa']];
+const PAGINE = { '': casa, es: prepara, progressi, aiuto, schedario: x => S.schedario(x, mostra, vai), studia: x => S.studia(x, mostra, testata, gioca), testi, preferenze, ...(CONTO && { conto: paginaConto }), info }, BARRA = [['', 'Esercizi', 'target'], ['schedario', 'Schedario', 'cards'], ['progressi', 'Progressi', 'chart-line-up'], ['preferenze', 'Preferenze', 'text-aa']];
 function disegna() {
-  const [, a = '', b] = location.hash.split('/'), casella = ['conto', 'info'].includes(a) ? 'preferenze' : a === 'progressi' || a === 'preferenze' ? a : '';
+  const [, a = '', b] = location.hash.split('/'), casella = ['conto', 'info'].includes(a) ? 'preferenze' : a === 'studia' ? 'schedario' : ['progressi', 'preferenze', 'schedario'].includes(a) ? a : '';
   $('#barra').replaceChildren(...BARRA.map(([k, n, s]) => h('a', { href: '#/' + k, 'aria-current': k === casella ? 'page' : null }, segno(s), n))); (PAGINE[a] || casa)(b);
 }
 addEventListener('hashchange', () => { if (!prova.hidden) { abort?.abort(); abort = null; serie = null; prova.hidden = true; prova.replaceChildren(); pagina.inert = $('#barra').inert = false; document.body.style.overflow = ''; } disegna(); scrollTo(0, 0); pagina.focus({ preventScroll: true }); });

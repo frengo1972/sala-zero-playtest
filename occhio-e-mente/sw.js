@@ -1,7 +1,8 @@
 // Uso senza rete: prima la rete, poi la copia. Il dominio è condiviso con gli altri giochi, quindi tocca solo le proprie copie.
-const PREFISSO = 'occhio-e-mente:' + new URL(self.registration.scope).pathname + ':', COPIA = PREFISSO + '0.2.2';
+const PREFISSO = 'occhio-e-mente:' + new URL(self.registration.scope).pathname + ':', COPIA = PREFISSO + '0.3.0';
 const FILE = ['./', 'app.webmanifest', 'css/stile.css', 'icone/icona.svg', 'icone/icona-192.png', ...(new URL(self.registration.scope).pathname.startsWith('/sala-zero/') ? [] : ['pagine/dati-conto.html']), 'testi/indice.json',
-  ...['app', 'disegni', 'fonetica', 'grafici', 'lettura', 'memoria', 'metodo', 'parole', 'preferenze', 'progressi', 'regole', 'testi', 'ui', 'motore/conto', 'motore/salva'].map(f => `js/${f}.js`),
+  ...['aiuto', 'app', 'disegni', 'figure', 'fonetica', 'grafici', 'lettura', 'memoria', 'metodo', 'parole', 'preferenze', 'progressi', 'regole', 'studio', 'testi', 'ui', 'motore/conto', 'motore/salva'].map(f => `js/${f}.js`),
+  ...Array.from({ length: 9 }, (_, i) => `figure/${i}.webp`),
   ...['atkinson-hyperlegible', 'literata', 'lexend', 'opendyslexic'].flatMap(f => [400, 700].map(p => `font/${f}-latin-${p}-normal.woff2`))];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(COPIA); await c.addAll(FILE.map(f => new Request(f, { cache: 'reload' })));
