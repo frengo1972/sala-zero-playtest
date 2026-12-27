@@ -4,9 +4,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Occhio e Mente · 0.4.0
+### Occhio e Mente · 0.4.1
 
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/occhio-e-mente/?v=0.4.0) del 27 dicembre 2026, origine `d5f485d`, gioco `e58edca`. Allenamento di lettura veloce e memoria, titolo provvisorio. La 0.4.0 aggiunge quattro esercizi (parole nascoste, numeri nascosti, righe a rombo, parole lampo) e gli elenchi di nomi di persona e personaggi storici. La 0.2.0 aggiunge livelli più difficili in cima agli esercizi e un tempo massimo per memorizzare; livelli e record della 0.1.0 restano validi. Livelli nuovi provati con Chrome a 390×844, 360×640 e 1280×800. Nel [catalogo](https://frengo1972.github.io/sala-zero/occhio-e-mente/?v=0.3.2), commit `4e5e486`, c’è la 0.3.2, senza la pagina del conto. Da provare: telefoni veri, Safari, Firefox, difficoltà dei livelli, leggibilità dei testi, uso senza rete.
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/occhio-e-mente/?v=0.4.1) del 27 dicembre 2026, origine `5ef84d4`, gioco `c336d74`. Allenamento di lettura veloce e memoria, titolo provvisorio. La 0.4.0 aggiunge quattro esercizi (parole nascoste, numeri nascosti, righe a rombo, parole lampo) e gli elenchi di nomi di persona e personaggi storici. La 0.2.0 aggiunge livelli più difficili in cima agli esercizi e un tempo massimo per memorizzare; livelli e record della 0.1.0 restano validi. Livelli nuovi provati con Chrome a 390×844, 360×640 e 1280×800. Nel [catalogo](https://frengo1972.github.io/sala-zero/occhio-e-mente/?v=0.3.2), commit `4e5e486`, c’è la 0.3.2, senza la pagina del conto. Da provare: telefoni veri, Safari, Firefox, difficoltà dei livelli, leggibilità dei testi, uso senza rete.
 
 ### Orpelli · 0.1.1
 
