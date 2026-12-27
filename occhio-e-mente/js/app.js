@@ -12,7 +12,7 @@ import * as T from './testi.js';
 import { grafico } from './grafici.js';
 import { conto } from './motore/conto.js';
 
-export const VERSIONE = '0.2.1';
+export const VERSIONE = '0.2.2';
 const { ESERCIZI: E } = R, GIOCA = { ...lv, ...mm, metodo }, $ = q => document.querySelector(q), pagina = $('#pagina'), prova = $('#prova');
 const ISTRUZIONI = {
   campo: ['Tieni lo sguardo sul punto al centro per tutto il tempo.', 'Due cose appaiono ai lati e spariscono subito.', 'Scrivi o tocca che cosa hai visto, prima a sinistra e poi a destra.'],
@@ -192,16 +192,18 @@ function preferenze() {
 }
 
 // ---- Conto ----
+const CHIUSO = 'Sei uscito dal conto: l’accesso non è più valido, forse perché il conto è stato eliminato da un altro dispositivo. I progressi restano qui.';
 async function paginaConto() {
   const corpo = h('div', { class: 'preparazione' }); mostra(testata('Conto Sala Zero', '#/preferenze'), corpo);
-  const errore = (x, dove) => { const m = String(x?.message || '').toLowerCase(), t = m.includes('already') ? 'Questo indirizzo è già registrato. Usa «Entra» con la tua password.' : m.includes('invalid login') ? 'Indirizzo o password non corretti.' : x?.status === 429 || m.includes('rate') ? 'Troppi tentativi. Riprova tra qualche minuto.' : 'Il servizio non risponde. Riprova tra poco: i progressi restano sul telefono.'; dove.textContent = t; };
+  const errore = (x, dove) => { const m = String(x?.message || '').toLowerCase(), t = x?.code === 'user_already_exists' || m.includes('already') ? 'Questo indirizzo è già registrato. Usa «Entra» con la tua password.' : x?.code === 'invalid_credentials' || m.includes('invalid login') ? 'Indirizzo o password non corretti.' : x?.status === 429 || m.includes('rate') ? 'Troppi tentativi. Riprova tra qualche minuto.' : 'Il servizio non risponde. Riprova tra poco: i progressi restano sul telefono.'; dove.textContent = t; };
   if (cz.utente) {
     const s = h('p', { 'aria-live': 'polite' }), dillo = () => { s.textContent = { salvo: 'Sto salvando.', salvato: 'Progressi salvati.', errore: 'Salvataggio non riuscito. I progressi restano su questo dispositivo e riprovo alla prossima prova.' }[statoConto] || ''; }; dillo(); document.addEventListener('conto', () => { if (s.isConnected) dillo(); });
     const nuova = h('input', { type: 'text', id: 'np', autocomplete: 'new-password', autocapitalize: 'off', spellcheck: 'false', minlength: '10' }), e2 = h('p', { 'aria-live': 'polite' });
     corpo.append(h('p', {}, 'Sei dentro come ', h('b', {}, cz.utente.email), '.'), s, h('div', { class: 'fila' }, bottone('Salva adesso', () => cz.sincronizza().then(() => { })), bottone('Esci', async () => { await cz.esci(); avviso('Sei uscito. I progressi restano su questo dispositivo.'); disegna(); }, 'piatta')),
       ...(cz.utente.google ? [] : [h('details', {}, h('summary', { style: { 'min-height': '44px', cursor: 'pointer' } }, 'Cambia la password'), h('div', { class: 'preparazione' }, h('div', { class: 'campo' }, h('label', { for: 'np' }, 'Nuova password, almeno 10 caratteri'), nuova), bottone('Cambia', async () => { if (nuova.value.trim().length < 10) { e2.textContent = 'Servono almeno 10 caratteri.'; return; } try { await cz.cambiaPassword(nuova.value.trim()); nuova.value = ''; e2.textContent = 'Password cambiata.'; } catch (x) { errore(x, e2); } }), e2))]),
-      bottone('Elimina il conto', async () => { if (!confirm('Eliminare il conto Sala Zero e i progressi salvati online, per tutti i giochi? Non si può annullare. I progressi su questo dispositivo restano.')) return; try { await cz.elimina(); avviso('Conto eliminato.'); disegna(); } catch (x) { errore(x, s); } }, 'piatta pericolo')); return;
+      bottone('Elimina il conto', async () => { if (!confirm('Eliminare il conto Sala Zero e i progressi salvati online, per tutti i giochi? Non si può annullare. I progressi su questo dispositivo restano.')) return; try { await cz.elimina(); avviso('Conto eliminato.'); disegna(); } catch (x) { if (cz.utente) errore(x, s); } }, 'piatta pericolo')); return;
   }
+  if (statoConto === 'chiuso') corpo.append(h('p', { role: 'status', style: { 'font-weight': 700 } }, CHIUSO + ' Se il conto esiste ancora, entra di nuovo con la tua password.'));
   corpo.append(h('p', {}, 'Il conto è facoltativo. Serve a ritrovare i progressi su ogni dispositivo e vale per tutti i giochi di Sala Zero che lo useranno. Senza conto giochi allo stesso modo e tutto resta sul telefono.'));
   const attesa = h('p', { class: 'tenue' }, 'Controllo il servizio.'); corpo.append(attesa); let d; try { d = await cz.disponibile(); } catch { attesa.textContent = 'Il servizio non risponde. Riprova tra poco: i progressi restano sul telefono.'; return; }
   if (!attesa.isConnected) return; if (!d.google && !d.email) { attesa.textContent = 'La registrazione non è ancora aperta. Intanto puoi salvare i progressi in un file, dalla pagina Progressi.'; return; }
@@ -231,6 +233,7 @@ function disegna() {
 }
 addEventListener('hashchange', () => { if (!prova.hidden) { abort?.abort(); abort = null; serie = null; prova.hidden = true; prova.replaceChildren(); pagina.inert = $('#barra').inert = false; document.body.style.overflow = ''; } disegna(); scrollTo(0, 0); pagina.focus({ preventScroll: true }); });
 applica(); disegna(); window.pronto = true;
+document.addEventListener('conto', () => { if (statoConto !== 'chiuso' || !prova.hidden) return; if (location.hash.startsWith('#/conto')) disegna(); else avviso(CHIUSO, 9000); });
 document.addEventListener('conto', () => { if (statoConto === 'dentro' || statoConto === 'salvato') { const [, a = ''] = location.hash.split('/'); if (prova.hidden && ['', 'progressi'].includes(a)) disegna(); } });
 cz.avvia().then(u => { if (u && location.hash.startsWith('#/conto')) disegna(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

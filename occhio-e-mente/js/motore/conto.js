@@ -1,4 +1,4 @@
-// Sala Zero, motore 1.5.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// Sala Zero, motore 1.5.1. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 // Conto Sala Zero, facoltativo: accesso con Google o con email e password, e un salvataggio per gioco su Supabase.
 // Un solo accesso vale per tutti i giochi dello stesso sito. Senza accesso non parte nessuna richiesta, salvo quella di
 // disponibile(), che il gioco chiama solo quando il giocatore apre la pagina del conto.
@@ -15,7 +15,10 @@ export function conto({ url, chiave, gioco, libreria, leggi, unisci, stato = () 
     if (window.supabase) return crea();
     const s = document.createElement('script'); s.src = libreria; s.onload = crea; s.onerror = () => no(new Error('rete')); document.head.append(s);
   }).catch(e => { promessa = null; throw e; });
-  const rpc = async (nome, dati) => { const r = await (await cliente()).rpc(nome, dati); if (r.error) throw r.error; return r.data; };
+  const rpc = async (nome, dati) => { const r = await (await cliente()).rpc(nome, dati); if (r.error) { if (r.error.code === '42501') await chiudi(); throw r.error; } return r.data; };
+  // Il database rifiuta chi non ha più una sessione valida, per esempio dopo l'eliminazione del conto da un altro dispositivo.
+  async function chiudi() { await esci(); stato('chiuso'); }
+  async function esci() { clearTimeout(timer); utente = null; revisione = 0; try { await (await cliente()).auth.signOut({ scope: 'local' }); } catch { /* il servizio può non rispondere: l'accesso si toglie comunque da qui */ } try { localStorage.removeItem(POSTO); } catch { /* memoria negata */ } stato('fuori'); }
 
   // Legge, unisce e riscrive. Se nel frattempo un altro dispositivo ha salvato, ricomincia dalla sua versione.
   async function giro() {
@@ -33,7 +36,7 @@ export function conto({ url, chiave, gioco, libreria, leggi, unisci, stato = () 
     if (!utente) return Promise.resolve(false);
     if (inCorso) { sporco = true; return inCorso; }
     stato('salvo');
-    return inCorso = giro().then(() => { stato('salvato'); return true; }, () => { stato('errore'); return false; }).finally(() => { inCorso = null; if (sporco) cambiato(); });
+    return inCorso = giro().then(() => { stato('salvato'); return true; }, () => { if (utente) stato('errore'); return false; }).finally(() => { inCorso = null; if (sporco) cambiato(); });
   }
   function cambiato() { if (!utente) return; clearTimeout(timer); timer = setTimeout(sincronizza, 4000); }
 
@@ -45,7 +48,7 @@ export function conto({ url, chiave, gioco, libreria, leggi, unisci, stato = () 
     async avvia() {
       const q = new URLSearchParams(location.search), torna = q.has('code') || q.has('error_description');
       if (!torna && !ricorda()) return null;
-      try { const c = await cliente(), r = await c.auth.getSession(); if (torna) history.replaceState(null, '', via() + location.hash); return await entra(r.data.session); } catch { stato('errore'); return null; }
+      try { const c = await cliente(), r = await c.auth.getSession(); if (torna) history.replaceState(null, '', via() + location.hash); if (!torna && !r.data.session) { if (r.error?.name === 'AuthRetryableFetchError') throw r.error; await chiudi(); return null; } return await entra(r.data.session); } catch { stato('errore'); return null; }
     },
     // Quali accessi sono accesi nel progetto: il gioco mostra solo quelli.
     async disponibile() { const r = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: chiave }, signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error('rete'); const j = await r.json(), e = j.external || {}; return { google: !!e.google, email: !!e.email && !!j.mailer_autoconfirm }; },
@@ -60,8 +63,8 @@ export function conto({ url, chiave, gioco, libreria, leggi, unisci, stato = () 
     },
     async conPassword(email, password) { const r = await (await cliente()).auth.signInWithPassword({ email: await tecnico(email), password: password.trim() }); if (r.error) throw r.error; return entra(r.data.session); },
     async cambiaPassword(password) { const r = await (await cliente()).auth.updateUser({ password }); if (r.error) throw r.error; },
-    async esci() { clearTimeout(timer); const c = await cliente(); await c.auth.signOut({ scope: 'local' }); utente = null; revisione = 0; try { localStorage.removeItem(POSTO); } catch { /* memoria negata */ } stato('fuori'); },
-    async elimina() { await rpc('sz_elimina_conto', {}); await this.esci(); },
+    esci,
+    async elimina() { await rpc('sz_elimina_conto', {}); await esci(); },
     sincronizza, cambiato,
   };
 }
