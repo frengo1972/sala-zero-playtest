@@ -14,7 +14,7 @@ import * as T from './testi.js';
 import { grafico } from './grafici.js';
 import { conto } from './motore/conto.js';
 
-export const VERSIONE = '0.4.0';
+export const VERSIONE = '0.4.1';
 const { ESERCIZI: E } = R, GIOCA = { ...lv, ...mm, metodo }, $ = q => document.querySelector(q), pagina = $('#pagina'), prova = $('#prova');
 let serie = null, abort = null;
 
@@ -59,7 +59,7 @@ function prepara(es) {
       e.max > 1 && h('div', { class: 'campo' }, h('span', { class: 'nome' }, 'Livello'), h('div', { class: 'passo' }, bottone('−', () => passo(-1), 'piatta', { 'aria-label': 'Livello più basso', disabled: s.liv <= 1 }), h('output', { class: 'num' }, `${s.liv} di ${e.max}`), bottone('+', () => passo(1), 'piatta', { 'aria-label': 'Livello più alto', disabled: s.liv >= e.max })), h('p', { class: 'tenue', style: { 'padding-top': '.6rem' } }, R.descrivi(es, p) + '.')),
       es === 'fissita' && [scelte('Punti per riga', [4, 3, 2, 1].map(x => [x, String(x)]), p.punti, v => { s.liv = (4 - v) * 6 + 1; s.parole = null; rifai(); }), velocita(p, v => { s.parole = v; rifai(); })],
       es === 'rombo' && velocita(p, v => { s.parole = v; rifai(); }),
-      es === 'parolampo' && scelte('Come rispondi', [['scegli', 'Scelgo la parola'], ['scrivi', 'Scrivo la parola']], p.scrivi ? 'scrivi' : 'scegli', v => { s.modo = v; }),
+      es === 'parolampo' && scelte('Come rispondi', [['scegli', 'Scelgo tra parole simili'], ['scrivi', 'Scrivo']], p.scrivi ? 'scrivi' : 'scegli', v => { s.modo = v; }),
       es === 'parole' && scelte('Tipo di parole', R.NOMI_FASCE.map((x, i) => [i, x]), p.fascia, v => { s.liv = v * 4 + (s.liv - 1) % 4 + 1; rifai(); }),
       es === 'domini' && h('div', { class: 'campo' }, h('label', { for: 'dominio' }, 'Dominio'), h('select', { id: 'dominio', onchange: x => { s.dominio = x.target.value; rifai(); } }, h('option', { value: 'caso' }, 'A sorpresa'), Object.keys(DOMINI).map(d => h('option', { value: d, selected: d === s.dominio }, d)))),
       (es === 'parole' || es === 'domini') && scelte('Come rispondi', [['riordina', 'Riordino le parole'], ['scrivi', 'Scrivo le parole']], p.riordina ? 'riordina' : 'scrivi', v => { s.modo = v; }),

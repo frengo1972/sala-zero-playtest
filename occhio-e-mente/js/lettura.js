@@ -48,21 +48,26 @@ export async function schulte(c) {
   return { resa, punti: Math.round(n / s * 600 * Math.max(.3, 1 - err / n)) / 10, tm: s, tr: 0, n, err, misure: [['Tempo', durata(s)], ['Per numero', (Math.round(per * 100) / 100).toLocaleString('it-IT') + ' s'], ['Tocchi sbagliati', err]] };
 }
 
-// Parole lampo: si sceglie tra parole simili, oppure si scrive.
+// Parole lampo: da una a quattro parole insieme. Si scelgono tra parole simili, oppure si scrivono.
 export async function parolampo(c) {
-  const { lettere, ms, prove, scrivi } = c.p, parole = R.pesca(R.paroleLunghe(lettere), prove); let bene = 0, risposta = 0; const righe = [];
-  const v = h('div', { class: 'lampo parola' }), campo = scrivi ? h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'next', 'aria-label': 'La parola che hai visto' }) : null, sotto = h('div', { class: 'risposte' }), dillo = t => { v.style.setProperty('--n', t.length); v.textContent = t; };
+  const { lettere, quante, ms, prove, scrivi } = c.p, gia = new Set(); let bene = 0, risposta = 0, segni = 0; const righe = [], una = quante === 1;
+  const v = h('div', { class: 'lampo parola' }), campo = scrivi ? h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'next', 'aria-label': una ? 'La parola che hai visto' : 'Le parole che hai visto, separate da uno spazio' }) : null, sotto = h('div', { class: 'risposte' });
+  const dillo = p => { const lunga = Math.max(...p.map(x => x.length)); v.style.setProperty('--n', Math.max(lunga, Math.min(16, p.join('  ').length))); v.replaceChildren(...p.map(x => h('span', {}, x))); };
   c.el.replaceChildren(h('div', { class: 'vista-parola' }, v), scrivi ? h('div', { class: 'risposte' }, campo, sotto) : sotto); campo?.focus();
   for (let k = 0; k < prove; k++) {
-    const s = parole[k]; c.avanti(k / prove); c.fase('Guarda il centro'); sotto.replaceChildren(); v.replaceChildren(h('i', { class: 'punto', style: { display: 'inline-block' } })); await attendi(700 + Math.random() * 400, c.segnale);
-    dillo(s); await attendi(ms, c.segnale); dillo('#'.repeat(s.length)); await attendi(130, c.segnale); v.replaceChildren();
-    c.fase(scrivi ? 'Scrivi la parola' : 'Quale parola era?'); const r0 = performance.now();
-    const d = await gesto(c.segnale, ok => { if (!scrivi) return sotto.replaceChildren(...R.vicine(s, 6).map(w => bottone(w, () => ok(w), 'scelta'))); campo.value = ''; campo.focus(); campo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok(campo.value); } }; sotto.replaceChildren(bottone('Conferma', () => ok(campo.value), 'azione larga')); });
-    if (campo) { campo.onkeydown = null; campo.focus(); } risposta += performance.now() - r0; const g = pulisci(d) === pulisci(s); if (g) bene++; righe.push([s, d.trim(), g]);
-    c.fase(g ? 'Giusto' : 'Era questa'); sotto.replaceChildren(); dillo(s); await attendi(g ? 350 : 1200, c.segnale);
+    const { giuste, scelte } = R.provaLampo(c.p, gia); segni += giuste.join('').length; c.avanti(k / prove); c.fase('Guarda il centro'); sotto.replaceChildren(); v.replaceChildren(h('i', { class: 'punto', style: { display: 'inline-block' } })); await attendi(700 + Math.random() * 400, c.segnale);
+    dillo(giuste); await attendi(ms, c.segnale); dillo(giuste.map(x => '#'.repeat(x.length))); await attendi(130, c.segnale); v.replaceChildren();
+    c.fase(scrivi ? una ? 'Scrivi la parola' : `Scrivi le ${quante} parole` : una ? 'Quale parola era?' : `Tocca le ${quante} parole`); const r0 = performance.now();
+    const date = await gesto(c.segnale, ok => {
+      if (scrivi) { const fine = () => ok(campo.value.split(/[\s,;]+/).filter(Boolean)); campo.value = ''; campo.focus(); campo.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); fine(); } }; return sotto.replaceChildren(bottone('Conferma', fine, 'azione larga')); }
+      const prese = new Set(); sotto.replaceChildren(h('div', { class: 'scelte-lampo', style: { '--col': una ? 1 : quante === 4 ? 3 : 2 } }, scelte.map(w => bottone(w, e => { if (prese.size === quante) return; if (!prese.delete(w)) prese.add(w); e.currentTarget.setAttribute('aria-pressed', String(prese.has(w))); if (prese.size === quante) setTimeout(() => ok([...prese]), una ? 0 : 200); }, 'scelta', { 'aria-pressed': 'false' }))));
+    });
+    if (campo) { campo.onkeydown = null; campo.focus(); } risposta += performance.now() - r0;
+    const viste = date.map(pulisci), n = giuste.filter(w => viste.includes(pulisci(w))).length, tutte = n === quante, errate = date.filter(d => !giuste.some(w => pulisci(w) === pulisci(d))); bene += n; righe.push([giuste, errate, tutte]);
+    c.fase(tutte ? 'Giusto' : una ? 'Era questa' : `${n} su ${quante}`); sotto.replaceChildren(); dillo(giuste); await attendi(tutte ? 350 : 1000 + quante * 200, c.segnale);
   }
-  const lunghe = parole.join('').length / prove;
-  return { resa: bene / prove, punti: Math.round(lunghe * (1000 / ms) ** .5 * 10 * bene / prove), tm: ms / 1000 * prove, tr: risposta / 1000, n: prove, err: prove - bene, gr: scrivi ? 'scrivi' : 'scegli', misure: [['Lettere', lettere[1] > 13 ? '13 e più' : lettere[0] === lettere[1] ? lettere[0] : lettere.join(' o ')], ['Visione', ms + ' ms'], ['Parole esatte', `${bene} su ${prove}`]], dettagli: h('ol', { class: 'correzione' }, righe.map(([s, d, g], i) => h('li', { class: g ? 'ok' : '' }, h('i', {}, String(i + 1)), h('b', {}, s), g ? '' : h('s', {}, d || 'niente')))) };
+  const n = prove * quante;
+  return { resa: bene / n, punti: Math.round(segni / prove * (1000 / ms) ** .5 * 10 * bene / n), tm: ms / 1000 * prove, tr: risposta / 1000, n, err: n - bene, gr: scrivi ? 'scrivi' : 'scegli', misure: [['Parole insieme', quante], ['Visione', ms + ' ms'], ['Parole esatte', `${bene} su ${n}`]], dettagli: h('ol', { class: 'correzione' }, righe.map(([g, d, t], i) => h('li', { class: t ? 'ok' : '' }, h('i', {}, String(i + 1)), h('b', {}, g.join(', ')), t ? '' : h('s', {}, d.join(', ') || 'niente')))) };
 }
 
 const orologio = c => { const t0 = performance.now(), i = setInterval(() => c.tempo(durata(Math.floor((performance.now() - t0) / 1000))), 250); c.segnale.addEventListener('abort', () => clearInterval(i)); return () => { clearInterval(i); c.tempo(''); return (performance.now() - t0) / 1000; }; };

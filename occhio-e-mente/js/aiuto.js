@@ -26,10 +26,10 @@ export const AIUTO = {
     misura: 'Conta il tempo per completare la tabella. Gli errori lo peggiorano.',
   },
   parolampo: {
-    scopo: 'Riconoscere una parola intera in un istante, senza leggerla lettera per lettera.',
-    come: ['Guarda il punto. La parola appare al centro e sparisce subito.', 'Tocca la parola che hai visto, tra sei che si somigliano. Se preferisci, puoi scriverla.', 'Dopo la risposta si passa da soli alla successiva.'],
-    metodo: ['Guarda il centro della parola, non la prima lettera.', 'Cogli la forma intera: la lunghezza, l’inizio e la fine.', 'Non ripetere la parola a voce bassa mentre la guardi.', 'Quando scegliere diventa facile, passa alla risposta scritta: è più difficile.'],
-    misura: 'Contano le parole giuste, la loro lunghezza e il poco tempo. Le prove scritte e quelle a scelta hanno record separati.',
+    scopo: 'Riconoscere una o più parole intere in un istante, senza leggerle lettera per lettera.',
+    come: ['Guarda il punto. Le parole appaiono al centro e spariscono subito.', 'Tocca le parole che hai visto, tra altre che si somigliano. L’ordine non conta. Se preferisci, puoi scriverle.', 'Dopo la risposta si passa da soli alla successiva.'],
+    metodo: ['Guarda il centro, non la prima lettera.', 'Cogli la forma intera: la lunghezza, l’inizio e la fine.', 'Attento all’ultima lettera: tra le scelte ci sono il singolare e il plurale.', 'Con più parole tieni lo sguardo largo, senza saltare da una all’altra.', 'Quando scegliere diventa facile, passa alla risposta scritta: è più difficile.'],
+    misura: 'Contano le parole giuste, la loro lunghezza e il poco tempo. Salendo di livello si passa da una a quattro parole insieme. Le prove scritte e quelle a scelta hanno record separati.',
   },
   cerca: {
     scopo: 'Riconoscere a colpo d’occhio una parola in mezzo a tante lettere.',

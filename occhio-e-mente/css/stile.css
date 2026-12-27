@@ -126,9 +126,10 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--testo); margi
 
 /* Parole lampo, parole nascoste e numeri nascosti */
 .vista-parola { display: grid; place-items: center; min-height: 8rem; flex: 0 1 34%; }
-.lampo.parola { font-size: clamp(1.3rem, min(10vw, calc(145vw / var(--n, 8))), 4.2rem); letter-spacing: 0; }
+.lampo.parola { font-size: clamp(1.3rem, min(10vw, calc(145vw / var(--n, 8))), 4.2rem); letter-spacing: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .1em .7em; }
 .risposte { display: grid; gap: .6rem; width: min(100%, 26rem); margin: 0 auto; }
-.risposte .scelta { min-height: 52px; font-size: 1.15rem; overflow-wrap: anywhere; }
+.scelte-lampo { display: grid; grid-template-columns: repeat(var(--col), minmax(0, 1fr)); gap: .5rem; }
+.risposte .scelta { padding-inline: .3rem; min-height: 52px; font-size: 1.15rem; overflow-wrap: anywhere; }
 .da-trovare { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .2rem .9rem; justify-content: center; font-weight: 700; font-size: 1.05rem; }
 .da-trovare .fatta { color: var(--tenue); font-weight: 400; text-decoration: line-through; }
 .lettere { display: grid; grid-auto-rows: minmax(0, 1fr); width: min(100%, 60dvh, 34rem); aspect-ratio: 1; margin: .7rem auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
