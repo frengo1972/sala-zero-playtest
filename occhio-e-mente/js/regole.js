@@ -18,7 +18,7 @@ export const ESERCIZI = {
   numeri: { area: 'm', nome: 'Numeri', segno: 'hash', max: 32, cosa: 'Da 6 a 200 cifre, poi contro il tempo.', unita: 'cifre al minuto' },
   carte: { area: 'm', nome: 'Carte', segno: 'cards', max: 22, cosa: 'Da 5 carte al mazzo intero, poi contro il tempo.', unita: 'carte al minuto' },
   tabelle: { area: 'm', nome: 'Tabelle', segno: 'grid-four', max: 36, cosa: 'Celle piene e vuote, poi numeri e oggetti, fino a 10×10.', unita: 'celle al minuto' },
-  metodo: { area: 'm', nome: 'Scuola del metodo', segno: 'graduation-cap', max: 1, cosa: 'Suoni, cifre, schedario da 00 a 99 e carte.', unita: 'risposte giuste al minuto' },
+  metodo: { area: 'm', nome: 'Scuola del metodo', segno: 'graduation-cap', max: 1, cosa: 'Suoni, cifre, schedario dei numeri e carte.', unita: 'risposte giuste al minuto' },
 };
 
 // ---- Livelli ----

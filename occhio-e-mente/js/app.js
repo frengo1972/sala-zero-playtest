@@ -14,7 +14,7 @@ import * as T from './testi.js';
 import { grafico } from './grafici.js';
 import { conto } from './motore/conto.js';
 
-export const VERSIONE = '0.3.0';
+export const VERSIONE = '0.3.1';
 const { ESERCIZI: E } = R, GIOCA = { ...lv, ...mm, metodo }, $ = q => document.querySelector(q), pagina = $('#pagina'), prova = $('#prova');
 let serie = null, abort = null;
 
@@ -61,11 +61,11 @@ function prepara(es) {
       es === 'parole' && scelte('Tipo di parole', R.NOMI_FASCE.map((x, i) => [i, x]), p.fascia, v => { s.liv = v * 4 + (s.liv - 1) % 4 + 1; rifai(); }),
       es === 'domini' && h('div', { class: 'campo' }, h('label', { for: 'dominio' }, 'Dominio'), h('select', { id: 'dominio', onchange: x => { s.dominio = x.target.value; rifai(); } }, h('option', { value: 'caso' }, 'A sorpresa'), Object.keys(DOMINI).map(d => h('option', { value: d, selected: d === s.dominio }, d)))),
       (es === 'parole' || es === 'domini') && scelte('Come rispondi', [['riordina', 'Riordino le parole'], ['scrivi', 'Scrivo le parole']], p.riordina ? 'riordina' : 'scrivi', v => { s.modo = v; }),
-      es === 'numeri' && [scelte('Cifre per gruppo', [[2, '2'], [3, '3'], [4, '4']], p.gruppo, v => { s.gruppo = v; rifai(); }), h('a', { class: 'piatta guida', href: '#/schedario/numeri' }, 'Studia lo schedario da 00 a 99')],
+      es === 'numeri' && [scelte('Cifre per gruppo', [[2, '2'], [3, '3'], [4, '4']], p.gruppo, v => { s.gruppo = v; rifai(); }), h('a', { class: 'piatta guida', href: '#/schedario/numeri' }, 'Studia lo schedario dei numeri')],
       es === 'carte' && [scelte('Mazzo', [['francesi', 'Francese, 52'], ['italiani', 'Italiano, 40']], pref.semi, v => { metti('semi', v); rifai(); }), S.sceltaMetodo(rifai), h('p', { class: 'tenue' }, 'Prima cifra dal seme: ' + S.cifreSemi()), h('a', { class: 'piatta guida', href: '#/schedario/carte' }, 'Studia lo schedario delle carte')],
       es === 'tabelle' && scelte('Contenuto', Object.entries(R.TIPI_TABELLA), p.tipo, v => { s.liv = Math.floor((s.liv - 1) / 3) * 3 + Object.keys(R.TIPI_TABELLA).indexOf(v) + 1; rifai(); }),
       es === 'lettura' && [scelte('Durata circa', Object.entries(T.LUNGHEZZE).map(([k, v]) => [+k, v[2]]), s.minuti || 1, v => { s.minuti = v; s.testo = null; }), scelte('Lingua', [['', 'Qualsiasi'], ['oggi', 'Italiano di oggi'], ['classico', 'Classici']], s.gr || '', v => { s.gr = v; s.testo = null; }), h('a', { class: 'piatta', href: '#/testi', style: { 'text-decoration': 'none', 'text-align': 'center' } }, 'Scegli dall’archivio o incolla un testo')],
-      es === 'metodo' && [scelte('Passo', Object.entries(PASSI).map(([k, v]) => [k, v[0]]), p.passo, v => { s.passo = v; rifai(); }), h('p', { class: 'tenue' }, PASSI[p.passo][1]), tavolaSuoni(), h('a', { class: 'piatta guida', href: '#/schedario/' + (p.passo === 'carte' ? 'carte' : 'numeri') }, p.passo === 'carte' ? 'Studia lo schedario delle carte' : 'Studia lo schedario da 00 a 99')],
+      es === 'metodo' && [scelte('Passo', Object.entries(PASSI).map(([k, v]) => [k, v[0]]), p.passo, v => { s.passo = v; rifai(); }), h('p', { class: 'tenue' }, PASSI[p.passo][1]), tavolaSuoni(), h('a', { class: 'piatta guida', href: '#/schedario/' + (p.passo === 'carte' ? 'carte' : 'numeri') }, p.passo === 'carte' ? 'Studia lo schedario delle carte' : 'Studia lo schedario dei numeri')],
       h('div', { class: 'fila' }, bottone('Comincia', () => gioca(es, s.liv, calcola()), 'azione larga')),
       ultimo && h('p', { class: 'tenue' }, `Ultima prova: ${numero(ultimo.punti)} ${e.unita}.${m ? ` Record: ${numero(m.punti)}.` : ''} `, h('a', { href: '#/progressi/' + es }, 'Vedi i progressi'))].flat(9).filter(Boolean));
   };

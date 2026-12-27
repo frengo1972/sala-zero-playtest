@@ -48,7 +48,7 @@ export const AIUTO = {
   numeri: {
     scopo: 'Ricordare numeri lunghi, trasformando le cifre in immagini.',
     come: ['Trasforma ogni coppia di cifre in una parola del tuo schedario e collega le parole in una storia.', 'Quando sei pronto, scrivi le cifre.'],
-    metodo: ['Ogni cifra ha un suono. Due suoni formano una parola, e ogni parola ha la sua immagine.', 'Studia lo schedario a gruppi di dieci, finché l’immagine arriva subito.', 'Collega le immagini nell’ordine dei numeri.', 'Quando ripeti, ripercorri la storia e leggi le cifre dai suoni.'],
+    metodo: ['Ogni cifra ha un suono. Due suoni formano una parola, e ogni parola ha la sua immagine.', 'Studia lo schedario a gruppi di dieci, finché l’immagine arriva subito.', 'Se alla fine resta una cifra sola, usa la sua scheda: 5 è aglio, 05 è sella.', 'Collega le immagini nell’ordine dei numeri.', 'Quando ripeti, ripercorri la storia e leggi le cifre dai suoni.'],
     figure: ['14', '92', '71'], esempio: '14 92 71 diventa torre, pane, gatto: dalla torre cade un pane, e un gatto lo prende al volo.',
     misura: 'Contano le cifre giuste, il tempo per memorizzare e, meno, il tempo per ripetere.',
   },

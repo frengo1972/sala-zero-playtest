@@ -1,7 +1,7 @@
 // Progressi: prove, livelli, schedario e segnalibri. Tutto sul dispositivo; con il conto Sala Zero si uniscono anche altrove.
 import { archivio } from './motore/salva.js';
 import { adatta, ESERCIZI } from './regole.js';
-import { SCHEDARIO } from './fonetica.js';
+import { SCHEDARIO, proposta } from './fonetica.js';
 import { CARTE, scenaDi } from './figure.js';
 
 export const CHIAVE = 'occhio-e-mente-v1', LIMITE = 4000, GIORNO = 864e5;
@@ -28,7 +28,7 @@ export const proveDi = es => dati.prove.filter(p => p.es === es);
 // gr distingue prove non confrontabili tra loro, come testi antichi e di oggi
 export const migliore = (es, gr) => proveDi(es).filter(p => valida(p) && (gr == null || p.gr === gr)).sort((x, y) => y.punti - x.punti)[0];
 
-export const scheda = nn => dati.schedario[nn]?.p || SCHEDARIO[+nn];
+export const scheda = nn => dati.schedario[nn]?.p || proposta(nn);
 // Le carte hanno tre parole, con chiave numero più ruolo ('11s'). Quella che coincide con lo schedario dei numeri segue le sue modifiche.
 const mia = c => dati.schedario[c]?.p ? dati.schedario[c] : null, comune = (k, r) => CARTE[k][r] === SCHEDARIO[+k];
 export const miaScheda = (k, r) => mia(k + (r || '')) || (r && comune(k, r) ? mia(k) : null);
@@ -36,6 +36,7 @@ export const schedaCarta = (k, r) => miaScheda(k, r)?.p || CARTE[k][r];
 export const notaDi = (k, r) => miaScheda(k, r)?.i || '';
 export const immagineDi = (k, r) => notaDi(k, r) || scenaDi(k, r ? schedaCarta(k, r) : scheda(k));
 export function mettiScheda(c, p, i = '') { dati.schedario[c] = { p, ...(i && { i }), t: Date.now() }; scrivi(); }
+export const mieSchede = carte => Object.keys(dati.schedario).filter(c => dati.schedario[c].p && (carte ? c.length === 3 : c.length < 3));
 export function togliScheda(c) { for (const x of [c, c.slice(0, 2)]) if (x === c || comune(c.slice(0, 2), c[2])) dati.schedario[x] = { p: '', t: Date.now() }; scrivi(); } // vuota e datata, così vince anche sugli altri dispositivi
 
 // Punti deboli: errori degli ultimi 60 giorni meno le risposte giuste date dopo. Le chiavi sono numeri dello schedario.
@@ -57,13 +58,13 @@ const recente = (x = {}, y = {}) => { const r = { ...x }; for (const k in y) if 
 export const daSalvare = () => ({ v: 1, prove: dati.prove, livelli: dati.livelli, schedario: dati.schedario, segnalibri: dati.segnalibri, azzerato: dati.azzerato, iniziale: dati.iniziale });
 function sana(d) { // accetta solo ciò che ha la forma giusta: il file può venire da fuori
   if (!d || typeof d !== 'object' || d.v !== 1 || !Array.isArray(d.prove)) return null;
-  const num = x => typeof x === 'number' && isFinite(x), chiavi = v => Array.isArray(v) ? v.filter(k => /^\d\d$/.test(k)).slice(0, 60) : undefined;
+  const num = x => typeof x === 'number' && isFinite(x), chiavi = v => Array.isArray(v) ? v.filter(k => /^\d\d?$/.test(k)).slice(0, 60) : undefined;
   const prove = d.prove.filter(p => p && typeof p.id === 'string' && p.id.length < 40 && ESERCIZI[p.es] && num(p.t) && num(p.punti)).map(p => {
     const r = { id: p.id, es: p.es, t: p.t, punti: p.punti }; for (const k of ['liv', 'resa', 'tm', 'tr', 'err', 'n', 'pm', 'iniziale', 'serie']) if (num(p[k])) r[k] = p[k];
     if (p.vale === false) r.vale = false; for (const k of ['gr', 'd', 'x']) if (typeof p[k] === 'string') r[k] = p[k].slice(0, 80); for (const k of ['sb', 'gi']) { const c = chiavi(p[k]); if (c?.length) r[k] = c; } return r; });
   const og = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {}, livelli = {}, schedario = {}, segnalibri = {};
   for (const [k, l] of Object.entries(og(d.livelli))) if (ESERCIZI[k] && num(l?.liv)) livelli[k] = { liv: Math.min(ESERCIZI[k].max, Math.max(1, Math.round(l.liv))), buone: +l.buone || 0, cattive: +l.cattive || 0, t: +l.t || 0 };
-  for (const [k, s] of Object.entries(og(d.schedario))) if (/^\d\d[sao]?$/.test(k) && typeof s?.p === 'string') schedario[k] = { p: s.p.slice(0, 30), ...(typeof s.i === 'string' && s.i && { i: s.i.slice(0, 120) }), t: +s.t || 0 };
+  for (const [k, s] of Object.entries(og(d.schedario))) if (/^\d(\d[sao]?)?$/.test(k) && typeof s?.p === 'string') schedario[k] = { p: s.p.slice(0, 30), ...(typeof s.i === 'string' && s.i && { i: s.i.slice(0, 120) }), t: +s.t || 0 };
   for (const [k, s] of Object.entries(og(d.segnalibri)).slice(0, 3000)) segnalibri[k.slice(0, 60)] = { t: +s?.t || 0 };
   return { prove, livelli, schedario, segnalibri, azzerato: +d.azzerato || 0, iniziale: +d.iniziale || 0 };
 }
