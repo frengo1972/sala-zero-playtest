@@ -25,6 +25,30 @@ export const AIUTO = {
     metodo: ['Prima di cominciare guarda la tabella intera per un momento.', 'Mentre tocchi un numero, cerca già il successivo.', 'Se perdi il punto, torna al centro e riparti.'],
     misura: 'Conta il tempo per completare la tabella. Gli errori lo peggiorano.',
   },
+  parolampo: {
+    scopo: 'Riconoscere una parola intera in un istante, senza leggerla lettera per lettera.',
+    come: ['Guarda il punto. La parola appare al centro e sparisce subito.', 'Tocca la parola che hai visto, tra sei che si somigliano. Se preferisci, puoi scriverla.', 'Dopo la risposta si passa da soli alla successiva.'],
+    metodo: ['Guarda il centro della parola, non la prima lettera.', 'Cogli la forma intera: la lunghezza, l’inizio e la fine.', 'Non ripetere la parola a voce bassa mentre la guardi.', 'Quando scegliere diventa facile, passa alla risposta scritta: è più difficile.'],
+    misura: 'Contano le parole giuste, la loro lunghezza e il poco tempo. Le prove scritte e quelle a scelta hanno record separati.',
+  },
+  cerca: {
+    scopo: 'Riconoscere a colpo d’occhio una parola in mezzo a tante lettere.',
+    come: ['In alto leggi le parole da trovare. Nella tabella ci sono anche altre parole, messe per confonderti.', 'Trascina il dito dalla prima all’ultima lettera. Puoi anche toccare solo la prima e l’ultima.', 'Se ti fermi, tocca «Mostra le parole che mancano».'],
+    metodo: ['Guarda la tabella intera prima di cercare.', 'Scorri righe e colonne con lo sguardo largo, senza leggere una lettera alla volta.', 'Cerca le lettere rare, come Z, Q, F e G: si notano prima.', 'Tieni a mente due o tre parole insieme, non una sola.'],
+    misura: 'Contano le parole trovate, la grandezza della tabella e il tempo. I tentativi sbagliati tolgono punti.',
+  },
+  trova: {
+    scopo: 'Trovare in fretta un numero in mezzo a tanti altri.',
+    come: ['In alto vedi il numero da trovare.', 'Cerca la casella con lo stesso numero e toccala. Poi appare il numero successivo.'],
+    metodo: ['Tieni lo sguardo al centro della tabella e usa la coda dell’occhio.', 'Cerca il numero come una sola immagine, non cifra per cifra.', 'Attento ai numeri scambiati: 47 e 74 si confondono facilmente.'],
+    misura: 'Contano la grandezza della tabella e il tempo. I tocchi sbagliati tolgono punti.',
+  },
+  rombo: {
+    scopo: 'Allargare lo sguardo mentre leggi: una sola sosta per riga, sempre al centro.',
+    come: ['Le righe sono centrate. Partono strette, si allargano e poi si stringono di nuovo.', 'Guarda il punto al centro della riga accesa e scendi con il ritmo.', 'Alla fine rispondi alle domande: conta anche quanto hai capito.'],
+    metodo: ['Muovi gli occhi solo dall’alto in basso, mai di lato.', 'Le righe strette sono facili: usale per rilassare lo sguardo prima di quelle larghe.', 'Se perdi le parole ai lati, scegli un livello con righe più corte o abbassa la velocità.'],
+    misura: 'Il punteggio unisce velocità e risposte giuste. Salendo di livello aumentano la larghezza delle righe e la velocità.',
+  },
   lettura: {
     scopo: 'Misurare quanto leggi in fretta quando capisci davvero.',
     come: ['Leggi al tuo passo, senza correre.', 'Tocca «Ho finito di leggere» in fondo, poi rispondi alle domande.'],

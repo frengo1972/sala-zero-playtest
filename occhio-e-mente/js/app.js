@@ -14,7 +14,7 @@ import * as T from './testi.js';
 import { grafico } from './grafici.js';
 import { conto } from './motore/conto.js';
 
-export const VERSIONE = '0.3.2';
+export const VERSIONE = '0.4.0';
 const { ESERCIZI: E } = R, GIOCA = { ...lv, ...mm, metodo }, $ = q => document.querySelector(q), pagina = $('#pagina'), prova = $('#prova');
 let serie = null, abort = null;
 
@@ -51,13 +51,15 @@ function prepara(es) {
   const e = E[es]; if (!e) return vai('#/');
   const s = scelta[es] ??= {}, corpo = h('div', { class: 'preparazione ' + e.area });
   s.liv = P.livello(es);
-  const calcola = () => { const p = { ...R.parametri(es, s.liv) }; if (es === 'numeri') p.gruppo = s.gruppo || 2; if (es === 'domini') p.dominio = s.dominio && s.dominio !== 'caso' ? s.dominio : null; if (es === 'parole' || es === 'domini') p.riordina = s.modo ? s.modo === 'riordina' : s.liv <= 2; if (es === 'fissita' && s.parole) p.parole = s.parole; if (es === 'lettura') Object.assign(p, { min: T.LUNGHEZZE[s.minuti || 1][0], max: T.LUNGHEZZE[s.minuti || 1][1], gr: s.gr || '', testo: s.testo }); if (es === 'metodo') p.passo = s.passo || 'suoni'; return es === 'carte' ? R.perMazzo(p, pref.semi) : p; };
+  const calcola = () => { const p = { ...R.parametri(es, s.liv) }; if (es === 'numeri') p.gruppo = s.gruppo || 2; if (es === 'domini') p.dominio = s.dominio && s.dominio !== 'caso' ? s.dominio : null; if (es === 'parole' || es === 'domini') p.riordina = s.modo ? s.modo === 'riordina' : s.liv <= 2; if ((es === 'fissita' || es === 'rombo') && s.parole) p.parole = s.parole; if (es === 'parolampo') p.scrivi = s.modo === 'scrivi'; if (es === 'lettura') Object.assign(p, { min: T.LUNGHEZZE[s.minuti || 1][0], max: T.LUNGHEZZE[s.minuti || 1][1], gr: s.gr || '', testo: s.testo }); if (es === 'metodo') p.passo = s.passo || 'suoni'; return es === 'carte' ? R.perMazzo(p, pref.semi) : p; };
   const rifai = () => {
     const p = calcola(), passo = d => { s.liv = Math.min(e.max, Math.max(1, s.liv + d)); s.parole = null; rifai(); }, ultimo = P.proveDi(es).at(-1), m = P.migliore(es);
     corpo.replaceChildren(...[
       h('p', {}, h('b', {}, 'Obiettivo. '), AIUTO[es].scopo), h('ul', { class: 'istruzioni' }, AIUTO[es].come.map(x => h('li', {}, x))), h('a', { class: 'piatta guida', href: '#/aiuto/' + es }, 'Leggi il metodo e un esempio'),
       e.max > 1 && h('div', { class: 'campo' }, h('span', { class: 'nome' }, 'Livello'), h('div', { class: 'passo' }, bottone('−', () => passo(-1), 'piatta', { 'aria-label': 'Livello più basso', disabled: s.liv <= 1 }), h('output', { class: 'num' }, `${s.liv} di ${e.max}`), bottone('+', () => passo(1), 'piatta', { 'aria-label': 'Livello più alto', disabled: s.liv >= e.max })), h('p', { class: 'tenue', style: { 'padding-top': '.6rem' } }, R.descrivi(es, p) + '.')),
       es === 'fissita' && [scelte('Punti per riga', [4, 3, 2, 1].map(x => [x, String(x)]), p.punti, v => { s.liv = (4 - v) * 6 + 1; s.parole = null; rifai(); }), velocita(p, v => { s.parole = v; rifai(); })],
+      es === 'rombo' && velocita(p, v => { s.parole = v; rifai(); }),
+      es === 'parolampo' && scelte('Come rispondi', [['scegli', 'Scelgo la parola'], ['scrivi', 'Scrivo la parola']], p.scrivi ? 'scrivi' : 'scegli', v => { s.modo = v; }),
       es === 'parole' && scelte('Tipo di parole', R.NOMI_FASCE.map((x, i) => [i, x]), p.fascia, v => { s.liv = v * 4 + (s.liv - 1) % 4 + 1; rifai(); }),
       es === 'domini' && h('div', { class: 'campo' }, h('label', { for: 'dominio' }, 'Dominio'), h('select', { id: 'dominio', onchange: x => { s.dominio = x.target.value; rifai(); } }, h('option', { value: 'caso' }, 'A sorpresa'), Object.keys(DOMINI).map(d => h('option', { value: d, selected: d === s.dominio }, d)))),
       (es === 'parole' || es === 'domini') && scelte('Come rispondi', [['riordina', 'Riordino le parole'], ['scrivi', 'Scrivo le parole']], p.riordina ? 'riordina' : 'scrivi', v => { s.modo = v; }),
@@ -104,7 +106,7 @@ function esito(c, es, liv, p, r, reg, opz) {
   c.el.scrollTop = 0; c.el.querySelector('h1').focus({ preventScroll: true });
   if (serie) serie.ultimo = { es, liv, resa: r.resa };
 }
-const tieni = (es, p, l) => es === 'numeri' ? { gruppo: p.gruppo } : es === 'domini' ? { dominio: scelta.domini?.dominio && scelta.domini.dominio !== 'caso' ? p.dominio : null, riordina: p.riordina } : es === 'parole' ? { riordina: scelta.parole?.modo ? p.riordina : l <= 2 } : {};
+const tieni = (es, p, l) => es === 'parolampo' ? { scrivi: p.scrivi } : es === 'numeri' ? { gruppo: p.gruppo } : es === 'domini' ? { dominio: scelta.domini?.dominio && scelta.domini.dominio !== 'caso' ? p.dominio : null, riordina: p.riordina } : es === 'parole' ? { riordina: scelta.parole?.modo ? p.riordina : l <= 2 } : {};
 
 // ---- Serie: prova iniziale e allenamento del giorno ----
 function avviaSerie(tipo) {
@@ -128,8 +130,8 @@ function progressi(es) {
     h('section', { class: 'giorno' }, h('h2', {}, 'Copia dei progressi'), h('p', { class: 'tenue' }, 'Salva un file per tenerlo al sicuro o per passare a un altro telefono. Caricarlo unisce le prove, senza cancellare quelle che hai.'), h('div', { class: 'fila' }, bottone('Salva il file', esporta, 'piatta'), bottone('Carica un file', importa, 'piatta')), CONTO && h('a', { href: '#/conto' }, cz.utente ? 'Gestisci il conto Sala Zero' : 'Ritrova i progressi su ogni dispositivo con il conto Sala Zero')));
 }
 function progressiDi(es) {
-  const e = E[es], tutte = P.proveDi(es), gruppi = [...new Set(tutte.map(p => p.gr).filter(Boolean))], nomi = { oggi: 'Italiano di oggi', classico: 'Classici', miei: 'I miei testi', riordina: 'Riordinate', scrivi: 'Scritte', ...Object.fromEntries(Object.entries(PASSI).map(([k, v]) => [k, v[0]])) }, corpo = h('div', { class: 'preparazione ' + e.area }); let gr = gruppi.length > 1 ? tutte.at(-1).gr : null;
-  const lettura = es === 'lettura' || es === 'fissita', rifai = () => {
+  const e = E[es], tutte = P.proveDi(es), gruppi = [...new Set(tutte.map(p => p.gr).filter(Boolean))], nomi = { oggi: 'Italiano di oggi', classico: 'Classici', miei: 'I miei testi', riordina: 'Riordinate', scegli: 'Scelte', scrivi: 'Scritte', ...Object.fromEntries(Object.entries(PASSI).map(([k, v]) => [k, v[0]])) }, corpo = h('div', { class: 'preparazione ' + e.area }); let gr = gruppi.length > 1 ? tutte.at(-1).gr : null;
+  const lettura = es === 'lettura' || es === 'fissita' || es === 'rombo', rifai = () => {
     const v = tutte.filter(p => !gr || p.gr === gr), buone = v.filter(P.valida), m = [...buone].sort((a, b) => b.punti - a.punti)[0], prima = v[0];
     corpo.replaceChildren(...[gruppi.length > 1 && scelte('Mostra', gruppi.map(g => [g, nomi[g] || g]), gr, x => { gr = x; rifai(); }),
       h('dl', { class: 'misure' }, [['Record', m ? numero(m.punti) : 'nessuno'], ['Prima prova', prima ? numero(prima.punti) : ''], ['Prove', numero(v.length)]].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', { class: 'num' }, b)))),
@@ -175,7 +177,7 @@ function preferenze() {
     h('fieldset', { class: 'scelte' }, h('legend', {}, 'Colore dello sfondo'), h('div', { class: 'sfondi' }, Object.entries(SFONDI).map(([k, [n, c]]) => sfondo(k, n, c || (matchMedia('(prefers-color-scheme: dark)').matches ? SFONDI.notte[1] : SFONDI.chiaro[1]))), mio), h('p', { class: 'tenue' }, 'Il colore del testo si adatta da solo allo sfondo. «Automatico» segue il telefono.')),
     h('div', { class: 'campo' }, h('label', { for: 'corpo' }, 'Dimensione del testo'), h('input', { id: 'corpo', type: 'range', min: '15', max: '36', step: '1', value: String(pref.corpo), oninput: e => { metti('corpo', +e.target.value); scrivi(); } }), corpo),
     h('div', { class: 'campo' }, h('label', { for: 'inter' }, 'Spazio tra le righe'), h('input', { id: 'inter', type: 'range', min: '1.2', max: '2.2', step: '0.1', value: String(pref.interlinea), oninput: e => { metti('interlinea', +e.target.value); scrivi(); } }), inter),
-    scelte('Righe già lette, nei punti di fissità', [[true, 'Coperte'], [false, 'Visibili']], pref.copri, v => metti('copri', v)),
+    scelte('Righe già lette, nei punti di fissità e nel rombo', [[true, 'Coperte'], [false, 'Visibili']], pref.copri, v => metti('copri', v)),
     scelte('Punteggio di memoria', [[false, 'Elementi giusti'], [true, 'Regola delle gare']], pref.gara, v => metti('gara', v)), h('p', { class: 'tenue' }, 'Regola delle gare: su una riga di 40 cifre, 20 parole o un mazzo, un errore dimezza i punti e due li azzerano.'),
     h('div', { class: 'fila' }, bottone('Torna alle preferenze di partenza', () => fermo(() => { P.dati.pref = {}; P.scrivi(false); applica(); }), 'piatta')),
     h('section', { class: 'giorno' }, h('h2', {}, 'Dati'), CONTO && h('a', { href: '#/conto' }, 'Conto Sala Zero'), h('a', { href: '#/info' }, 'Metodo, fonti e crediti'), bottone('Cancella tutti i progressi', () => { if (confirm(`Cancellare tutte le prove, i livelli e i record${cz.utente ? ', anche dal conto Sala Zero' : ''}? Non si può annullare. Lo schedario resta.`)) { P.azzera(); avviso('Progressi cancellati.'); } }, 'piatta pericolo')));
