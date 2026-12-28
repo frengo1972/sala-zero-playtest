@@ -4,6 +4,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Scacco Lab · 0.3.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/scacco-lab/?v=0.3.0) del 28 dicembre 2026, origine `05e8400`, gioco `0bfe181`. Allenatore di scacchi con coach, ripasso degli errori, 14 guide e conto facoltativo. Giro completo riuscito in locale con Chromium a 390×844, 844×390, 360×640 e 1366×768, conto provato con un servizio simulato. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/scacco-lab/?v=0.3.0), commit `6692bfa`, su richiesta del proprietario e con il conto spento. Da provare: telefoni veri, Safari, Firefox, conto vero, chiarezza delle guide, livello Principiante.
+
 ### Occhio e Mente · 0.4.1
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/occhio-e-mente/?v=0.4.1) del 27 dicembre 2026, origine `5ef84d4`, gioco `c336d74`. Allenamento di lettura veloce e memoria, titolo provvisorio. La 0.4.0 aggiunge quattro esercizi (parole nascoste, numeri nascosti, righe a rombo, parole lampo) e gli elenchi di nomi di persona e personaggi storici. La 0.2.0 aggiunge livelli più difficili in cima agli esercizi e un tempo massimo per memorizzare; livelli e record della 0.1.0 restano validi. Livelli nuovi provati con Chrome a 390×844, 360×640 e 1280×800. Nel [catalogo](https://frengo1972.github.io/sala-zero/occhio-e-mente/?v=0.4.1), commit `1eb0560`, c’è la stessa versione, senza la pagina del conto. Da provare: telefoni veri, Safari, Firefox, difficoltà dei livelli, leggibilità dei testi, uso senza rete.
