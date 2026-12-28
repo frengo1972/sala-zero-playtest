@@ -4,9 +4,9 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Scacco Lab · 0.4.0
+### Scacco Lab · 0.4.1
 
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/scacco-lab/?v=0.4.0) del 28 dicembre 2026, origine `ebe1740`, gioco `0a411b4`. Allenatore di scacchi con coach, giudizio su ogni mossa, seguito, mosse da rigiocare, ripasso degli errori, 14 guide e conto facoltativo. Giro completo riuscito in locale con Chromium a 390×844, 844×390, 360×640 e 1366×768, conto provato con un servizio simulato. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/scacco-lab/?v=0.4.0), commit `8e6670c`, su richiesta del proprietario e con il conto spento. Da provare: telefoni veri, Safari, Firefox, conto vero, chiarezza delle guide, livello Principiante.
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/scacco-lab/?v=0.4.1) del 28 dicembre 2026, origine `5c72d0d`, gioco `8b1ac66`. Allenatore di scacchi con coach, giudizio su ogni mossa, seguito, mosse da rigiocare, ripasso degli errori, 14 guide e conto facoltativo. Giro completo riuscito in locale con Chromium a 390×844, 844×390, 360×640 e 1366×768, conto provato con un servizio simulato. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/scacco-lab/?v=0.4.1), commit `db4b1b4`, su richiesta del proprietario e con il conto acceso. Da provare: telefoni veri, Safari, Firefox, conto vero, chiarezza delle guide, livello Principiante.
 
 ### Occhio e Mente · 0.4.1
 
