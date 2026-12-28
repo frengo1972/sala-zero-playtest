@@ -1,8 +1,8 @@
 import { conto } from './motore/conto.js';
 
-// Nel catalogo pubblico il conto resta spento finché il proprietario non lo accende: basta mettere true qui.
+// Conto acceso anche nel catalogo pubblico per decisione del proprietario, 28 dicembre 2026. Con false si spegne solo lì.
 // Senza conto non parte nessuna richiesta.
-const CATALOGO = false;
+const CATALOGO = true;
 export const CONTO = CATALOGO || !location.pathname.startsWith('/sala-zero/');
 const $ = id => document.getElementById(id);
 const CHIUSO = 'L’accesso non è più valido, forse perché il conto è stato eliminato da un altro dispositivo. I progressi restano qui.';
