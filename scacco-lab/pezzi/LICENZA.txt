@@ -1,0 +1,6 @@
+Pezzi «Cburnett» di Colin M. L. Burnett.
+SVG distribuiti da Lichess e modificati per Sala Zero il 28 dicembre 2026: riquadro più stretto, tratti più spessi e contorno di contrasto. Valgono la stessa licenza e gli stessi crediti.
+Licenza: GNU General Public License, versione 2 o successiva.
+Sorgente: https://github.com/lichess-org/lila/tree/master/public/piece/cburnett
+Attribuzione: https://github.com/lichess-org/lila/blob/master/COPYING.md
+Testo completo: GPL-2.0.txt

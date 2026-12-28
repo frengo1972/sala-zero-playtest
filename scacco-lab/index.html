@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f6fa">
+  <meta name="description" content="Allenati a scacchi con un coach italiano e analisi Stockfish in tempo reale.">
+  <title>Scacco Lab · Sala Zero</title>
+  <link rel="stylesheet" href="stile.css">
+  <script type="module" src="js/app.mjs"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="topbar">
+      <div class="brand"><span class="brand-icon" aria-hidden="true">♞</span><strong>Scacco<span>Lab</span></strong></div>
+      <span class="studio">Sala Zero</span>
+      <nav class="tabs" aria-label="Sezioni">
+        <button id="mode-game" data-mode="game" aria-pressed="true">Gioca</button>
+        <button id="mode-errors" data-mode="errors" aria-pressed="false">Errori<span id="errors-count" class="count" hidden></span></button>
+        <button id="mode-guide" data-mode="guide" aria-pressed="false">Guide</button>
+      </nav>
+      <div class="top-actions">
+        <button id="voice" class="voice" aria-pressed="false">Voce spenta</button>
+        <button id="account" class="voice" aria-haspopup="dialog" hidden>Conto</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <h1 id="page-title" class="solo-lettore">Partita di allenamento</h1>
+    <div class="workspace">
+      <section class="playing" aria-label="Scacchiera">
+        <div class="player">
+          <span class="avatar dark" aria-hidden="true">♞</span>
+          <div class="who"><strong id="opponent">Stockfish</strong><small id="opponent-detail">Principiante</small></div>
+          <select id="level" aria-label="Livello dell’avversario">
+            <option value="guided">Principiante</option>
+            <option value="club">Circolo</option>
+            <option value="expert">Esperto</option>
+          </select>
+          <span class="turn" id="turn" role="status">Tocca a te</span>
+        </div>
+        <div class="board-row">
+          <div class="evaluation" aria-label="Valutazione a favore del Bianco" role="img">
+            <div class="evaluation-white"></div><span class="evaluation-label">–</span>
+          </div>
+          <div class="board-shell">
+            <div id="board" class="board" role="grid" aria-label="Scacchiera, lato del Bianco"></div>
+            <svg id="arrows" class="arrows" viewBox="0 0 100 100" aria-hidden="true"></svg>
+          </div>
+        </div>
+      </section>
+      <section id="review-chart" class="card review-chart" hidden aria-labelledby="review-chart-heading">
+        <header class="card-head"><h2 id="review-chart-heading">Andamento della partita</h2><output id="chart-value"></output></header>
+        <div class="chart-key"><span>+5 Bianco</span><span>0 Equilibrio</span><span>−5 Nero</span></div>
+        <canvas id="chart" aria-hidden="true"></canvas>
+        <label class="chart-navigation" for="chart-seek"><span id="chart-move">Posizione iniziale</span>
+          <input type="range" id="chart-seek" min="0" max="0" value="0">
+        </label>
+        <p id="review-progress" class="review-progress"></p>
+        <button id="review-retry" class="secondary" hidden>Riprendi analisi</button>
+      </section>
+      <aside class="panels" aria-label="Strumenti di allenamento">
+        <section id="coach-panel" class="card coach" tabindex="-1">
+          <header class="card-head"><span class="coach-icon" aria-hidden="true">♘</span><h2>Coach</h2><span id="engine-status" class="engine-status" role="status">Avvio motore</span></header>
+          <div class="feedback" aria-live="polite">
+            <span id="grade" class="grade" data-tone="neutral">Prima mossa</span>
+            <h3 id="feedback-title">Controlla il centro</h3>
+            <p id="feedback-text">Prova a muovere il pedone in e2 fino a e4. Aprirai una diagonale all’alfiere e controllerai due case centrali.</p>
+            <ol id="feedback-list" class="plan" hidden></ol>
+            <p id="saved-note" class="saved-note" hidden>Posizione salvata in «Errori».</p>
+          </div>
+          <div id="variation" class="variation" hidden>
+            <span id="variation-label">Variante del motore</span><div id="variation-moves"></div>
+          </div>
+          <button id="open-guide" class="secondary wide" hidden>Leggi la guida</button>
+          <div class="actions">
+            <button id="to-errors" class="primary" data-mode="errors" hidden>Rigioca gli errori</button>
+            <button id="guide-next" class="primary" hidden>Avanti</button>
+            <button id="plan" class="primary">Che piano ho?</button>
+            <button id="hint" class="secondary">Mostra mossa</button>
+            <button id="guide-prev" class="secondary" hidden>Indietro</button>
+            <button id="replay" class="quiet">Ascolta</button>
+          </div>
+        </section>
+        <div class="game-actions">
+          <button id="review-toggle" class="secondary" aria-pressed="false">Analizza partita</button>
+          <button id="undo" class="quiet">Annulla turno</button>
+          <button id="reset" class="quiet">Nuova partita</button>
+        </div>
+        <section id="review-panel" class="card review-panel" hidden aria-labelledby="review-heading">
+          <header class="card-head">
+            <h2 id="review-heading">Confronto mosse</h2>
+            <label class="review-count">Varianti
+              <select id="review-count"><option value="3">3</option><option value="5">5</option></select>
+            </label>
+          </header>
+          <p id="review-focus" class="review-focus"></p>
+          <div id="review-comparison" class="review-comparison" aria-live="polite"></div>
+          <div id="review-lines" class="review-lines" aria-label="Varianti del motore"></div>
+          <button id="review-return" class="secondary" hidden>Torna alla mossa giocata</button>
+        </section>
+        <section id="errors-panel" class="card errors" hidden aria-labelledby="errors-heading">
+          <header class="card-head"><h2 id="errors-heading">I tuoi progressi</h2><button id="errors-clear" class="quiet">Cancella tutto</button></header>
+          <p id="errors-summary" class="errors-summary"></p>
+          <p id="games-summary" class="errors-summary" hidden></p>
+          <ul id="errors-themes" class="errors-themes"></ul>
+          <p class="errors-info">Una posizione è imparata dopo tre soluzioni senza aiuto, in giorni diversi. <span id="data-where">I dati restano su questo dispositivo.</span></p>
+        </section>
+        <section id="guide-panel" class="card guides" hidden aria-labelledby="guide-heading">
+          <header class="card-head"><h2 id="guide-heading">Tutte le guide</h2><span id="guide-progress"></span></header>
+          <div id="guide-list"></div>
+        </section>
+        <section id="history-panel" class="card history">
+          <header class="card-head"><h2>Mosse</h2><button id="export" class="quiet">Scarica PGN</button></header>
+          <p class="session-stats" id="session-stats" aria-live="polite" hidden></p>
+          <div id="moves" class="moves" aria-label="Mosse giocate"></div>
+          <footer class="history-controls">
+            <button id="first" class="icon" aria-label="Posizione iniziale" title="Posizione iniziale">|‹</button>
+            <button id="prev" class="icon" aria-label="Posizione precedente" title="Posizione precedente">‹</button>
+            <button id="next" class="icon" aria-label="Posizione successiva" title="Posizione successiva">›</button>
+            <button id="last" class="icon" aria-label="Posizione attuale" title="Posizione attuale">›|</button>
+          </footer>
+        </section>
+      </aside>
+    </div>
+    <footer class="foot">
+      <span>Scacco Lab 0.3.0 · Sala Zero</span>
+      <details>
+        <summary>Crediti e comandi</summary>
+        <p>La torre si muove in orizzontale o verticale, l’alfiere in diagonale e la donna in entrambe le direzioni. Il re si sposta di una casa. Il cavallo salta a L. Il pedone avanza diritto e cattura in diagonale.</p>
+        <p>Seleziona un pezzo e poi una destinazione, oppure trascinalo. Da tastiera usa le frecce e premi Invio per selezionare.</p>
+        <p><a href="js/vendor/stockfish-GPL-3.0.txt">Stockfish 19 · GPL-3.0</a> · <a href="https://github.com/nmrugg/stockfish.js/tree/v19.0.0">Sorgente Stockfish.js</a> · <a href="js/vendor/chess-LICENSE.txt">chess.js · BSD-2-Clause</a> · <a href="pezzi/LICENZA.txt">Pezzi di Cburnett, modificati · GPL-2.0</a> · <a href="js/vendor/SUPABASE-LICENSE.txt">supabase-js · MIT</a></p>
+      </details>
+    </footer>
+  </main>
+  <dialog id="promotion" aria-labelledby="promotion-title">
+    <form method="dialog">
+      <h2 id="promotion-title">Scegli la promozione</h2>
+      <div class="promotion-options">
+        <button value="q">Donna</button><button value="r">Torre</button><button value="b">Alfiere</button><button value="n">Cavallo</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="clear-errors" aria-labelledby="clear-title">
+    <form method="dialog">
+      <h2 id="clear-title">Cancellare tutti gli errori salvati?</h2>
+      <p>Perdi anche i progressi del ripasso. Non puoi tornare indietro.</p>
+      <div class="promotion-options"><button value="">Annulla</button><button value="cancella">Cancella tutto</button></div>
+    </form>
+  </dialog>
+  <dialog id="account-dialog" class="account" aria-labelledby="account-title">
+    <header class="card-head"><h2 id="account-title">Conto Sala Zero</h2><form method="dialog"><button class="quiet">Chiudi</button></form></header>
+    <p id="account-status" class="muted" role="status"></p>
+    <div id="account-in" hidden>
+      <p id="account-who"></p>
+      <div class="actions"><button id="account-sync" class="primary">Salva adesso</button><button id="account-exit" class="secondary">Esci</button><button id="account-delete" class="quiet danger">Elimina il conto</button></div>
+    </div>
+    <div id="account-password-box" hidden>
+      <h3>Questa è la tua password</h3>
+      <input id="account-new-password" type="text" readonly aria-label="La tua password" autocomplete="new-password">
+      <p>Salvala adesso: la vedi solo questa volta. Sala Zero non manda email, quindi una password persa non si recupera.</p>
+      <div class="actions"><button id="account-copy" class="secondary">Copia</button><button id="account-saved" class="primary">L’ho salvata</button></div>
+    </div>
+    <div id="account-out">
+      <p>Il conto è facoltativo. Ritrovi errori e progressi su ogni dispositivo. Vale per tutti i giochi di Sala Zero che lo usano.</p>
+      <p id="account-wait" class="muted"></p>
+      <div id="account-form" hidden>
+        <fieldset><legend>Hai almeno 14 anni?</legend>
+          <label><input type="radio" name="account-age" value="si"> Sì</label><label><input type="radio" name="account-age" value="no"> No</label>
+        </fieldset>
+        <label id="account-consent-row" class="consent" hidden><input id="account-consent" type="checkbox"><span id="account-consent-text"></span></label>
+        <p><a href="pagine/dati-conto.html" target="_blank">Come vengono trattati i dati</a></p>
+        <button id="account-google" class="secondary wide" hidden>Continua con Google</button>
+        <form id="account-login">
+          <div id="account-mail">
+            <label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" autocapitalize="off">
+            <button id="account-register" type="button" class="primary wide">Registrati e ricevi la password</button>
+            <label for="account-password">Hai già una password?</label><input id="account-password" type="password" autocomplete="current-password">
+            <button type="submit" class="secondary wide">Entra</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <p id="account-error" class="account-error" role="alert"></p>
+  </dialog>
+</body>
+</html>
