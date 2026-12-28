@@ -11,10 +11,10 @@ export const san = move => move.san
   .replace(/=([NBRQK])/, (_, letter) => '=' + lettere[letter]);
 export const decode = code => ({ from: code.slice(0, 2), to: code.slice(2, 4), promotion: code[4] });
 
-export function leggiVariante(fen, codes) {
+export function leggiVariante(fen, codes, massimo = 5) {
   const scacchi = new Chess(fen);
   const mosse = [];
-  for (const code of codes.slice(0, 5)) {
+  for (const code of codes.slice(0, massimo)) {
     if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(code)) break;
     try {
       mosse.push(scacchi.move(decode(code)));
@@ -33,6 +33,22 @@ export function punteggio(line) {
 
 export function chance(line) {
   return 1 / (1 + Math.exp(-punteggio(line) / 270));
+}
+
+// Giudizio su una mossa di chiunque: best e actual sono visti da chi muove.
+export function qualita(best, actual, migliore) {
+  const loss = Math.max(0, chance(best) - chance(actual));
+  const pedoni = best.kind === 'cp' && actual.kind === 'cp' ? Math.max(0, best.value - actual.value) / 100 : null;
+  const costo = pedoni >= .1 ? 'costa circa ' + pedoni.toFixed(1).replace('.', ',') + (pedoni.toFixed(1) === '1.0' ? ' pedone' : ' pedoni')
+    : actual.kind === 'mate' && actual.value <= 0 && best.kind === 'cp' ? 'permette il matto'
+      : best.kind === 'mate' && best.value > 0 && actual.kind === 'cp' ? 'perde un matto' : '';
+  const voce = (nome, simbolo, tone) => ({ nome, simbolo, tone, costo });
+  if (migliore || punteggio(actual) >= punteggio(best)) return { ...voce('La migliore', '★', 'best'), costo: '' };
+  if (best.kind === 'mate' && best.value === 1) return voce('Occasione mancata', '?', 'warn');
+  if (loss < .025) return voce('Ottima', '!', 'good');
+  if (loss < .075) return voce('Buona', '✓', 'good');
+  if (loss < .15) return voce('Imprecisione', '?!', 'warn');
+  return loss < .27 ? voce('Errore', '?', 'bad') : voce('Errore grave', '??', 'bad');
 }
 
 function descrivi(move) {
@@ -102,11 +118,11 @@ export function commento(move, best, actual) {
     title = 'Hai sviluppato il cavallo';
     testo = 'Il cavallo entra in gioco. Controlla da quali case può sostenere i tuoi pedoni o attaccare quelli avversari.';
   }
-  return {
-    grade, tone, title, text: testo, loss,
-    moves: tone === 'good' ? linea : ideale,
-    label: tone === 'good' ? 'Possibile continuazione' : 'Alternativa del motore',
-  };
+  const seguiti = [{ label: 'Che cosa succede dopo ' + san(move), moves: leggiVariante(move.before, actual.pv, 8) }];
+  if (ideale[0] && uci(ideale[0]) !== uci(move)) {
+    seguiti.push({ label: 'Con la mossa migliore, ' + san(ideale[0]), moves: leggiVariante(move.before, best.pv, 8) });
+  }
+  return { grade, tone, title, text: testo, loss, seguiti };
 }
 
 // Una mossa va rigiocata quando costa almeno un errore pieno o lascia sfuggire un matto immediato.

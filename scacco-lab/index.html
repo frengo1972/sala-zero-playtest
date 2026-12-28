@@ -48,6 +48,7 @@
             <svg id="arrows" class="arrows" viewBox="0 0 100 100" aria-hidden="true"></svg>
           </div>
         </div>
+        <p id="lead" class="lead"></p>
       </section>
       <section id="review-chart" class="card review-chart" hidden aria-labelledby="review-chart-heading">
         <header class="card-head"><h2 id="review-chart-heading">Andamento della partita</h2><output id="chart-value"></output></header>
@@ -63,15 +64,15 @@
         <section id="coach-panel" class="card coach" tabindex="-1">
           <header class="card-head"><span class="coach-icon" aria-hidden="true">♘</span><h2>Coach</h2><span id="engine-status" class="engine-status" role="status">Avvio motore</span></header>
           <div class="feedback" aria-live="polite">
-            <span id="grade" class="grade" data-tone="neutral">Prima mossa</span>
+            <span id="grade" class="grade" data-tone="neutral">Prima mossa</span><span id="verdict" class="grade verdict" hidden></span>
             <h3 id="feedback-title">Controlla il centro</h3>
             <p id="feedback-text">Prova a muovere il pedone in e2 fino a e4. Aprirai una diagonale all’alfiere e controllerai due case centrali.</p>
             <ol id="feedback-list" class="plan" hidden></ol>
+            <p id="answer" class="answer" hidden></p>
             <p id="saved-note" class="saved-note" hidden>Posizione salvata in «Errori».</p>
           </div>
-          <div id="variation" class="variation" hidden>
-            <span id="variation-label">Variante del motore</span><div id="variation-moves"></div>
-          </div>
+          <div id="variation" class="variation" hidden></div>
+          <button id="retry-move" class="secondary wide" hidden>Rigioca questa mossa</button>
           <button id="open-guide" class="secondary wide" hidden>Leggi la guida</button>
           <div class="actions">
             <button id="to-errors" class="primary" data-mode="errors" hidden>Rigioca gli errori</button>
@@ -84,6 +85,8 @@
         </section>
         <div class="game-actions">
           <button id="review-toggle" class="secondary" aria-pressed="false">Analizza partita</button>
+          <button id="branch-back" class="secondary" hidden>Torna alla partita di prima</button>
+          <button id="bar-toggle" class="quiet">Nascondi vantaggio</button>
           <button id="undo" class="quiet">Annulla turno</button>
           <button id="reset" class="quiet">Nuova partita</button>
         </div>
@@ -124,7 +127,7 @@
       </aside>
     </div>
     <footer class="foot">
-      <span>Scacco Lab 0.3.0 · Sala Zero</span>
+      <span>Scacco Lab 0.4.0 · Sala Zero</span>
       <details>
         <summary>Crediti e comandi</summary>
         <p>La torre si muove in orizzontale o verticale, l’alfiere in diagonale e la donna in entrambe le direzioni. Il re si sposta di una casa. Il cavallo salta a L. Il pedone avanza diritto e cattura in diagonale.</p>

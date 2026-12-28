@@ -2,7 +2,7 @@ import { Chess } from './vendor/chess.mjs';
 import { Motore } from './motore.mjs';
 import { disegnaGrafico, passoGrafico, Revisione, valutazione } from './revisione.mjs';
 import { confronto, etichettaMossa } from './pannello-revisione.mjs';
-import { commento, consiglio, daRigiocare, decode, nomi, punteggio, san, tentativo, uci } from './coach.mjs';
+import { commento, consiglio, daRigiocare, decode, nomi, punteggio, qualita, san, tentativo, uci } from './coach.mjs';
 import { Errori, PASSI, tema, temi } from './errori.mjs';
 import { gruppi, guida, guide } from './guide.mjs';
 import { CONTO, collegaConto } from './pagina-conto.mjs';
@@ -11,8 +11,12 @@ import { archivio } from './motore/salva.js';
 
 const $ = id => document.getElementById(id);
 const files = 'abcdefgh';
-// I pezzi si caricano subito e restano in memoria: la scacchiera si ridisegna senza lampeggiare.
-const pieces = [...'wb'].flatMap(color => [...'KQRBNP'].map(type => Object.assign(new Image(), { src: 'pezzi/' + color + type + '.svg' })));
+// Le immagini dei pezzi si caricano una volta e si spostano da una casella all'altra: ricrearle a ogni mossa le faceva sparire per un attimo.
+const pieces = new Map([...'wb'].flatMap(color => [...'KQRBNP'].map(type => [color + type, [pieceImage(color + type)]])));
+
+function pieceImage(code) {
+  return Object.assign(new Image(), { src: 'pezzi/' + code + '.svg', alt: '', decoding: 'sync' });
+}
 const DEPTH = 12;
 const livelli = {
   guided: { depth: 5, candidates: 6, gap: 215 },
@@ -36,6 +40,9 @@ let view = 0;
 let explore = null;
 let messages;
 let scores;
+let qualities; // giudizio per ogni semimossa, anche del Nero
+let lineButtons = [];
+let lineTimer = 0;
 let feedback;
 let pendingMove;
 let busy;
@@ -43,7 +50,7 @@ let voice = false;
 let engineState = 'loading';
 let solved = false;
 let review = null;
-const salvataggio = archivio('scacco-lab-v1', { errori: [], partita: null });
+const salvataggio = archivio('scacco-lab-v1', { errori: [], partita: null, ramo: null, barra: true });
 let cloud = null;
 // Errori, partite finite e guide passano anche dal conto; la partita in corso resta sul dispositivo.
 const errori = new Errori({
@@ -104,23 +111,73 @@ function showFeedback(item, speak = false) {
     if (all.findIndex(other => other.guida === point.guida) === index) row.append(button);
     return row;
   }));
-  $('variation').hidden = !item.moves?.length;
-  $('variation-label').textContent = item.label || 'Variante del motore';
-  $('variation-moves').replaceChildren();
-  item.moves?.forEach((move, index) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = san(move);
-    button.title = 'Mostra la variante fino a ' + san(move);
-    button.addEventListener('click', () => {
-      if (busy) return;
-      explore = move;
-      selected = null;
-      render();
-    });
-    $('variation-moves').append(button);
-  });
+  const lines = item.seguiti ?? (item.moves?.length ? [{ label: item.label || 'Variante del motore', moves: item.moves }] : []);
+  stopLine();
+  lineButtons = [];
+  $('variation').hidden = !lines.length;
+  $('variation').replaceChildren(...lines.map(({ label, moves }) => {
+    const box = document.createElement('div');
+    const head = document.createElement('div');
+    const name = document.createElement('span');
+    const watch = document.createElement('button');
+    const list = document.createElement('div');
+    box.className = 'line';
+    head.className = 'line-head';
+    list.className = 'line-moves';
+    name.textContent = label;
+    watch.type = 'button';
+    watch.className = 'watch';
+    watch.textContent = 'Guarda';
+    watch.setAttribute('aria-label', 'Guarda sulla scacchiera: ' + label);
+    watch.addEventListener('click', () => watchLine(moves));
+    head.append(name, watch);
+    list.append(...moves.map(move => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = san(move);
+      button.title = 'Mostra la variante fino a ' + san(move);
+      button.addEventListener('click', () => showLine(move));
+      lineButtons.push([button, move]);
+      return button;
+    }));
+    box.append(head, list);
+    return box;
+  }));
+  const { giudizio } = item;
+  $('verdict').hidden = !giudizio;
+  $('grade').hidden = Boolean(giudizio);
+  if (giudizio) {
+    $('verdict').dataset.tone = giudizio.tone;
+    $('verdict').textContent = giudizio.simbolo + ' ' + giudizio.nome + (giudizio.costo ? ' · ' + giudizio.costo : '');
+  }
   if (speak && voice) speech(spoken(item));
+}
+
+function stopLine() {
+  clearTimeout(lineTimer);
+  lineTimer = 0;
+}
+
+function showLine(move) {
+  if (busy) return;
+  stopLine();
+  explore = move;
+  selected = null;
+  render();
+}
+
+// Fa scorrere la variante sulla scacchiera, una mossa alla volta. Qualunque altro comando la ferma.
+function watchLine(moves) {
+  if (busy) return;
+  stopLine();
+  $('board').scrollIntoView({ block: 'nearest' });
+  const next = index => {
+    explore = moves[index];
+    selected = null;
+    render();
+    lineTimer = index + 1 < moves.length ? setTimeout(() => next(index + 1), 1200) : 0;
+  };
+  next(0);
 }
 
 const spoken = item => item.punti ? item.punti.map(point => point.testo).join(' ') : item.text;
@@ -153,7 +210,9 @@ function renderBoard(history) {
   const checked = position.isCheck() ? position.findPiece({ type: 'k', color: position.turn() })[0] : null;
   const live = !review?.active && !explore && view === history.length;
   const marks = live ? feedback?.case ?? [] : [];
+  const badge = explore ? null : qualities.get(view);
   const rows = [];
+  const used = {};
   for (let rank = 8; rank >= 1; rank--) {
     const row = document.createElement('div');
     row.className = 'rank';
@@ -181,12 +240,20 @@ function renderBoard(history) {
       if (rank === 1) button.append(coordinate(files[column], 'file'));
       if (column === 0) button.append(coordinate(rank, 'rank-label'));
       if (piece) {
-        const image = document.createElement('img');
-        image.src = 'pezzi/' + piece.color + piece.type.toUpperCase() + '.svg';
-        image.alt = '';
-        image.decoding = 'sync';
+        const code = piece.color + piece.type.toUpperCase();
+        const pool = pieces.get(code);
+        const index = used[code] = (used[code] ?? -1) + 1;
+        const image = pool[index] ??= pieceImage(code);
         image.draggable = piece.color === 'w' && canPlay();
         button.append(image);
+      }
+      if (badge && last?.to === square) {
+        const sign = document.createElement('span');
+        sign.className = 'badge';
+        sign.dataset.tone = badge.tone;
+        sign.setAttribute('aria-hidden', 'true');
+        sign.textContent = badge.simbolo;
+        button.append(sign);
       }
       cell.append(button);
       row.append(cell);
@@ -229,6 +296,12 @@ function render() {
   const score = explore ? null : (review?.active ? review.scores : scores).get(view);
   const evalBar = document.querySelector('.evaluation');
   updateEvaluation(evalBar, score);
+  const bar = salvataggio.dati.barra !== false && mode !== 'guide';
+  document.querySelector('.workspace').classList.toggle('no-bar', !bar);
+  $('lead').hidden = !bar;
+  $('bar-toggle').hidden = mode === 'guide';
+  $('bar-toggle').textContent = bar ? 'Nascondi vantaggio' : 'Mostra vantaggio';
+  for (const [button, move] of lineButtons) button.setAttribute('aria-pressed', String(explore === move));
   $('hint').disabled = busy || (!explore && !canPlay() && engineState !== 'error');
   $('hint').textContent = explore ? mode === 'game' ? 'Torna alla partita' : 'Torna alla posizione' : engineState === 'error' && mode === 'game' ? 'Riprova motore' : mode === 'game' ? 'Mostra mossa' : clues ? 'Mostra soluzione' : 'Dammi un indizio';
   const assessed = [...messages.entries()].filter(([step, item]) => history[step - 1]?.color === 'w' && typeof item.loss === 'number');
@@ -257,6 +330,12 @@ function render() {
   $('guide-prev').hidden = mode !== 'guide' || Boolean(explore) || !step;
   $('guide-panel').hidden = mode !== 'guide';
   renderGuides();
+  const answer = mode === 'game' && !explore && view % 2 === 0 ? qualities.get(view) : null;
+  $('answer').hidden = !answer;
+  if (answer) $('answer').textContent = 'Il Nero ha risposto ' + san(history[view - 1]) + ': ' + answer.nome.toLowerCase() + (answer.costo ? ', ' + answer.costo : '') + '.';
+  $('retry-move').hidden = mode !== 'game' || reviewing || !feedback?.giudizio;
+  $('retry-move').disabled = busy;
+  $('branch-back').hidden = mode !== 'game' || reviewing || !salvataggio.dati.ramo;
   $('undo').hidden = reviewing || mode !== 'game';
   $('history-panel').hidden = mode !== 'game';
   $('errors-panel').hidden = mode !== 'errors';
@@ -392,6 +471,13 @@ function renderMoves(history) {
       button.type = 'button';
       button.dataset.ply = step;
       button.textContent = san(move);
+      const verdict = qualities.get(step);
+      if (verdict) {
+        const sign = document.createElement('b');
+        sign.dataset.tone = verdict.tone;
+        sign.textContent = verdict.simbolo;
+        button.append(sign);
+      }
       if (review?.active) {
         const value = document.createElement('small');
         value.className = 'move-score';
@@ -400,7 +486,7 @@ function renderMoves(history) {
         value.textContent = review.scores.get(step)?.label ?? '…';
         button.append(value);
       }
-      button.setAttribute('aria-label', (move.color === 'w' ? 'Bianco ' : 'Nero ') + number.textContent + ' ' + san(move));
+      button.setAttribute('aria-label', (move.color === 'w' ? 'Bianco ' : 'Nero ') + number.textContent + ' ' + san(move) + (verdict ? ', ' + verdict.nome : ''));
       if (review?.active) button.setAttribute('aria-describedby', 'move-eval-' + step);
       if (step === view && !explore) button.setAttribute('aria-current', 'true');
       button.disabled = busy;
@@ -421,6 +507,7 @@ function defaultFeedback() {
 
 function jump(target) {
   if (busy) return;
+  stopLine();
   explore = null;
   selected = null;
   view = Math.max(0, Math.min(ply(), target));
@@ -436,6 +523,7 @@ function toggleReview() {
     return;
   }
   if (mode !== 'game' || busy || !ply()) return;
+  stopLine();
   review ??= new Revisione(start, chess.history({ verbose: true }), (event, step) => {
     if (event === 'score') {
       const value = $('move-eval-' + step);
@@ -481,11 +569,22 @@ function updateComparison() {
   });
 }
 
+function lead(score) {
+  if (!score) return explore ? 'Stai guardando una variante' : 'Vantaggio non ancora calcolato';
+  const side = score.white > 0 ? 'Bianco' : 'Nero';
+  if (view === ply() && !explore && chess.isCheckmate()) return 'Scacco matto: vince il ' + (chess.turn() === 'b' ? 'Bianco' : 'Nero');
+  const amount = Math.abs(score.white);
+  if (score.label.includes('M')) return side + ': matto in vista (' + score.label + ')';
+  if (amount < 50) return 'Partita in equilibrio (' + score.label + ')';
+  return side + (amount < 150 ? ' in leggero vantaggio' : amount < 350 ? ' in netto vantaggio' : ' in vantaggio decisivo') + ' (' + score.label + ')';
+}
+
 function updateEvaluation(bar, score) {
   const label = score?.label ?? '–';
   bar.setAttribute('aria-label', score ? 'Valutazione per il Bianco ' + label : 'Valutazione non disponibile');
   bar.style.setProperty('--fill', (score ? score.fill : 50) + '%');
   bar.querySelector('.evaluation-label').textContent = label;
+  $('lead').textContent = lead(score);
 }
 
 function position(history = chess.history({ verbose: true })) {
@@ -518,7 +617,7 @@ function saveGame() {
   salvataggio.dati.partita = ply() ? {
     id: gameId,
     mosse: chess.history({ verbose: true }).map(uci), livello: $('level').value,
-    note: [...messages], valutazioni: [...scores],
+    note: [...messages], valutazioni: [...scores], giudizi: [...qualities],
   } : null;
   salvataggio.scrivi();
 }
@@ -538,10 +637,12 @@ function restoreGame() {
     for (const code of saved.mosse) game.move(decode(code));
     messages = new Map(saved.note);
     scores = new Map(saved.valutazioni);
+    qualities = new Map(saved.giudizi);
     chess = game;
   } catch {
     messages = new Map();
     scores = new Map();
+    qualities = new Map();
     return false;
   }
   gameId = saved.id || gameId;
@@ -573,7 +674,10 @@ async function prepare() {
   }
 }
 
+const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
 function reset(resume = false) {
+  stopLine();
   review?.close();
   review = null;
   generation++;
@@ -598,9 +702,13 @@ function reset(resume = false) {
   busy = false;
   messages = new Map();
   scores = new Map();
-  gameId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  qualities = new Map();
+  gameId = nuovoId();
   const resumed = mode === 'game' && resume && restoreGame();
-  if (mode === 'game' && !resumed) saveGame();
+  if (mode === 'game' && !resumed) {
+    salvataggio.dati.ramo = null;
+    saveGame();
+  }
   focusSquare = 'e2';
   const replay = mode === 'errors';
   const lessons = mode === 'guide';
@@ -644,11 +752,26 @@ async function rispostaStockfish(active, token, evaluation) {
   chess.move(decode(code));
   view = ply();
   scores.set(view, valutazione(result.lines.find(line => line.pv[0] === code), 'b'));
+  // Il giudizio sul Nero parte dalla valutazione appena fatta sulla mossa del Bianco.
+  const expected = evaluation?.pv[1];
+  if (expected) {
+    const before = { kind: evaluation.kind, value: -evaluation.value };
+    const moves = position();
+    const played = expected === code ? before
+      : (await active.search({ fen: moves.fen, moves: moves.moves.slice(0, -1) }, { depth: DEPTH - 1, move: code })).lines[0];
+    if (token !== generation) return;
+    if (played) {
+      qualities.set(view, qualita(before, played, expected === code));
+      if (expected !== code) scores.set(view, valutazione(played, 'b'));
+    }
+  }
   if (chess.isCheckmate() || chess.isDraw()) {
     const text = chess.isCheckmate()
       ? 'Il Nero ha dato scacco matto. Rivedi le ultime mosse per capire come ci è arrivato.'
       : 'La partita è terminata in parità.';
-    showFeedback({ grade: 'Fine partita', tone: 'neutral', title: status(), text }, true);
+    // Il giudizio sull'ultima mossa resta: è il momento in cui serve rivederla o rigiocarla.
+    const { giudizio, seguiti, guida, saved } = feedback;
+    showFeedback({ grade: 'Fine partita', tone: 'neutral', title: status(), text, giudizio, seguiti, guida, saved }, true);
   }
   messages.set(view, feedback);
 }
@@ -668,8 +791,11 @@ async function analyze(move, token) {
     }
     if (token !== generation) return;
     if (!best.lines[0] || !actual.lines[0]) throw new Error('Valutazione incompleta.');
+    const first = best.lines[0].pv[0] === uci(move);
     if (punteggio(actual.lines[0]) > punteggio(best.lines[0])) best = actual;
     const note = commento(move, best.lines[0], actual.lines[0]);
+    note.giudizio = qualita(best.lines[0], actual.lines[0], first);
+    qualities.set(view, note.giudizio);
     if (daRigiocare(note)) {
       note.saved = errori.aggiungi(move, best.lines[0], actual.lines[0]);
       note.guida = temi[tema(move.before, best.lines[0], actual.lines[0])].guida;
@@ -731,6 +857,7 @@ async function retry(move, token) {
 
 function play(move) {
   if (!canPlay()) return;
+  stopLine();
   review = null;
   const played = chess.move(move);
   explore = null;
@@ -790,6 +917,7 @@ function activate(square) {
 }
 
 async function hint() {
+  stopLine();
   if (explore) { jump(view); return; }
   if (busy) return;
   if (mode === 'guide') {
@@ -897,6 +1025,35 @@ $('plan').addEventListener('click', () => {
   showFeedback({ grade: 'Strategia', tone: 'neutral', title: 'Che cosa guardare adesso', text: '', punti, case: punti.flatMap(point => point.case) }, true);
   render();
 });
+$('bar-toggle').addEventListener('click', () => {
+  salvataggio.dati.barra = salvataggio.dati.barra === false;
+  salvataggio.scrivi();
+  render();
+});
+// Torna a prima della mossa che si sta guardando. La partita di partenza resta da parte finché non se ne comincia un'altra.
+$('retry-move').addEventListener('click', () => {
+  if (busy || mode !== 'game' || review?.active || !feedback?.giudizio) return;
+  const end = view - (view % 2 ? 1 : 2);
+  const played = chess.history({ verbose: true })[end];
+  if (!played) return;
+  salvataggio.dati.ramo ??= structuredClone(salvataggio.dati.partita);
+  gameId = nuovoId();
+  review = null;
+  while (ply() > end) chess.undo();
+  for (const map of [scores, messages, qualities]) for (const key of map.keys()) if (key > end) map.delete(key);
+  saveGame();
+  jump(end);
+  showFeedback({ grade: 'Rigioca', tone: 'neutral', title: 'Prova un’altra mossa', text: 'Avevi giocato ' + san(played) + '. Cerca di meglio: la partita di prima resta da parte.' });
+  render();
+  $('board').scrollIntoView({ block: 'nearest' });
+});
+$('branch-back').addEventListener('click', () => {
+  if (!salvataggio.dati.ramo) return;
+  salvataggio.dati.partita = salvataggio.dati.ramo;
+  salvataggio.dati.ramo = null;
+  salvataggio.scrivi();
+  reset(true);
+});
 $('open-guide').addEventListener('click', () => { if (feedback.guida) openGuide(feedback.guida); });
 $('guide-next').addEventListener('click', () => {
   if (solved) {
@@ -939,6 +1096,7 @@ $('undo').addEventListener('click', () => {
   const end = ply();
   for (const key of scores.keys()) if (key > end) scores.delete(key);
   for (const key of messages.keys()) if (key > end) messages.delete(key);
+  for (const key of qualities.keys()) if (key > end) qualities.delete(key);
   saveGame();
   jump(end);
 });
@@ -966,7 +1124,7 @@ $('voice').addEventListener('click', () => {
 });
 $('replay').addEventListener('click', () => speech(spoken(feedback)));
 reset(true);
-void Promise.allSettled(pieces.map(image => image.decode())).then(() => render());
+void Promise.allSettled([...pieces.values()].map(([image]) => image.decode())).then(() => render());
 cloud = collegaConto(errori, () => {
   // Dati arrivati da un altro dispositivo: si aggiornano conteggi ed elenchi senza toccare ciò che si sta facendo.
   if (mode === 'errors' && !current && errori.coda.length) reset();
