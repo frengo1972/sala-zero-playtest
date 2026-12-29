@@ -45,7 +45,7 @@ export async function schulte(c) {
   await gesto(c.segnale, ok => c.el.replaceChildren(h('div', { class: 'schulte num', style: { 'grid-template-columns': `repeat(${lato}, 1fr)`, '--lato': lato } }, ordine.map((x, i) => h('button', { type: 'button', class: lato % 2 && i === (n - 1) / 2 ? 'mezzo' : '', onpointerdown: e => tocca(e.currentTarget), onclick: e => { if (!e.detail) tocca(e.currentTarget); } }, String(x))), lato % 2 ? null : h('i', { class: 'punto' })), (tocca.ok = ok, '')));
   function tocca(b) { const x = +b.textContent; if (x !== cerca) { err++; b.classList.add('no'); setTimeout(() => b.classList.remove('no'), 220); return; } const a = performance.now(); tempi.push((a - t) / 1000); t = a; cerca = fila[tempi.length]; c.avanti(tempi.length / n); if (tempi.length === n) return tocca.ok(); c.fase(`Cerca il ${cerca}`); if (mescola) { const nuovi = R.mescola(ordine); c.el.querySelectorAll('.schulte button').forEach((y, i) => { y.textContent = String(nuovi[i]); }); } }
   clearInterval(i); c.tempo(''); const s = (performance.now() - t0) / 1000, per = s / n, resa = err <= 2 && per <= buono ? 1 : per > buono * 1.87 || err > n / 3 ? .4 : .75;
-  return { resa, punti: Math.round(n / s * 600 * Math.max(.3, 1 - err / n)) / 10, tm: s, tr: 0, n, err, misure: [['Tempo', durata(s)], ['Per numero', (Math.round(per * 100) / 100).toLocaleString('it-IT') + ' s'], ['Tocchi sbagliati', err]] };
+  return { resa, voto: Math.max(0, Math.min(R.votoRitmo(buono / per), 100 - err * 10)), punti: Math.round(n / s * 600 * Math.max(.3, 1 - err / n)) / 10, tm: s, tr: 0, n, err, misure: [['Tempo', durata(s)], ['Per numero', (Math.round(per * 100) / 100).toLocaleString('it-IT') + ' s'], ['Tocchi sbagliati', err]] };
 }
 
 // Parole lampo: da una a quattro parole insieme. Si scelgono tra parole simili, oppure si scrivono.
@@ -93,7 +93,7 @@ export async function cerca(c) {
   await gesto(c.segnale, ok => { finito = ok; c.el.replaceChildren(h('ul', { class: 'da-trovare' }, [...voci.values()]), griglia, messaggio, h('div', { class: 'basso' }, bottone('Mostra le parole che mancano', ok, 'piatta'))); });
   const sec = ferma(), n = trovate.size, buono = 3 + lato * lato / 12 + (versi === 8 ? 3 : 0), per = sec / Math.max(1, n), quota = n / quante;
   for (const [w, v] of s.parole) if (!trovate.has(w)) v.forEach(i => celle[i].classList.add('manca')); celle.forEach(x => { x.disabled = true; x.classList.remove('no', 'scelta-ora'); });
-  return { resa: quota * (per <= buono && err <= 3 ? 1 : per <= buono * 2 ? .8 : .65), punti: Math.round(n * lato * lato / sec * quota * Math.max(.5, 1 - err / 20) * 10), tm: sec, tr: 0, n: quante, err: quante - n + err, misure: [['Trovate', `${n} su ${quante}`], ['Tempo', durata(sec)], ['Tentativi sbagliati', err]], nota: n < quante ? 'Le parole che mancavano hanno il bordo rosso.' : '', dettagli: h('div', { class: 'soluzione' }, griglia, h('ul', { class: 'da-trovare' }, [...voci.values()])) };
+  return { resa: quota * (per <= buono && err <= 3 ? 1 : per <= buono * 2 ? .8 : .65), voto: Math.max(0, Math.min(R.votoDi('cerca', quota), R.votoRitmo(buono / per), 100 - err * 6)), punti: Math.round(n * lato * lato / sec * quota * Math.max(.5, 1 - err / 20) * 10), tm: sec, tr: 0, n: quante, err: quante - n + err, misure: [['Trovate', `${n} su ${quante}`], ['Tempo', durata(sec)], ['Tentativi sbagliati', err]], nota: n < quante ? 'Le parole che mancavano hanno il bordo rosso.' : '', dettagli: h('div', { class: 'soluzione' }, griglia, h('ul', { class: 'da-trovare' }, [...voci.values()])) };
 }
 
 // Numeri nascosti: il numero da cercare sta sopra la tabella di coppie o triplette.
@@ -108,7 +108,7 @@ export async function trova(c) {
   c.fase('Trova questo numero'); const ferma = orologio(c);
   await gesto(c.segnale, ok => { finito = ok; c.el.replaceChildren(chi, h('div', { class: 'numeri-sparsi num', style: { 'grid-template-columns': `repeat(${colonne}, 1fr)`, '--righe': righe, '--col': colonne } }, celle)); });
   const sec = ferma(), per = sec / n, buono = 1 + colonne * righe * (simili ? .055 : .045) + (cifre === 3 ? .3 : 0);
-  return { resa: err <= 1 && per <= buono ? 1 : per > buono * 2 || err > n / 2 ? .4 : .75, punti: Math.round(n * colonne * righe / sec * Math.max(.3, 1 - err / n)), tm: sec, tr: 0, n, err, misure: [['Tempo', durata(sec)], ['Per numero', (Math.round(per * 10) / 10).toLocaleString('it-IT') + ' s'], ['Tocchi sbagliati', err]] };
+  return { resa: err <= 1 && per <= buono ? 1 : per > buono * 2 || err > n / 2 ? .4 : .75, voto: Math.max(0, Math.min(R.votoRitmo(buono / per), 100 - err * 10)), punti: Math.round(n * colonne * righe / sec * Math.max(.3, 1 - err / n)), tm: sec, tr: 0, n, err, misure: [['Tempo', durata(sec)], ['Per numero', (Math.round(per * 10) / 10).toLocaleString('it-IT') + ' s'], ['Tocchi sbagliati', err]] };
 }
 
 // Domande dopo una lettura: restituisce la quota di risposte giuste e la correzione.
@@ -128,7 +128,10 @@ export async function lettura(c) {
   await gesto(c.segnale, ok => c.el.replaceChildren(centro(h('h2', {}, b.t), fonte(b), h('p', {}, `${n} parole. Il tempo parte quando tocchi il pulsante.`), bottone('Comincia a leggere', ok))));
   const t0 = performance.now(); await gesto(c.segnale, ok => { c.el.replaceChildren(h('article', { class: 'brano', lang: 'it' }, b.p.map(x => h('p', {}, x))), h('div', { style: { padding: '1.6rem 0' } }, bottone('Ho finito di leggere', ok, 'azione larga'))); c.el.scrollTop = 0; c.el.onscroll = () => c.avanti(c.el.scrollTop / Math.max(1, c.el.scrollHeight - c.el.clientHeight)); });
   c.el.onscroll = null; const s = (performance.now() - t0) / 1000, r = esitoLettura(b, n, s, await domande(c, b));
-  if (r.pm > 1200) { r.vale = false; r.nota = 'Oltre 1200 parole al minuto è uno sguardo veloce, non una lettura: la prova non vale come record.'; }
+  // la velocità raggiunta davvero può valere un livello più alto di quello scelto, al massimo di tre alla volta
+  const liv = c.liv || 1, vero = r.pm <= 1200 && r.resa >= R.SOGLIE.lettura[0] ? Math.min(liv + 3, R.livelloLettura(r.pm)) : liv; if (vero > liv) r.liv = vero;
+  r.voto = Math.min(R.votoDi('lettura', r.resa), R.votoRitmo(r.pm / R.parametri('lettura', Math.max(liv, vero)).ritmo));
+  if (r.pm > 1200) { r.voto = 0; r.vale = false; r.nota = 'Oltre 1200 parole al minuto è uno sguardo veloce, non una lettura: la prova non vale come record.'; }
   return r;
 }
 

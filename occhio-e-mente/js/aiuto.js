@@ -53,7 +53,7 @@ export const AIUTO = {
     scopo: 'Misurare quanto leggi in fretta quando capisci davvero.',
     come: ['Leggi al tuo passo, senza correre.', 'Tocca «Ho finito di leggere» in fondo, poi rispondi alle domande.'],
     metodo: ['Prima di leggere guarda il titolo e chiediti di che cosa parlerà il testo.', 'Leggi per gruppi di parole e non tornare indietro senza motivo.', 'Rallenta nei punti difficili. Un buon lettore cambia velocità.'],
-    misura: 'Parole al minuto per la quota di risposte giuste.',
+    misura: 'Parole al minuto per la quota di risposte giuste. Ogni livello chiede un poco più velocità. Se capisci il testo e vai più veloce del richiesto, sali fino a tre livelli in una volta.',
   },
   parole: {
     scopo: 'Ricordare una sequenza di parole nell’ordine esatto, dalle più concrete alle più astratte.',
@@ -94,6 +94,6 @@ export const AIUTO = {
     come: ['Prima impara i dieci suoni, poi passa alle parole e infine allo schedario.'],
     metodo: ['Conta il suono, non la lettera. Le vocali e la H non valgono nulla, una doppia vale una cifra.', 'Studia prima le schede nella pagina «Schedario», poche al giorno.', 'Poi mettiti alla prova qui. Tornano più spesso quelle che sbagli.', 'Se una proposta non ti dice niente, cambiala: l’immagine che inventi tu resta di più.'],
     esempio: 'Torre: T vale 1, R vale 4, quindi 14.',
-    misura: 'Conta quante risposte giuste dai in un minuto.',
+    misura: 'Conta quante risposte giuste dai in un minuto. I livelli attraversano i cinque passi, e in ogni passo il tempo per rispondere si accorcia.',
   },
 };

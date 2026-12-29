@@ -208,13 +208,40 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--testo); margi
 .correzione .tipo { color: var(--male); font-size: .88rem; }
 .correzione .ok .tipo { color: var(--tenue); }
 
+/* Livello, voto e punteggio */
+.cima { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.cima a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 700; }
+.pista { display: block; height: 10px; border-radius: 5px; background: var(--riga); overflow: hidden; }
+.pista i { display: block; height: 100%; border-radius: 5px; background: var(--acc); transition: width .7s cubic-bezier(.2, .8, .2, 1); }
+.avanzata { display: grid; gap: .4rem; }
+.avanzata > div:first-child { display: flex; justify-content: space-between; gap: 1rem; }
+.voce .liv .pista { height: 6px; margin-top: .4rem; width: 4.6rem; margin-left: auto; }
+.grande { font-size: 1.1rem; color: var(--tenue); }
+.grande b { font-size: 3.2rem; line-height: 1; color: var(--testo); }
+.punteggio { display: flex; flex-wrap: wrap; gap: .1rem 1rem; justify-content: space-between; align-items: center; min-height: 56px; padding: .6rem 0; border-block: 1px solid var(--riga); text-decoration: none; }
+.punteggio span { color: var(--tenue); text-decoration: underline; text-underline-offset: 3px; }
+.sintesi { display: grid; gap: .8rem; }
+.blocco { display: grid; gap: .7rem; }
+.misure dd small { display: block; font-size: .85rem; font-weight: 400; }
+.confronto th { white-space: normal; }
+.confronto tbody th { color: var(--testo); }
+.confronto small { display: block; color: var(--tenue); }
+.legenda { display: flex; gap: 1.4rem; }
+.legenda span { display: inline-flex; align-items: center; gap: .5rem; }
+.legenda i { width: 26px; border-top: 3px solid var(--acc); }
+.legenda i.tratti { border-top-style: dashed; }
+.mai { padding: .7rem 0; border-top: 1px solid color-mix(in srgb, var(--acc) 24%, transparent); }
+.regola summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .pista i { transition: none; } }
+
 /* Progressi */
-.grafico { width: 100%; display: block; touch-action: pan-y; }
+.grafico { width: 100%; max-width: 34rem; display: block; touch-action: pan-y; }
 .grafico text { fill: var(--tenue); font: 12px var(--font); }
 .grafico .griglia { stroke: var(--riga); stroke-width: 1; }
 .grafico .linea { fill: none; stroke: var(--acc); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.grafico .tratti { stroke-dasharray: 7 5; }
 .grafico .segno { fill: var(--acc); stroke: var(--fondo); stroke-width: 2; }
-.grafico .ultimo { fill: var(--testo); font-weight: 700; font-size: 14px; }
+.grafico .ultimo { fill: var(--testo); font-weight: 700; font-size: 12.5px; }
 .fumetto { min-height: 1.5rem; color: var(--tenue); }
 .scorri { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: .95rem; }

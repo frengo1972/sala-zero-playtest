@@ -16,13 +16,13 @@ export const ESERCIZI = {
   cerca: { area: 'lv', nome: 'Parole nascoste', segno: 'lente', max: 16, cosa: 'Trova le parole in una tabella di lettere.', unita: 'punti' },
   trova: { area: 'lv', nome: 'Numeri nascosti', segno: 'number-circle-seven', max: 24, cosa: 'Trova il numero giusto tra coppie o triplette di cifre.', unita: 'punti' },
   rombo: { area: 'lv', nome: 'Righe a rombo', segno: 'rombo', max: 24, cosa: 'Fissa il centro: le righe si allargano e si stringono.', unita: 'parole al minuto, comprese' },
-  lettura: { area: 'lv', nome: 'Lettura con verifica', segno: 'book-open-text', max: 1, cosa: 'Leggi un brano al tuo passo e rispondi alle domande.', unita: 'parole al minuto, comprese' },
+  lettura: { area: 'lv', nome: 'Lettura con verifica', segno: 'book-open-text', max: 24, cosa: 'Leggi un brano al tuo passo e rispondi alle domande.', unita: 'parole al minuto, comprese' },
   parole: { area: 'm', nome: 'Parole', segno: 'text-aa', max: 28, cosa: 'Sequenze di parole, da concrete e corte ad astratte e lunghe.', unita: 'elementi al minuto' },
   domini: { area: 'm', nome: 'Domini', segno: 'globe-hemisphere-west', max: 27, cosa: 'Città, alberi, animali e altri elenchi da ripetere in ordine.', unita: 'elementi al minuto' },
   numeri: { area: 'm', nome: 'Numeri', segno: 'hash', max: 32, cosa: 'Da 6 a 200 cifre, poi contro il tempo.', unita: 'cifre al minuto' },
   carte: { area: 'm', nome: 'Carte', segno: 'cards', max: 22, cosa: 'Da 5 carte al mazzo intero, poi contro il tempo.', unita: 'carte al minuto' },
   tabelle: { area: 'm', nome: 'Tabelle', segno: 'grid-four', max: 36, cosa: 'Celle piene e vuote, poi numeri e oggetti, fino a 10×10.', unita: 'celle al minuto' },
-  metodo: { area: 'm', nome: 'Scuola del metodo', segno: 'graduation-cap', max: 1, cosa: 'Suoni, cifre, schedario dei numeri e carte.', unita: 'risposte giuste al minuto' },
+  metodo: { area: 'm', nome: 'Scuola del metodo', segno: 'graduation-cap', max: 20, cosa: 'Suoni, cifre, schedario dei numeri e carte.', unita: 'risposte giuste al minuto' },
 };
 
 // ---- Livelli ----
@@ -63,9 +63,15 @@ export function parametri(es, liv) {
     case 'numeri': if (i >= 24) return { cifre: NUMERI_ALTI[i - 24][0], limite: NUMERI_ALTI[i - 24][1], gruppo: 2 }; return { cifre: i < 8 ? 6 + i * 2 : Math.min(100, 20 + (i - 7) * 5), gruppo: 2 };
     case 'carte': if (i >= 16) return { quante: 52, limite: CARTE_ALTE[i - 16] }; return { quante: i < 15 ? 5 + i * 3 : 52 };
     case 'tabelle': { const lato = 3 + Math.floor(i / 3), tipo = ['posti', 'numeri', 'oggetti'][i % 3]; if (i >= 24) { const [piene, limite] = TABELLE_ALTE[tipo][lato - 11]; return { lato: 10, tipo, piene, limite }; } const piene = tipo === 'posti' ? Math.round(lato * lato * 0.42) : Math.round(lato * lato * (lato < 5 ? 0.4 : 0.3)); return { lato, tipo, piene }; }
+    // la velocità è un traguardo: si legge comunque al proprio passo
+    case 'lettura': return { ritmo: 120 + i * 20 };
+    // cinque passi, e per ognuno quattro ritmi di risposta sempre più rapidi
+    case 'metodo': { const passo = ORDINE_PASSI[Math.floor(i / 4)]; return { passo, secondi: RITMI_PASSI[passo][i % 4] }; }
     default: return {};
   }
 }
+export const ORDINE_PASSI = ['suoni', 'cifre', 'trova', 'schede', 'carte'];
+const RITMI_PASSI = { suoni: [6, 4, 3, 2], cifre: [15, 10, 7, 5], trova: [30, 20, 14, 10], schede: [9, 6, 4, 3], carte: [10, 7, 5, 3.5] };
 const tempo = s => s >= 120 && s % 60 === 0 ? `${s / 60} minuti` : `${s} secondi`, entro = p => p.limite ? `, da memorizzare in ${tempo(p.limite)}` : '';
 export function descrivi(es, p) {
   switch (es) {
@@ -82,6 +88,8 @@ export function descrivi(es, p) {
     case 'numeri': return `${p.cifre} cifre a gruppi di ${p.gruppo}${entro(p)}`;
     case 'carte': return `${p.quante} carte${entro(p)}`;
     case 'tabelle': return `${p.lato}×${p.lato}, ${p.piene} celle piene${entro(p)}. ${TIPI_TABELLA[p.tipo]}`;
+    case 'lettura': return `Almeno ${p.ritmo} parole al minuto, con tre risposte giuste su quattro`;
+    case 'metodo': return `${{ suoni: 'Suoni e cifre', cifre: 'Da parola a numero', trova: 'Da numero a parola', schede: 'Schedario a memoria', carte: 'Carte a memoria' }[p.passo]}, entro ${p.secondi.toLocaleString('it-IT')} secondi a risposta`;
     default: return '';
   }
 }
@@ -200,19 +208,37 @@ export function puntiGara(esiti, riga) {
 export const punteggioM = (giusti, tm, tr) => Math.round(600 * giusti / Math.max(1, tm + 0.25 * tr)) / 10;
 export const punteggioLV = (parole, secondi, comprensione) => Math.round(parole / Math.max(1, secondi) * 60 * comprensione);
 
-// ---- Adattamento ----
-export const SOGLIE = { campo: [0.85, 0.6], fissita: [0.75, 0.5], lampo: [0.75, 0.5], schulte: [0.99, 0.5], parolampo: [0.85, 0.5], cerca: [0.9, 0.55], trova: [0.99, 0.5], rombo: [0.75, 0.5], parole: [0.9, 0.6], domini: [0.9, 0.6], numeri: [0.9, 0.6], carte: [0.9, 0.6], tabelle: [0.9, 0.6] };
-// Due prove buone di fila alzano il livello, due cattive lo abbassano. Contano solo le prove fatte al livello corrente.
-export function adatta(stato, es, liv, resa) {
-  const s = { liv: 1, buone: 0, cattive: 0, ...stato }, so = SOGLIE[es];
-  if (!so || liv !== s.liv) return s;
-  if (resa >= so[0]) { s.buone++; s.cattive = 0; } else if (resa < so[1]) { s.cattive++; s.buone = 0; } else s.buone = s.cattive = 0;
-  if (s.buone >= 2) { s.liv = Math.min(ESERCIZI[es].max, s.liv + 1); s.buone = 0; } else if (s.cattive >= 2) { s.liv = Math.max(1, s.liv - 1); s.cattive = 0; }
-  return s;
+// ---- Voto e livelli: la stessa regola per tutti gli esercizi ----
+// Per ogni esercizio, la quota di risposte giuste che vale 80 (prova superata) e quella che vale 50.
+export const SOGLIE = { campo: [0.85, 0.6], fissita: [0.75, 0.5], lampo: [0.75, 0.5], schulte: [0.99, 0.5], parolampo: [0.85, 0.5], cerca: [0.9, 0.55], trova: [0.99, 0.5], rombo: [0.75, 0.5], lettura: [0.75, 0.5], parole: [0.9, 0.6], domini: [0.9, 0.6], numeri: [0.9, 0.6], carte: [0.9, 0.6], tabelle: [0.9, 0.6], metodo: [0.85, 0.6] };
+export const SUPERATA = 80, OTTIMA = 95, INGRESSO = 25, RITORNO = 50;
+// Precisione: da quota di risposte giuste a voto 0-100.
+export const votoDi = (es, resa) => { const [a, b] = SOGLIE[es], q = stringi(resa, 0, 1); return Math.round(q >= a ? 80 + 20 * (q - a) / (1 - a || 1) : q >= b ? 50 + 30 * (q - b) / (a - b) : 50 * q / b); };
+// Velocità: 80 se si va al ritmo richiesto, 100 se si è un quarto più veloci, 50 alla metà del ritmo.
+export const votoRitmo = r => Math.round(r >= 1 ? Math.min(100, 80 + 80 * (r - 1)) : 20 + 60 * Math.max(0, r));
+// Punti che la prova dà o toglie alla barra del livello, che va da 0 a 100.
+export const puntiBarra = voto => voto >= OTTIMA ? 100 : voto >= SUPERATA ? 50 : voto >= 65 ? 15 : voto >= 50 ? -25 : -50;
+// Barra piena: livello successivo. Barra sotto zero: livello precedente. Un livello più facile del proprio è un ripasso e non conta;
+// uno più difficile conta solo se la prova è superata, e in quel caso diventa il proprio livello.
+export function avanza(stato, es, liv, voto) {
+  const max = ESERCIZI[es].max, s = { liv: 1, barra: 0, ...stato }; let motivo = 'conta';
+  if (liv < s.liv) return { ...s, motivo: 'ripasso', punti: 0 };
+  if (liv > s.liv) { if (voto < SUPERATA) return { ...s, motivo: 'tentativo', punti: 0 }; s.liv = Math.min(max, liv); s.barra = INGRESSO; motivo = 'salto'; }
+  const punti = puntiBarra(voto); s.barra = voto >= OTTIMA ? 100 : s.barra + punti;
+  if (s.barra >= 100) { if (s.liv < max) { s.liv++; s.barra = INGRESSO; } else s.barra = 100; } else if (s.barra < 0) { if (s.liv > 1) { s.liv--; s.barra = RITORNO; } else s.barra = 0; }
+  return { ...s, motivo, punti };
 }
-// Prova iniziale: esercizi e livelli fissi, poi il livello di partenza dipende dalla resa.
+// Prova iniziale: esercizi e livelli fissi, poi il livello di partenza dipende dalla resa. Per la lettura conta la velocità, se il testo è capito.
 export const INIZIALE = [['lettura', 1], ['lampo', 5], ['schulte', 3], ['parole', 2], ['numeri', 5], ['tabelle', 4]];
-export const livelloIniziale = (es, liv, resa) => stringi(resa >= SOGLIE[es][0] ? liv + 2 : resa >= SOGLIE[es][1] ? liv : liv - 2, 1, ESERCIZI[es].max);
+export const livelloIniziale = (es, liv, resa, pm) => es === 'lettura' ? (resa >= SOGLIE.lettura[0] ? livelloLettura(pm) : 1) : stringi(resa >= SOGLIE[es][0] ? liv + 2 : resa >= SOGLIE[es][1] ? liv : liv - 2, 1, ESERCIZI[es].max);
+export const livelloLettura = pm => stringi(Math.floor(((pm || 0) - 100) / 20), 1, ESERCIZI.lettura.max);
+// Le prove salvate prima della 0.5.0 non hanno il voto: si ricava da ciò che è rimasto. Quelle a tempo avevano solo tre esiti.
+export function votoPassato(es, p, liv) {
+  const q = p.resa || 0;
+  if (es === 'lettura') return Math.min(votoDi(es, q), votoRitmo((p.pm || 0) / parametri('lettura', liv).ritmo));
+  if (es === 'metodo') return Math.min(votoDi(es, q), p.n && p.tr ? votoRitmo(parametri('metodo', liv).secondi / (p.tr / p.n)) : 0);
+  return ['schulte', 'cerca', 'trova'].includes(es) ? Math.min(85, votoDi(es, q)) : votoDi(es, q);
+}
 
 // ---- Testi ----
 export const quanteParole = t => (t.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu) || []).length;
