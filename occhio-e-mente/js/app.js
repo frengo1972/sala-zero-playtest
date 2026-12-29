@@ -14,7 +14,7 @@ import * as T from './testi.js';
 import { grafico, perGiorno } from './grafici.js';
 import { conto } from './motore/conto.js';
 
-export const VERSIONE = '0.5.0';
+export const VERSIONE = '0.5.1';
 const { ESERCIZI: E } = R, GIOCA = { ...lv, ...mm, metodo }, $ = q => document.querySelector(q), pagina = $('#pagina'), prova = $('#prova');
 let serie = null, abort = null;
 

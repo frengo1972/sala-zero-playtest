@@ -271,6 +271,15 @@ a.azione { display: grid; place-items: center; text-decoration: none; }
 .schede:not(.con) .immagine { justify-items: start; text-align: left; }
 .schede.con { grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); }
 .schede.con button { flex-direction: column; align-items: center; gap: .35rem; padding: .6rem .4rem; }
+/* Numeri a decine e carte con un seme per riga (13, o 10 italiane) se c'è posto; altrimenti cinque colonne, mai un numero intermedio. */
+.schede.decine { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.schede.decine button { min-width: 0; padding: .4rem 3px; container-type: inline-size; --fig: 100%; align-items: stretch; text-align: center; }
+.decine .figura { max-width: 84px; }
+.decine .immagine b { font-size: clamp(.55rem, calc(138cqi / var(--n)), .95rem); }
+.decine .immagine .tenue { display: none; }
+.decine .chi .carta { width: min(100%, 44px); }
+@media (min-width: 740px) { .schede.decine:not(.tredici) { grid-template-columns: repeat(10, minmax(0, 1fr)); } .preparazione > .decine, .seme:has(.decine:not(.tredici)) { --largo: min(100vw - 2 * max(1.7rem, env(safe-area-inset-left), env(safe-area-inset-right)), 66rem); width: var(--largo); margin-left: calc(50% - var(--largo) / 2); } }
+@media (min-width: 800px) { .schede.tredici { grid-template-columns: repeat(13, minmax(0, 1fr)); } .seme:has(.tredici) { --largo: min(100vw - 2 * max(1.7rem, env(safe-area-inset-left), env(safe-area-inset-right)), 84rem); width: var(--largo); margin-left: calc(50% - var(--largo) / 2); } }
 .seme { display: grid; gap: .7rem; }
 .chi { display: grid; justify-items: center; gap: .25rem; }
 .chi .carta { width: 44px; font-size: 1.1rem; }

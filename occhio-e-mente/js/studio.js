@@ -8,7 +8,7 @@ import { CARTE, RUOLI, figura } from './figure.js';
 import { carta, nomeCarta } from './memoria.js';
 
 // Una immagine: disegno se c'è e se è voluto, poi la parola e, se serve, il ruolo.
-const immagine = (k, r, grande) => { const p = r ? P.schedaCarta(k, r) : P.scheda(k); return h('span', { class: 'immagine' + (grande ? ' grande' : '') }, r && h('small', {}, RUOLI.find(x => x[0] === r)[1]), pref.figure && !P.notaDi(k, r) && figura(k, p), h('b', {}, p), (grande || !pref.figure) && h('span', { class: 'tenue' }, P.immagineDi(k, r))); };
+const immagine = (k, r, grande) => { const p = r ? P.schedaCarta(k, r) : P.scheda(k); return h('span', { class: 'immagine' + (grande ? ' grande' : '') }, r && h('small', {}, RUOLI.find(x => x[0] === r)[1]), pref.figure && !P.notaDi(k, r) && figura(k, p), h('b', { style: { '--n': p.length } }, p), (grande || !pref.figure) && h('span', { class: 'tenue' }, P.immagineDi(k, r))); };
 export const terna = (chiavi, grande) => h('div', { class: 'terna' }, chiavi.map((k, i) => immagine(k, RUOLI[i][0], grande)));
 export const fila = chiavi => h('div', { class: 'terna' }, chiavi.map(k => immagine(k)));
 
@@ -43,10 +43,10 @@ export function schedario(cosa, mostra, vai) {
       bottone('Studia le schede', () => vai('#/studia/' + (carte ? 'carte' : 'numeri')), 'azione larga'),
       h('p', { class: 'tenue' }, 'Le immagini sono proposte. Tocca una scheda per mettere la tua.'),
       mie.length > 0 && bottone(`Rimetti tutte le proposte (${mie.length})`, () => { if (!confirm(`Togliere le tue ${mie.length} schede ${carte && tre ? 'delle carte' : 'dei numeri'} e rimettere le proposte? Le prove, i livelli e i record restano.`)) return; mie.forEach(P.togliScheda); rifai(); avviso('Rimesse le proposte.'); }, 'piatta'),
-      ...(carte ? R.SEMI[pref.semi].map((s, i) => h('section', { class: 'seme' }, h('h2', {}, s[0].toUpperCase() + s.slice(1)), h('div', { class: tre ? 'righe-carte' : 'schede' + (pref.figure ? ' con' : '') }, R.mazzo(pref.semi).filter(x => Math.floor(x / 100) === i).map(x => { const k = R.numeroCarta(x, pref.semi);
+      ...(carte ? R.SEMI[pref.semi].map((s, i) => h('section', { class: 'seme' }, h('h2', {}, s[0].toUpperCase() + s.slice(1)), h('div', { class: tre ? 'righe-carte' : 'schede con decine' + (pref.semi === 'italiani' ? '' : ' tredici') }, R.mazzo(pref.semi).filter(x => Math.floor(x / 100) === i).map(x => { const k = R.numeroCarta(x, pref.semi);
         return tre ? h('div', { class: 'riga-carta' }, h('span', { class: 'chi' }, carta(x, pref.semi), h('b', { class: 'num' }, k)), RUOLI.map(([r]) => h('button', { type: 'button', onclick: () => cambia(k, r, rifai) }, immagine(k, r))))
           : h('button', { type: 'button', onclick: () => cambia(k, null, rifai) }, h('span', { class: 'chi' }, carta(x, pref.semi), h('b', { class: 'num' }, k)), immagine(k)); }))))
-        : [h('div', { class: 'schede' + (pref.figure ? ' con' : '') }, CHIAVI.map(k => h('button', { type: 'button', onclick: () => cambia(k, null, rifai) }, h('b', { class: 'num' }, k), immagine(k))))])].flat().filter(Boolean)); scrollTo(0, y);
+        : [h('div', { class: 'schede con decine' }, CHIAVI.map(k => h('button', { type: 'button', onclick: () => cambia(k, null, rifai) }, h('b', { class: 'num' }, k), immagine(k))))])].flat().filter(Boolean)); scrollTo(0, y);
   };
   rifai(); mostra(h('h1', {}, 'Schedario'), corpo);
 }
