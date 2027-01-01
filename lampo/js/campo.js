@@ -3,12 +3,12 @@ import { bersaglio } from './motore/gl.js';
 
 export const GLSL_CAMPO = `
 uniform sampler2D uK0,uK1,uW0,uW1;uniform vec4 uG0,uG1,uVento; // raggio, altezza, velocità massima, secondi dal (al) fotogramma | spostamento del vento: x, z per quota di riferimento, esponente, quota
-uniform vec3 uBox;uniform vec3 uCentro;uniform vec4 uMoto;uniform vec3 uNasce;uniform float uNubeSi,uMix,uLam,uTc,uFase,uEst,uStorto;uniform vec4 uGonna,uGonna2;
+uniform vec3 uBox;uniform vec3 uCentro;uniform vec4 uMoto;uniform vec3 uNasce;uniform float uCoppa,uNubeSi,uMix,uLam,uTc,uFase,uEst,uStorto;uniform vec4 uGonna,uGonna2;
 // uBox: raggio, altezza, larghezza della nube | uMoto: velocità di salita del centro, tasso di crescita, quota dello scoppio | uNasce: quanto è grande la palla mentre cresce
 float spinta_(float z){return pow(clamp(z/uVento.w,0.,2.),uVento.z);}
 vec3 asse(vec3 p){float z=quota(p);vec2 q=p.xz-uVento.xy*spinta_(max(z,0.));return vec3(q,z);}
 vec2 merid(vec3 p,out vec3 a){a=asse(p);float r=length(a.xy),z=a.z;if(uNasce.x<1.){vec2 k=vec2(r,z-uNasce.y)/uNasce.x;if(length(k)<uNasce.z*1.3)return vec2(k.x,uNasce.y+k.y);}
- if(uStorto>0.){vec3 P=(p-uCentro)/uLam,w=r3(P*.46+.13)-.5,w2=r3(P*1.25+.5)-.5;float g=uStorto*uLam*min(1.,z/uLam*5.);vec3 w3=r3(P*.27+vec3(.7,.2,.4))-.5;r=abs(r+(w3.b*.30+w.b*.26+w2.r*.20)*g);z+=(w3.g*.2+w.g*.20+w2.g*.16)*g;}return vec2(r,z);}
+ if(uStorto>0.){vec3 P=(p-uCentro)/uLam,w=r3(P*.46+.13)-.5,w2=r3(P*1.25+.5)-.5;float g0=uStorto*uLam,g=g0*min(1.,z/uLam*5.);vec3 w3=r3(P*.27+vec3(.7,.2,.4))-.5;r=abs(r+(w3.b*.30+w.b*.26+w2.r*.20)*mix(g,g0*(.2+r/uLam*1.1),uCoppa*(1.-min(1.,z/uLam*2.))));z+=(w3.g*.2+w.g*.20+w2.g*.16)*g;}return vec2(r,z);}
 vec2 corr(vec2 c){vec2 a=textureLod(uW0,c/uG0.xy,0.).rg*uG0.z,b=textureLod(uW1,c/uG1.xy,0.).rg*uG1.z;return mix(a,b,uMix);}
 vec4 apri_(vec4 s){return vec4(s.x*s.x,s.y*s.y*1.25,s.z,s.w*s.w*4.);}
 vec4 presa(vec2 c){if(c.x>=uG1.x||c.y>=uG1.y||c.y<-uBox.y*.01)return vec4(0.);c.y=max(c.y,0.);vec2 v=corr(c);vec2 a=(c-v*uG0.w),b=(c+v*uG1.w);a.x=abs(a.x);b.x=abs(b.x);vec4 A=a.x<uG0.x&&a.y<uG0.y?apri_(textureLod(uK0,a/uG0.xy,0.)):vec4(0.);return mix(A,apri_(textureLod(uK1,b/uG1.xy,0.)),uMix);}

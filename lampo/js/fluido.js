@@ -82,10 +82,10 @@ export class Fluido {
     this.velocita(dt); for (const k of ['b', 'T', 'D', 'C', 'M']) { if (k === 'M' && !e.cade) continue;[this[k], this[k + '1']] = [this[k + '1'], this[k]]; }
     const { b, T, D, C, M, u, w, wc, uc } = this, t = this.t, suolo = e.suolo || 0, rs = e.rSuolo || 1, KT = exp(-dt / (e.raffredda || 30));
     // gambo: il richiamo della nube che sale tiene alimentata una colonna di polvere, che la raggiunge poco dopo
-    const co = e.colonna, m0 = this.ultima, hs = co && m0 ? (m0.cima - m0.testa * 0.55) * sm(co.t0, co.t1, t) : 0, rc1 = co && m0 ? max(m0.testa * co.k, co.r0 * 0.6) : 1, vc = co ? max(4, this.wtesta || 4) * 1.15 : 0, vivo = co ? sm(co.fine, co.fine * 0.4, t) : 0;
+    const co = e.colonna, m0 = this.ultima, hs = co && m0 ? min(m0.cima * (co.alta || 9), m0.cima - m0.testa * 0.55) * sm(co.t0, co.t1, t) : 0, rc1 = co && m0 ? max(m0.testa * co.k, co.r0 * 0.6) : 1, vc = co ? max(4, this.wtesta || 4) * 1.15 : 0, vivo = co ? sm(co.fine, co.fine * 0.4, t) : 0;
     const on = e.onda, rb = on ? on.r(t) : 0, vb = on ? (on.r(t + 0.5) - rb) * 2 : 0, ob = on && t > on.t0 ? on.h(t) : 0;
     for (let j = 0, k = 0; j < nz; j++) {
-      const z = (j + 0.5) * dz, N2 = this.N2(z), um = (e.umido || 0) * sm(e.base * 0.7, e.base * 1.25, z) * sm(e.secco * 1.25, e.secco * 0.8, z);
+      const z = (j + 0.5) * dz, N2 = this.N2(z), um = (e.umido || 0) * sm(e.base * 0.7, e.base * 1.25, z) * sm(e.secco * 1.25, e.secco * 0.8, z) * (e.fumo && m0 ? 0.12 + 0.88 * sm(m0.cima - m0.testa * 2.6, m0.cima - m0.testa * 1.6, z) : 1);
       for (let i = 0; i < nr; i++, k++) {
         const r = (i + 0.5) * dr; const cn = min(1, (D[k] + C[k] + T[k]) * 4);
         // dentro la nube umida la condensa libera calore: l'aria si raffredda meno salendo. Chi sale oltre il suo equilibrio si mescola e resta lì.
@@ -93,7 +93,7 @@ export class Fluido {
         if (um > 0 && wc[k] > 0) { const c = min(1, (D[k] + C[k] + T[k]) * 6); C[k] = min(1.2, C[k] + dt * wc[k] / 2600 * um * c * sm(0.5, 0.12, T[k])); }
         if (co && z < hs && r < co.r0 * 3) { const rc = (co.r0 + (rc1 - co.r0) * sm(0, hs * 0.5, z)) * (1 + 0.9 * exp(-z / co.base)) * (1 + 0.55 * this.rumore(z / rc1 * 0.55 - t * 0.02, 3.7)), q = sm(1, 0.55, r / rc) * co.f * sm(hs, hs * 0.8, z) * vivo; if (q > 0.02) { const S_ = co.acqua ? C : D; S_[k] += (max(S_[k], q * 0.8) - S_[k]) * min(1, dt / (co.pronto || 3)); w[k + nr] += (max(w[k + nr], vc * q) - w[k + nr]) * min(1, dt / 4); if (um > 0) C[k] = min(1, C[k] + dt * um * q * vc / 5000); } }
         // onda di base: l'acqua o la terra che ricade spinge fuori una nebbia bassa e pesante
-        if (ob > 0 && z < ob * 2) { const x = (r - rb) / (ob * 0.8), h = ob * (0.75 + 1.1 * this.rumore(r / ob * 1.3, t * 0.06 + 9)) * (0.55 + 0.45 * exp(-x * x)), q = sm(h * 1.15, h * 0.6, z) * sm(0.9, 0, x) * on.f; if (q > 0.02) { const S_ = on.acqua ? C : D; S_[k] += (max(S_[k], q) - S_[k]) * min(1, dt / 2); const ui = j * (nr + 1) + i + 1; if (x > -2) u[ui] += (vb * q - u[ui]) * min(1, dt / 3); } }
+        if (ob > 0 && z < ob * 2) { const x = (r - rb) / (ob * 0.8), h = ob * (0.75 + 1.1 * this.rumore(r / ob * 1.3, t * 0.06 + 9)) * (0.55 + 0.45 * exp(-x * x)), q = sm(h * 1.15, h * 0.6, z) * sm(0.9, 0, x) * on.f * (on.coltre ? lim(0.5 + 1.5 * (this.rumore(r / ob * 0.9 + 4, t * 0.01) + 0.45)) : 1); if (q > 0.02) { const S_ = on.acqua ? C : D; S_[k] += (max(S_[k], q) - S_[k]) * min(1, dt / 2); const ui = j * (nr + 1) + i + 1; if (x > -2 && !on.coltre) u[ui] += (vb * q - u[ui]) * min(1, dt / 3); } }
         // espandendosi salendo la stessa massa si dirada
         const di = 1 - lim(dt * wc[k] / this.atm.scala * 0.3, -0.02, 0.1); D[k] *= di; C[k] *= di;
         if (e.cade) { M[k] *= 1 - dt / (e.evapora || 1e9); if (j === 0) M[k] *= 1 - min(0.9, dt * abs(e.cade) / dz * 2); }
@@ -102,8 +102,10 @@ export class Fluido {
       }
     }
     // spinta e carico sulle facce verticali; un po' di disordine, perché nessuna esplosione vera è liscia
-    const ag = e.agita ?? 0.5; let gu = 0, g0 = 0, g1 = 1; if (e.meta && this.ultima) { const m = this.ultima, h = e.meta(t), v = (e.meta(t + 0.5) - h) * 2, ta = 3 + 0.12 * t; gu = lim((v + (h - m.cima) / ta - (this.wtesta ?? v)) / (1 + 0.06 * t), -14, 24); g0 = m.cima - m.testa * 2.2; g1 = m.cima - m.testa * 1.2; }
+    const ag = e.agita ?? 0.5; let gu = 0, g0 = 0, g1 = 1;  if (e.meta && this.ultima) { const m = this.ultima, h = e.meta(t), v = (e.meta(t + 0.5) - h) * 2, ta = 3 + 0.12 * t; gu = lim((v + (h - m.cima) / ta - (this.wtesta ?? v)) / (1 + 0.06 * t), -14, 24); g0 = m.cima - m.testa * 2.2; g1 = m.cima - m.testa * 1.2; }
     for (let j = 1; j < nz; j++) for (let i = 0; i < nr; i++) { const k = j * nr + i, B = 0.5 * (b[k] + b[k - nr]), m = e.cade ? max(0, 0.5 * (M[k] + M[k - nr])) : 0, c = min(1, (T[k] + D[k] + C[k]) * 3); let a = (B > 0 ? B / (1 + B / 30) : B) ; a = (a - G * m) / (1 + m); if (gu) a += gu * c * sm(g0, g1, (j + 0.5) * dz); if (c > 0.02) a += this.rumore(i * 0.23, j * 0.23 + t * 0.15) * ag * 2 * c * min(4, 0.4 + abs(B)); w[k] += dt * a; }
+    // arrivata all'aria stabile la testa smette di salire e si apre di lato: una corrente di gravità che qui è guidata verso la larghezza delle foto
+    if (e.apre && this.ultima && t > 20) { const m = this.ultima, s = lim((e.apre(t) / m.testa - 1) * 0.5, 0, 1) * e.forza * dt, zc = m.cima - m.testa * 0.6; if (s > 0) for (let j = 1; j < nz; j++) { const z = j * dz - zc, q = sm(-1.5, -0.6, z / m.testa) * sm(1.3, 0.9, z / m.testa); if (q > 0) for (let i = 0; i < nr; i++) { const r = i * dr, g = q * sm(1.5, 1, r / m.testa) * s; this.u[j * (nr + 1) + i] += g * r; this.w[j * nr + i] -= 2 * g * z; } } }
     // ai margini, e sopra la nube, le onde dell'aria si smorzano invece di tornare indietro
     { const { b, u, w, D, C, T } = this, top = (this.ultima?.cima || 1e9) * 1.35; for (let j = 0, k = 0; j < nz; j++) { const z = (j + 0.5) * dz, a = sm(0.8, 1, j / nz) * 0.25; for (let i = 0; i < nr; i++, k++) { const q = min(0.8, dt * max(a, sm(0.85, 1, i / nr) * 0.15)); if (q > 0) { const f = 1 - q; b[k] *= f; w[k + nr] *= f; u[j * (nr + 1) + i + 1] *= f; } } } }
     if (e.trascina) this.ingrossa(dt, e.trascina);

@@ -25,12 +25,12 @@ export function prepara(c) { // c: { kt, quota, modo: 'aria'|'suolo'|'acqua'|'te
     const V = (acqua ? 330 : 300) * sqrt(k), t0 = acqua ? 0.05 : 2.9, t1 = acqua ? 4.2 : 6.6;
     { const H1 = (acqua ? 2350 : 3700) * k, ta = (acqua ? 9 : 75) * sqrt(k), h0 = (acqua ? 60 : 90) * k; e.meta = t => t < (acqua ? 1.5 : 7) ? max(h0, H1 * (1 - exp(-t / ta))) : H1 * (1 - exp(-t / ta)); }
     e.colonna = { r0: Rc * (acqua ? 1.02 : 1.25), k: acqua ? 0.52 : 0.95, base: Rc * (acqua ? 0.3 : 0.5), f: 1, t0: acqua ? 0.2 : 3, t1: acqua ? 2 : 4.8, fine: acqua ? 52 : 200, acqua, pronto: 1 };
-    { const v0 = acqua ? 42 : 48, tb = acqua ? 9 : 7, Rm = (acqua ? 2300 : 3400) * k, tv = (Rm - Rc) / v0; e.onda = { t0: tb, r: t => Rc + (Rm - Rc) * (1 - exp(-max(0, t - tb) / tv)), h: t => (acqua ? 270 : 260) * k * sm(tb, tb + 14, t) * (1 + t / 400), f: 0.9, acqua }; }
+    { const v0 = acqua ? 42 : 48, tb = acqua ? 9 : 13, Rm = (acqua ? 2300 : 3400) * k, tv = (Rm - Rc) / v0; e.onda = { t0: tb, r: t => Rc + (Rm - Rc) * (1 - exp(-max(0, t - tb) / tv)), h: t => (acqua ? 270 : 260) * k * sm(tb, tb + 14, t) * (1 + t / 400), f: 0.9, acqua }; }
     e.sorgente = (F, dt) => {
       const t = F.t; if (t > t1 * 1.05) return; const g = sm(t0, t0 + 0.3, t) * sm(t1, t1 * 0.45, t), { nr, dr, dz } = F, h = max(1, Math.ceil(40 * k / dz));
       for (let i = 0; i < nr; i++) { const r = (i + 0.5) * dr / Rc; if (r > 1.25) break; const n = F.rumore(i * 0.31, t * 5) * 0.5, parete = exp(-(((r - 0.72) / 0.26) ** 2)), dentro = sm(0.8, 0.3, r);
         for (let j = 0; j <= h; j++) { const q = j * nr + i, v = V * g * (acqua ? parete * 1.1 + dentro * 0.5 : 1 - 0.45 * r) * sm(1.2, 0.95, r) * (1 + n); F.w[q] = max(F.w[q], v); if (j < h && g > 0.05) { F.M[q] = max(F.M[q], g * (acqua ? 3.2 * parete + 0.5 : 2.6) * sm(1.2, 0.95, r)); F[acqua ? 'C' : 'D'][q] = max(F[acqua ? 'C' : 'D'][q], g * sm(1.22, 1, r)); F.b[q] = max(F.b[q], dentro * 14 * g); F.T[q] = max(F.T[q], dentro * g * (acqua ? 0.5 : 0.6)); } } 
-        if (!acqua) for (let j = 0; j <= h; j++) { const q = j * (nr + 1) + i + 1; F.u[q] = max(F.u[q], V * g * 0.3 * r); }
+        if (!acqua) for (let j = 0; j <= h; j++) { const q = j * (nr + 1) + i + 1; F.u[q] = max(F.u[q], V * g * 0.14 * r); }
       }
     };
   } else {
@@ -41,7 +41,9 @@ export function prepara(c) { // c: { kt, quota, modo: 'aria'|'suolo'|'acqua'|'te
       return vicino * pol > 0.05 && z < Rb * (0.16 + 0.3 * (n + 0.3)) && r < rs * (1 + n * 0.5) ? { D: 0.6 * min(1, pol * 1.6) * vicino * sm(1.05, 0.25, r / rs) * lim(0.55 + 1.6 * (f.rumore(r / Rb * 3.1 + 20, 0.5) + 0.5 * n)), b: 2.2 * vicino } : null; });
     Object.assign(e, { umido: c.umido ?? 1, base: c.base ?? 1500, secco: c.secco ?? 11000, suolo: pol * vicino * 0.9, rSuolo: rs, raffredda: 1.7 * sqrt(Rb / 9.81) * (kt > 1e4 ? 1.5 : 1), misto: 0.004 + 0.012 * piccola, trascina: 0.05 + 0.05 * piccola, assesta: 14 });
     { const H1 = cimaVera(kt), c0 = zc + R0, t0 = -108 * Math.log(1 - min(0.9, c0 / H1)); e.meta = t => H1 * (1 - exp(-(t + t0) / 108)); }
-    if (vicino * pol > 0.05) e.colonna = { r0: Rb * (suolo ? 0.6 : 0.42), k: suolo ? 0.32 : 0.24, base: Rb * 0.9, f: min(1, vicino * (0.35 + pol)), t0: suolo ? 1 : 2, t1: suolo ? 12 : 19 + 5 * piccola, fine: 420 };
+    if (vicino * pol > 0.05) e.colonna = { r0: Rb * (suolo ? 0.6 : 1.5), k: suolo ? 0.32 : 0.5, alta: suolo ? 9 : 0.56, base: Rb * 0.9, f: min(1, vicino * (0.35 + pol)), t0: suolo ? 1 : 2, t1: suolo ? 12 : 19 + 5 * piccola, fine: suolo ? 420 : 2000 };
+    // polvere sollevata dall'onda d'urto e fumo degli incendi: una coltre bassa che si allarga sulla città (foto di Hiroshima e Nagasaki)
+    if (!suolo && vicino * pol > 0.05) { const Rm = 2300 * cbrt(kt / 15), h1 = 620 * cbrt(kt / 15); e.fumo = 1; e.forza = 0.006; e.apre = q => cimaVera(kt) * (0.07 + 0.25 * (1 - exp(-q / 200))); e.onda = { t0: 3, r: t => Rm * (0.25 + 0.75 * (1 - exp(-max(0, t - 3) / 16))) * (1 + t / 1500), h: t => h1 * sm(2, 60, t) * (0.55 + 0.45 * sm(40, 400, t)) * (1 + t / 1200), f: 0.9, coltre: 1 }; }
     if (vicino * pol > 0.05) e.gambo = { r: Rb * (suolo ? 0.55 : 0.75), h: Rb * 0.22, b: 5 * vicino * min(1, pol * 2), dura: 60 + 40 * piccola };
   }
   return { f, e, Rb, z0, tP, dura };

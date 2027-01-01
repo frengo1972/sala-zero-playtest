@@ -1,4 +1,4 @@
-// Sala Zero, motore 1.5.1. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// Sala Zero, motore 1.6.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 // Contesto WebGL2, programmi, tessiture e bersagli. Stessa forma delle funzioni nate in Burrasca.
 const TESTA = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler3D;\n';
 
