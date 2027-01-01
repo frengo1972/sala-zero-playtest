@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.js';
 import {comandi} from './motore/comandi.js';
 import {genera,creaVettori} from './mondo.js';
+import {ridotta} from './ridotta.js';
 import {vert,frag} from './volume.js';
 
 const $=s=>document.getElementById(s);
@@ -18,7 +19,7 @@ function icona(id){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 for(const id in disegni)if($(id)){$(id).innerHTML=icona(id);$(id).title=$(id).ariaLabel||''}
 $('fine').innerHTML=icona('chiudi');
 document.querySelectorAll('dialog a').forEach(e=>{e.target='_blank';e.rel='noopener noreferrer'});
-const hud=comandi({dove:'#strumenti',nascondi:'header,#apri,aside,footer,#lenti,#sezione,#velo,#attesa'});
+const hud=comandi({dove:'#strumenti',nascondi:'header,#apri,aside,footer,#lenti,#sezione,#velo,#attesa,#ridotta'});
 const casi=[
  ['Hiroshima',15,0,1,0,28,0,'6 agosto 1945 · Giappone. Stima storica su uno scenario ricostruito liberamente.'],
  ['Nagasaki',21,0,1,0,24,0,'9 agosto 1945 · Giappone. Osserva il bordo chiaro della nube in vista Da lontano.'],
@@ -32,9 +33,10 @@ for(const [nome,p] of casi)$('caso').add(new Option(nome+(nome==='Personalizzato
 function equiv(p){return (p>=1000?p/1000:p).toLocaleString('it-IT',{maximumFractionDigits:2})+(p>=1000?' Mt':' kt')}
 let t=8.5,direzione=0,anteprima=true,energia,luogo,modo,q,scala,cam=0,yaw=0,tilt=0,zoom=1,dirty=true,last=0;
 const canvas=$('mondo'),gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
-if(!gl){$('attesa').textContent='Per visualizzare Lampo occorre WebGL 2. Attiva l’accelerazione grafica nel browser.';throw Error('WebGL 2 assente')}
-const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:false});
-renderer.setClearColor(0x000000);renderer.outputColorSpace=T.LinearSRGBColorSpace;
+if(!gl)$('ridotta').hidden=false;
+const ctx=gl?null:canvas.getContext('2d');
+const renderer=gl?new T.WebGLRenderer({canvas,context:gl,alpha:false}):null;
+if(gl){renderer.setClearColor(0x000000);renderer.outputColorSpace=T.LinearSRGBColorSpace;}
 const mondo=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.034,1800);
 const rt=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)});
 let seed=113;const rumore=new T.Data3DTexture(Uint8Array.from({length:64**3},()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>24)),64,64,64);
@@ -172,12 +174,12 @@ function testo(){
 }
 // Budget ridotto durante il movimento sui dispositivi più lenti.
 let ris=.74,frames=0;
-const debug=gl.getExtension('WEBGL_debug_renderer_info');
+const debug=gl?.getExtension('WEBGL_debug_renderer_info');
 const software=debug&&/SwiftShader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
 function resize(){
  let ratio=Math.min(1.18*devicePixelRatio,Math.sqrt((direzione?(software?87000:770000*ris):1620000)/(innerWidth*innerHeight)),2);
  let w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio);
- if(rt.width!==w||rt.height!==h){renderer.setSize(w,h,false);rt.setSize(w,h)}
+ if(rt.width!==w||rt.height!==h){if(gl)renderer.setSize(w,h,false);else{canvas.width=w;canvas.height=h}rt.setSize(w,h)}
  camera.aspect=innerWidth/innerHeight;dirty=true;
 }
 addEventListener('resize',resize);
@@ -218,8 +220,8 @@ function render(){
  }
  camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld();
  U.inv.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
- renderer.setRenderTarget(rt);renderer.render(mondo,camera);
- renderer.setRenderTarget(null);renderer.render(schermo,lente);
+ if(gl){renderer.setRenderTarget(rt);renderer.render(mondo,camera);
+ renderer.setRenderTarget(null);renderer.render(schermo,lente)}else ridotta(ctx,camera,t,modo,luogo,scala,q,cam,idx('vettore'),soggetto,$('attenua').checked);
  if(suono){
   let vol=t<0?.075:t<.36?.04:.24*Math.exp(-a*.085)+.58*Math.exp(-(a-.36)*1.65);
   gain.gain.setTargetAtTime(direzione?vol:0,suono.currentTime,.042);
@@ -232,7 +234,7 @@ function ciclo(now){
  if(direzione){
   if(++frames%9===0){if(dt>37)ris=Math.max(.23,ris*.76);else if(dt<20)ris=Math.min(1,ris*1.1)}
   t=clamp(t+Math.min(.32,dt*.001)*direzione*(+$('vel').value),-8,72);
-  if(t===72||t===-8&&direzione<0)pausa();
+  if(t===72&&direzione>0||t===-8&&direzione<0)pausa();
   dirty=true;
  }
  if(dirty)render();

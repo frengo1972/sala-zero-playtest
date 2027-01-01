@@ -7,7 +7,7 @@
 </head>
 <body>
 <canvas id="mondo" aria-label="Scena 3D. Trascina per ruotare, avvicina due dita per lo zoom."></canvas>
-<div id="velo"></div>
+<div id="velo"></div><small id="ridotta" hidden>Grafica ridotta · WebGL 2 assente</small>
 <header>
 <div class="marchio"><svg viewBox="0 0 42 42" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="21" cy="21" r="13"/><path d="M21 0v13m0 16v13M0 21h13m16 0h13M6 6l8 8m14 14 8 8M6 36l8-8m14-14 8-8"/></g><circle cx="21" cy="21" r="4" fill="currentColor"/></svg><div>LAMPO<small>SALA ZERO</small></div></div>
 <nav id="strumenti" class="vetro"><button id="audio" aria-label="Attiva il suono"></button><button id="info" aria-label="Guida, foto e fonti"></button></nav>
@@ -41,7 +41,7 @@
 <button id="zero" aria-label="Vai all’istante del lampo">T 0</button>
 <select id="vel" aria-label="Velocità"><option value=".05">0,05×</option><option value=".1">0,1×</option><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
 </div></div></footer>
-<dialog id="guida"><div class="riga"><h2>Lampo <small>1.0.0</small></h2><button id="fine" aria-label="Chiudi guida"></button></div>
+<dialog id="guida"><div class="riga"><h2>Lampo <small>1.0.1</small></h2><button id="fine" aria-label="Chiudi guida"></button></div>
 <h3>Come osservare la scena</h3>
 <p>Apri il selettore in alto a sinistra. Scegli un caso e premi «Riproduci dall’inizio». Per seguire lo sgancio usa la vista Inseguimento. A T 0 la camera torna sul panorama. Trascina per orbitare, usa due dita o la rotella per lo zoom. In soggettiva trascina per guardarti attorno.</p>
 <p>Spazio avvia o ferma, R riavvolge, ← e → scorrono di un secondo, ↑ e ↓ regolano lo zoom, A e D ruotano, C cambia vista, N nasconde i comandi. Il lampo è attenuato all’avvio. La scena contiene bagliori e movimento.</p>
