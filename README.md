@@ -329,6 +329,12 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
 
+### Lampo 2.0.1
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.0.1) del 1 gennaio 2027, origine `64f0a945ea49285ae21c0b6edc8f98db706aaf1b`, commit `e79802963bf671401abc8be936e01ec17bd69265`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53161805882) riuscita. Albero del gioco `e2f193e40c2134ca17bc9e4f5c05346bb54500e6`. Gioco rifatto da capo: nube calcolata come fluido, otto scoppi su luoghi veri, regia automatica, vista dallo spazio, sgancio dall'aereo e lancio da sottomarino.
+
+**Esito positivo** in Chromium con WebGL 2 software. Nella pagina pubblicata, a 390×844 e 960×540: orologio, ritorno indietro nel tempo, pausa, finestre, cambio di vista e di caso, salvataggio sotto `lampo-v2-playtest`, nessun errore. Comandi nascosti e ripristinati su tre formati, aree toccabili di almeno 44 px. Scene confrontate con le foto di Castle Bravo, Castle Romeo e Crossroads Baker: somiglianza forte nella forma e nella luce, non identità. Hiroshima, Nagasaki e Sedan controllate solo sulle misure documentate. Da provare: telefoni e schede grafiche reali, Safari, Firefox, audio. La 1.1.0 non salvava nulla, quindi nessun salvataggio si perde.
+
 ### Lampo 1.1.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=1.1.0) del 1 gennaio 2027, origine `b87fe4cbabbec55e75c163b6d270367c369ac7d1`, commit `39c8eb2442d5b11db877259142f5374466558121`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53151064766) riuscita. Albero del gioco `dad3a9179641aedb27bf13b36d3930cf31d830fa`.
