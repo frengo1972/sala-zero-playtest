@@ -36,10 +36,10 @@ void main(){vec4 s=textureLod(uScena,vUv,0.);o=s;float z=lontano(vUv);vec4 m=tex
  // riflessi: prima ciò che si vede a schermo, poi la nube, altrimenti resta il cielo già calcolato
  if(F>.012&&!mezzo&&uNssr>0&&ruv<.7){vec3 R=reflect(-V,N),U=su(P);float ry=dot(R,U);if(ry<0.)R-=U*ry*2.;R=normalize(R+U*.01);vec3 h=marcia(Q+N*D*.001,R,max(D*.004,.5),min(D*6.,6e4),uNssr,caso(6.),1.4),ce=cielo(R);float piede=smoothstep(.55,.25,ruv);
   if(h.z>.5){vec2 b=smoothstep(vec2(0.),vec2(.06),h.xy)*smoothstep(vec2(1.),vec2(.94),h.xy);c+=F*(min(textureLod(uScena,h.xy,0.).rgb,vec3(300.))-ce)*b.x*b.y*piede;}
-  else if(uNubeSi>.5){ // le onde allungano il riflesso della nube in verticale: cinque facce inclinate verso chi guarda e all'indietro
+  else if(uNubeSi>.5){ // le onde allungano il riflesso della nube in verticale: otto facce inclinate verso chi guarda e all'indietro
    float dn=length(uCentro-P),al=mix(.05,.16,smoothstep(.02,.2,ruv));vec3 av=normalize(V-U*dot(V,U)),Ta=exp(-vec3(6e-6,1.1e-5,2.4e-5)*dn*.75),A=vec3(0.);
-   for(int i=0;i<5;i++){float k_=(float(i)+caso(7.))/5.-.5;vec3 n_=normalize(mix(U,N,.5)+av*k_*2.*al+cross(U,av)*(caso(8.+float(i))-.5)*3.2*al),q_=reflect(-V,n_);q_-=U*min(dot(q_,U),0.)*2.;vec4 q=uVPr*vec4(Q+q_*dn,1.);if(q.w<=0.)continue;vec2 u=q.xy/q.w*.5+.5,b=smoothstep(vec2(0.),vec2(.1),u)*smoothstep(vec2(1.),vec2(.9),u);vec4 n=textureLod(uNube,clamp(u,0.,1.),0.);A+=(n.rgb-ce*(1.-n.a))*b.x*b.y;}
-   c+=F*A*.15*Ta*vicino*smoothstep(.02,.2,F);}}
+   float la_=3.2*al*min(4.5,.55/max(dot(V,U),.08));for(int i=0;i<8;i++){float k_=(float(i)+caso(7.))/8.-.5;vec3 n_=normalize(mix(U,N,.5)+av*k_*2.*al+cross(U,av)*(caso(8.+float(i))+caso(21.+float(i))-1.)*la_),q_=reflect(-V,n_);q_-=U*min(dot(q_,U),0.)*2.;vec4 q=uVPr*vec4(Q+q_*dn,1.);if(q.w<=0.)continue;vec2 u=q.xy/q.w*.5+.5,b=smoothstep(vec2(0.),vec2(.1),u)*smoothstep(vec2(1.),vec2(.9),u);vec4 n=textureLod(uNube,clamp(u,0.,1.),0.);A+=(n.rgb-ce*(1.-n.a))*b.x*b.y;}
+   c+=F*A*.085*Ta*vicino*smoothstep(.02,.2,F);}}
  o=vec4(any(isnan(c))?s.rgb:max(c,0.),s.a);}`;
 
 // Antialias temporale con ricostruzione: la scena è spostata di una frazione di pixel a ogni fotogramma e la storia sta a piena risoluzione.
