@@ -1,307 +1,107 @@
-import * as T from './vendor/three.module.js';
-import {comandi} from './motore/comandi.js';
-import {genera,creaVettori} from './mondo.js';
-import {ridotta} from './ridotta.js?v=110';
-import {creaTerra} from './orbita.js';
-import {rif,profilo,distanza} from './profili.js';
-import {vert,frag} from './volume.js?v=110';
+// Il copione: dove sono aerei, ordigni e missili in ogni istante, e da dove li guarda la regia. Solo funzioni di t.
+import { SITI } from './siti.js';
+import { RT } from './fisica.js';
+const { PI, sin, cos, sqrt, exp, max, min, hypot, atan2, abs, tan, floor, log } = Math, lim = (v, a = 0, b = 1) => max(a, min(b, v)), mix = (a, b, f) => a + (b - a) * f, liscio = (a, b, v) => { const t = lim((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const piu = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), caso = i => { const x = sin(i * 127.1 + 3.7) * 43758.5453; return x - floor(x); };
+export const VISTE = ['Regia', 'Panorama', 'Testimone', 'Dall’aereo', 'Dallo spazio', 'Dall’alto', 'Segui l’ordigno', 'Cratere'];
 
-const $=s=>document.getElementById(s);
-const disegni={
- audio:'M11 4 5 9H2v6h3l6 5z M16 9l6 6m0-6-6 6',voce:'M11 4 5 9H2v6h3l6 5z M15 8q5 4 0 8m3-11q8 7 0 14',
- info:'M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20M12 11v6m0-10v.4',
- setIcon:'M3 6h4m4 0h10M7 4v4M3 12h12m4 0h2m-6-2v4M3 18h6m4 0h8M9 16v4',
- freccia:'m9 6 6 6-6 6',chiudi:'M5 5l14 14m0-14L5 19',
- piu:'M5 12h14M12 5v14',meno:'M5 12h14',centra:'M5 9V5h4m6 0h4v4m0 6v4h-4m-6 0H5v-4M12 9a3 3 0 1 0 .1 0',
- ripeti:'M4 10a8 8 0 1 1 1 7M4 4v6h6',indietro:'m11 5-9 7 9 7zm10 0-9 7 9 7z',
- camIcon:'M3 7h3l2-3h8l2 3h3v13H3z M12 9a4 4 0 1 0 .1 0',
- play:'M6 4v16l13-8z',pausa:'M8 5v14m8-14v14'
-};
-function icona(id){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+disegni[id]+'"/></svg>'}
-for(const id in disegni)if($(id)){$(id).innerHTML=icona(id);$(id).title=$(id).ariaLabel||''}
-$('fine').innerHTML=icona('chiudi');
-document.querySelectorAll('dialog a').forEach(e=>{e.target='_blank';e.rel='noopener noreferrer'});
-const hud=comandi({dove:'#strumenti',nascondi:'header,#apri,aside,footer,#lenti,#sezione,#velo,#attesa,#ridotta,#scheda,#spazio'});
-const casi=[
- ['Hiroshima',15,0,1,0,28,0,'6 agosto 1945 · Giappone. Stima storica su uno scenario ricostruito liberamente.'],
- ['Nagasaki',21,0,1,0,24,0,'9 agosto 1945 · Giappone. Osserva il bordo chiaro della nube in vista Da lontano.'],
- ['Bomba Zar',50000,1,3,0,82,0,'30 ottobre 1961 · Novaja Zemlja. Test sovietico da circa 50 megatoni.'],
- ['Baker',23,0,2,2,16,3,'25 luglio 1946 · Bikini. Osserva la colonna d’acqua e la nebbia alla base.'],
- ['Sedan',104,1,3,3,27,3,'6 luglio 1962 · Nevada. Osserva i getti di terra e il cratere.'],
- ['Personalizzato',50,0,0,0,20,0,'Cambia i parametri anche a riproduzione ferma. Gli effetti sono indicativi.']
-];
-const idx=id=>$(id).selectedIndex;
-for(const [nome,p] of casi)$('caso').add(new Option(nome+(nome==='Personalizzato'?'':' · '+equiv(p))));
-function equiv(p){return (p>=1000?p/1000:p).toLocaleString('it-IT',{maximumFractionDigits:2})+(p>=1000?' Mt':' kt')}
-let fine=72;
-let t=8.5,direzione=0,anteprima=true,energia,luogo,modo,q,scala,cam=0,yaw=0,tilt=0,zoom=1,dirty=true,last=0;
-const canvas=$('mondo'),gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
-if(!gl)$('ridotta').hidden=false;
-const ctx=gl?null:canvas.getContext('2d');
-const renderer=gl?new T.WebGLRenderer({canvas,context:gl,alpha:false}):null;
-if(gl){renderer.setClearColor(0x000000);renderer.outputColorSpace=T.LinearSRGBColorSpace;}
-const mondo=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.034,1800);
-const rt=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)});
-let seed=113;const rumore=new T.Data3DTexture(Uint8Array.from({length:64**3},()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>24)),64,64,64);
-rumore.format=T.RedFormat;rumore.magFilter=rumore.minFilter=T.LinearFilter;
-rumore.wrapR=rumore.wrapT=rumore.wrapS=T.RepeatWrapping;rumore.needsUpdate=true;
-const pianeta=creaTerra(()=>dirty=true),foto=new T.CanvasTexture(pianeta.sfondo);
-foto.minFilter=T.LinearFilter;foto.generateMipmaps=false;
-const U={};for(const [k,v] of Object.entries({pianeta:foto,nube:new T.Vector4(),inizio:0,occhio:camera.position,inv:new T.Matrix4(),colore:rt.texture,prof:rt.depthTexture,campo:rumore,passi:54,t,scala:1,modo:0,paese:0,quota:0,attenua:1,orbita:0}))U[k]={value:v};
-const schermo=new T.Scene(),lente=new T.OrthographicCamera(-1,1,1,-1,0,1);
-schermo.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({vertexShader:vert,fragmentShader:frag,uniforms:U,depthTest:false,depthWrite:false})));
-const muovi=creaVettori(mondo);
-let pulisci;
-function imposta(i){
- const [,p,tipo,z,m,h,v]=casi[i];
- $('caso').selectedIndex=i;$('tipo').selectedIndex=tipo;$('luogo').selectedIndex=z;
- $('mezzo').selectedIndex=m;$('quota').value=h;$('vettore').selectedIndex=v;
- limiti();$('potenza').value=Math.log10(p)*100;
- energia=p;aggiorna();
-}
-function limiti(){
- let term=idx('tipo')===1;
- $('potenza').min=term?200:0;$('potenza').max=term?470:270;
-}
-function aggiorna(){
- let z=idx('luogo');modo=idx('mezzo');q=modo===1?0:+$('quota').value/100;
- if(z!==luogo){pulisci?.();pulisci=genera(mondo,U,z);luogo=z}
- scala=.69+Math.log10(energia+1)*.31;
- $('nota').textContent=casi[idx('caso')][7]+' '+rif[idx('caso')].nota+'.';
- $('reazione').textContent=idx('tipo')?'La bomba H combina fissione e fusione. Esempio storico · Bomba Zar.':'Bomba A a fissione. Esempi storici · Hiroshima e Nagasaki.';
- $('energia').value=equiv(energia);
- $('quotaLabel').hidden=modo===1;
- $('qNome').textContent=modo<2?'Quota scenica':'Profondità scenica';
- $('qVal').value=(modo===0?['Radente','Bassa','Media','Alta','Molto alta']:['Minima','Bassa','Media','Elevata','Molto elevata'])[Math.round(q*4)]+' · '+Math.round(q*100)+'%';
- $('sezione').hidden=modo<2;
- $('strato').textContent=modo===2?'Sezione · mare':'Sezione · terra';
- $('titolo').textContent=(idx('caso')===5?['New York','Baia','Oceano','Deserto'][luogo]:casi[idx('caso')][0])+' · '+equiv(energia);
- $('sotto').textContent=(idx('tipo')?'Fusione + fissione':'Fissione')+' · '+$('mezzo').value;
- for(let [k,x] of Object.entries({scala,modo,quota:q,paese:z,attenua:+$('attenua').checked}))U[k].value=x;
- dirty=true;
-}
-$('caso').onchange=()=>{imposta(idx('caso'));pausa();t=8.5;anteprima=true;if(cam!==3&&cam!==8&&cam!==9)vista(0)};
-for(let id of ['luogo','tipo','mezzo','potenza','quota','vettore','attenua']){
- $(id).oninput=()=>{
-  if(id!=='attenua')$('caso').selectedIndex=5;
-  if(id==='mezzo'||id==='luogo'||id==='vettore'){
-   if(id==='mezzo'&&idx('mezzo')>=2)$('vettore').selectedIndex=3;
-   if(id==='mezzo'&&idx('mezzo')===2)$('luogo').selectedIndex=2;
-   if(id==='mezzo'&&idx('mezzo')===3)$('luogo').selectedIndex=3;
-   if(id==='luogo'&&idx('mezzo')>=2)$('mezzo').selectedIndex=idx('luogo')===2?2:idx('luogo')===3?3:0;
-   if(id==='vettore'&&idx('vettore')===2&&idx('luogo')===3){$('luogo').selectedIndex=2;if(idx('mezzo')===3)$('mezzo').selectedIndex=2}
-   if(idx('luogo')===3&&idx('vettore')===2)$('vettore').selectedIndex=3;
+// ---------- inquadrature dopo lo scoppio, valide per ogni caso
+function dopo(k, t, S, sito, x) {
+  const { m, testimone } = x;
+  const acq = S.modo === 'acqua' ? Math.cbrt(S.kt / 23) : 0, terra = S.modo === 'terra' ? S.cratere.D : 0, top = max(m.cima, S.quotaPalla + S.Rb * 1.4, 300, acq * 1500, terra * 1.6), yaw = sito.guarda, g = max(t, 0);
+  switch (k) {
+    case 'Testimone': return { id: k, tipo: 'guarda', q: [sin(yaw) * testimone, cos(yaw) * testimone], h: sito.citta ? 90 : 12, verso: [0, max(top * 0.45, testimone * 0.06), 0], fov: 62, tieni: 1 };
+    case 'Dall’alto': return { id: k, p: [0, 0, 0], yaw, alza: 1.3, alta: max(S.case_ * 2.6, m.tutto * 2.4, (S.cratere?.D || 0) * 3, 4000), fov: 40 };
+    case 'Dallo spazio': { // dall'orbita, con l'orizzonte in alto nell'inquadratura
+      const Q = 6.4e5, H = 2.9e5, y = yaw + 0.7 + g * 0.0003, an = lim(2.2 * atan2(max(top, m.tutto * 1.6, 9000), 7e5) * 180 / PI * 2.1, 13, 34) * (1 - 0.5 * (x.stringe || 0)); return { id: k, tipo: 'guarda', q: [sin(y) * Q, cos(y) * Q], h: H, verso: [0, 7e5 * tan(an * 0.33 * PI / 180), 0], fov: an, spazio: 1 }; }
+    case 'Dall’aereo': { const D = max(16000, top * 1.5, m.tutto * 3.4); return { id: k, tipo: 'guarda', q: [sin(yaw + 0.9 + g * 0.0009) * D, cos(yaw + 0.9 + g * 0.0009) * D], h: 9400, verso: [0, top * 0.5, 0], fov: lim(2 * atan2(top * 0.62, hypot(D, top * 0.3)) * 180 / PI * 1.15, 30, 60) }; }
+    case 'Cratere': return { id: k, p: [0, 0, 0], yaw: yaw + g * 0.0006, alza: 0.72, dist: S.cratere.D * 2.3, fov: 40 };
   }
-  if(id==='tipo'||id==='potenza'){
-   limiti();energia=Math.min(50000,Math.round(10**(+$('potenza').value/100)));
-  }
-  aggiorna();
- };
+  return { id: k, p: [0, top * 0.47, 0], yaw, alza: sito.basso && top < 9000 ? mix(sito.basso, 0.035, liscio(4500, 9000, top)) : 0.035, alta: max(top * 1.14, sito.largo || 0), larga: max(m.tutto * 2.3, S.Rb * 2.3, acq * 4200, terra * 4), fov: 27, tieni: 1 };
 }
-function pannello(v){$('pannello').hidden=!v;$('apri').setAttribute('aria-expanded',v);if(v)$('pannello').scrollTop=0}
-$('apri').onclick=()=>pannello($('pannello').hidden);$('chiudi').onclick=()=>pannello(false);
-$('info').onclick=()=>{pausa();pannello(false);$('guida').showModal()};$('fine').onclick=()=>$('guida').close();
-function vista(i){cam=i;$('cam').selectedIndex=i;zoom=1;tilt=yaw=0;dirty=true}
-$('cam').onchange=()=>{vista(idx('cam'));pannello(false)};
-$('centra').onclick=()=>vista(cam);
-const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
-function avvicina(f){zoom=clamp(zoom*f,cam===8?.85:.25,cam===3?64:cam===8?18:4.7);dirty=true}
-$('piu').onclick=()=>avvicina(1.25);$('meno').onclick=()=>avvicina(.8);
-canvas.onwheel=e=>{e.preventDefault();avvicina(Math.exp(-e.deltaY*.0012))};
-const tocchi=new Map();
-function dist(){let [a,b]=tocchi.values();return Math.hypot(a.x-b.x,a.y-b.y)}
-canvas.onpointerdown=e=>{pannello(false);canvas.setPointerCapture(e.pointerId);tocchi.set(e.pointerId,{x:e.clientX,y:e.clientY})};
-canvas.onpointerup=canvas.onpointercancel=e=>{tocchi.delete(e.pointerId);dirty=true};
-canvas.onpointermove=e=>{
- const p=tocchi.get(e.pointerId);if(!p)return;
- const b=tocchi.size===2?dist():0;
- if(tocchi.size===1){yaw-=(e.clientX-p.x)*.006;tilt=clamp(tilt+(e.clientY-p.y)*.005,-1.3,1.3)}
- p.x=e.clientX;p.y=e.clientY;
- if(b>0)avvicina(dist()/b);dirty=true;
-};
-function pausa(){direzione=0;dirty=true;suono?.suspend()}
-function orizzonte(lungo){
- fine=lungo?1800:72;$('tempoSlider').max=fine;
- $('traccia').style.setProperty('--zero',800/(fine+8)+'%');
- $('durata').textContent=lungo?'72 s':'30 min';dirty=true;
+function montaggio(t, S, sito, x) { // la regia dopo lo zero
+  const citta = sito.citta && S.modo !== 'acqua', r = S.case_ * 0.55, ar = S.fronte.arrivo(hypot(r, S.z)), fa = S.tP * 0.8 + 1.5;
+  if (citta && t > fa && t < max(ar + 6, fa + 5)) { const y = 0.25, D = r + 2600; return { id: 'urto', tipo: 'guarda', q: [sin(y) * D, cos(y) * D], h: 620, verso: [sin(y) * r * 0.35, mix(260, S.quotaPalla * 0.45, 0.6), cos(y) * r * 0.35], fov: 60 }; }
+  const g = S.coperto ? 10 : 14;
+  if (!citta && t > fa + 1 && t < g && !S.coperto) { const d = max(S.case_ * 2.1, S.Rb * 9); return { ...dopo('Testimone', t, S, sito, { ...x, testimone: d }), id: 'terra', verso: [0, max(x.m.cima, S.quotaPalla) * 0.55, 0], fov: 50 }; }
+  if (S.modo === 'terra' && t < 5.5) return { ...dopo('', t, S, sito, x), id: 'cupola', p: [0, 70, 0], alza: 0.06, alta: S.cratere.D * 0.9, larga: S.cratere.D * 2.6, fov: 30 };
+  if (S.coperto) return t > 26 && t < 70 ? { ...dopo('', t, S, sito, x), id: 'alta', yaw: sito.guarda + 1.1, alza: 0.32, fov: 34 } : t > 200 && S.modo === 'terra' ? dopo('Cratere', t, S, sito, x) : { ...dopo('', t, S, sito, x), id: 'largo' };
+  if (t > 48 && t < 110) return dopo('Dall’aereo', t, S, sito, x);
+  if (t > 110 && t < 270) return dopo('Dallo spazio', t, S, sito, { ...x, stringe: liscio(130, 230, t) });
+  if (t > 430 && S.case_ > 400 && !sito.mare) return dopo('Dall’alto', t, S, sito, x);
+  return { ...dopo('', t, S, sito, x), id: t < g ? 'largo' : t < 60 ? 'sale' : 'fine' };
 }
-$('durata').onclick=()=>{orizzonte(fine===72);fermo(t>fine?0:t)};
-$('misura').onclick=()=>{
- const i=idx('caso');
- const T=i===3&&Math.abs(t-10)>.1?10:i===4&&Math.abs(t-3)>.1?3:rif[i].tempo;
- if(T>fine)orizzonte(true);
- fermo(T);pannello(false);
-};
-function vai(dir){
- if((dir>0&&(anteprima||t>=fine))||(dir<0&&t<=-8))t=dir>0?-8:fine;
- anteprima=false;direzione=dir;last=performance.now();dirty=true;pannello(false);suono?.resume();
+const avvicina = (id, p, yaw, alza, dist, fov = 40, x = {}) => ({ id, p, yaw, alza, dist, fov, libera: 1, segue: 1, ...x });
+
+// ---------- sgancio dall'aereo
+function aereo(S, sito, tu) {
+  const H = tu ? 10500 : 9450, V = tu ? 215 : 152, z = S.z, caduta = tu ? 188 : sqrt(2 * (H - z) / 9.81) * 1.045, a = sito.guarda + 1.9, dir = [sin(a), 0, cos(a)], lat = [dir[2], 0, -dir[0]], Vb = tu ? 60 : V * 0.93, avanti = tu ? 2600 : Vb * caduta * 0.93;
+  // rotta: dritta fino allo sgancio, poi la virata di 155° in picchiata che portò via l'Enola Gay; il Tupolev tirò dritto
+  const tab = []; { let x = 0, y = 0, q = 0; for (let s = 0; s <= 240; s += 0.25) { tab.push([x, y, q]); const giro = tu ? 0 : 155 * PI / 180 * liscio(2, 30, s); q = giro; x += cos(q) * V * 0.25; y += sin(q) * V * 0.25; } }
+  const volo = s => { if (s < 0) return [s * V, 0, 0, 0, 0]; const i = min(tab.length - 2, s * 4 | 0), f = s * 4 - i, A = tab[i], B = tab[i + 1]; return [mix(A[0], B[0], f), mix(A[1], B[1], f), mix(A[2], B[2], f), tu ? 0 : sin(PI * lim((s - 1) / 32)) ** 0.7 * 1.02, tu ? 0 : 520 * liscio(2, 34, s)]; };
+  const suT = (x, y, h) => { const p = [dir[0] * x + lat[0] * y, h, dir[2] * x + lat[2] * y]; p[1] -= (x * x + y * y) / (2 * RT); return p; };
+  const stato = t => { const s = t + caduta, [x, y, q, rollio, giu] = volo(s), f = [dir[0] * cos(q) + lat[0] * sin(q), tu ? 0 : -0.06 * sin(PI * lim((s - 2) / 30)), dir[2] * cos(q) + lat[2] * sin(q)], d = [dir[0] * -sin(q) + lat[0] * cos(q), 0, dir[2] * -sin(q) + lat[2] * cos(q)], u = [d[0] * sin(rollio), cos(rollio), d[2] * sin(rollio)]; return { p: suT(x - avanti, y, H - giu + sin(t * 0.7) * 0.5), f, u, lato: d }; };
+  const bomba = t => { const s = max(0, t + caduta); let x, h, pend; if (tu) { const d = s < 8 ? 4.6 * s * s * 0.95 : 0, a8 = 4.6 * 64 * 0.95; h = s < 8 ? H - 2.6 - d : H - 2.6 - a8 - (H - 2.6 - a8 - z) * ((s - 8) / (caduta - 8)) ** 0.93; x = Vb * 2.6 * 16 * (1 - exp(-s / 16)); pend = mix(0, -PI / 2, liscio(1, 12, s)); x = x / (Vb * 2.6 * 16) * avanti; if (s < 2) x = V * s * 0.95; else x = mix(V * s * 0.95, x, liscio(2, 9, s)); } else { const f = s / caduta; x = avanti * (f - 0.075 * f * f) / 0.925; h = H - 2.2 - (H - 2.2 - z) * f * f * (1 + 0.06 * (f - 1)); pend = -atan2(2 * (H - z) * f / caduta, Vb) * liscio(0, 6, s) + sin(s * 2.3) * 0.06 * exp(-s / 9); } return { p: suT(x - avanti, 0, h), f: [dir[0] * cos(pend), sin(pend), dir[2] * cos(pend)], u: [-dir[0] * sin(pend), cos(pend), -dir[2] * sin(pend)], s, h }; };
+  const A0 = -caduta, yd = atan2(dir[0], dir[2]), nome = tu ? 'tu95' : 'b29', b = tu ? 'zar' : S.kt < 18 ? 'littleboy' : 'fatman';
+  return {
+    da: A0 - 9, passo: t => tu ? (t < A0 + 13 ? 1 : t < A0 + 20 ? 2.5 : t < -14 ? 14 : t < -7 ? 3 : 1) : (t < A0 + 9 ? 1 : t < -9 ? 2.6 : 1),
+    attori(t) { const L = []; if (t < S.fronte.arrivo(3e4)) { const a = stato(t); L.push({ k: nome, p: a.p, f: a.f, u: a.u }); } if (t < 0) { const q = bomba(t); L.push({ k: b, p: q.p, f: q.f, u: q.u }); const ap = tu ? liscio(5, 9, q.s) : 0; if (ap > 0.02) L.push({ k: 'paracadute', p: piu(q.p, q.f, -4 - 44 * (0.55 + 0.45 * ap)), f: q.f.map(v => -v), u: q.u, scala: 0.25 + 0.75 * ap }); } return L; },
+    sbuffi(t) { if (!tu || t > 30) return []; const L = [], V0 = stato(t); for (let i = 0; i < 90; i++) { const e = ((i + 0.5 - (t * 60) % 1) ** 1.35) * 0.0045 + 0.14, q = stato(t - e); for (const z of [-9.6, 9.6]) { const c = floor((t - e) * 7); L.push([...piu(piu(q.p, q.lato, z + (caso(c) - 0.5) * 0.6), [0, 1, 0], -0.4 + (caso(c + 9) - 0.5) * 0.5), 0.8 + e * 1.7, 0.42 * liscio(0.12, 0.4, e) * (1 - i / 92), caso(i * 3.3) * 9 + i * 0.07, 0, 0]); } } return V0 ? L : []; },
+    dati(t, metri) { const q = bomba(t); return q.s <= 0 ? [['Quota dell’aereo', metri(H)], ['Velocità', Math.round(V * 3.6) + ' km/h'], ['Sgancio tra', Math.max(0, -(t + caduta)).toFixed(0) + ' s']] : [['Quota dell’ordigno', metri(q.h)], ['Scoppio tra', (-t).toFixed(0) + ' s']]; },
+    segui(t, regia) { const a = stato(t), q = bomba(t), s = q.s, L = tu ? 46 : 30; // inquadrature: aereo, sgancio, caduta, virata
+      if (s < -4.5) return avvicina('ala', a.p, yd + 2.55 - (t - A0 + 9) * 0.05, 0.12, L * 1.75, 34);
+      if (s < 2.6) return avvicina('sgancio', piu(a.p, [0, 1, 0], -L * 0.1), yd + 0.62, -0.3, L * 1.25, 42);
+      if (s < (tu ? 11 : 9) || !regia && !tu) { const d = tu ? mix(20, 120, liscio(4, 10, s)) : 7.5; return avvicina('caduta', piu(q.p, q.f, tu ? -d * 0.28 : 0), yd + 2.2 + s * 0.02, tu ? 0.25 : 0.55, d, 46); }
+      if (tu) return t < -14 || !regia ? avvicina('paracadute', piu(q.p, [0, 1, 0], 24), yd + 2 + s * 0.006, 0.34, 130, 44) : null;
+      return t < -9 ? avvicina('virata', a.p, yd + 2.0 - s * 0.03, -0.02, L * 2.0, 38) : null; },
+    testo: t => t < A0 - 2 ? (tu ? 'Tupolev Tu-95, 10.500 metri' : 'Boeing B-29, 9.450 metri') : t < A0 + 4 ? 'Sgancio' : t < -14 && tu ? 'Il paracadute frena la caduta per tre minuti' : t < -9 && t > A0 + 9 ? 'Virata di 155 gradi per allontanarsi' : '',
+    rombo: t => t < A0 + 10 ? 0.25 : 0,
+  };
 }
-function play(){if(direzione)pausa();else {if(anteprima&&cam===0&&idx('vettore')!==3)vista(7);vai(1)}}
-function fermo(x){pausa();anteprima=false;t=clamp(x,-8,fine)}
-$('start').onclick=()=>{t=-8;vista(idx('vettore')!==3?7:0);vai(1)};
-$('play').onclick=play;$('indietro').onclick=()=>direzione<0?pausa():vai(-1);
-$('ripeti').onclick=()=>{t=-8;vai(1)};$('zero').onclick=()=>fermo(0);
-$('tempoSlider').oninput=e=>fermo(+e.target.value);
-addEventListener('keydown',e=>{
- if(e.altKey||e.ctrlKey||e.metaKey||$('guida').open)return;
- if(e.key==='Escape'){pannello(false);return}
- if(e.target.matches('select,input')||e.target.matches('button')&&e.code==='Space'&&e.target.matches(':focus-visible'))return;
- const f={' ':play,r:()=>$('indietro').click(),arrowleft:()=>fermo(t-1),arrowright:()=>fermo(t+1),arrowup:()=>avvicina(1.14),arrowdown:()=>avvicina(.87),a:()=>yaw-=.11,d:()=>yaw+=.11,c:()=>vista((cam+1)%10)}[e.key.toLowerCase()];
- if(f){e.preventDefault();f();dirty=true}
-});
-let suono,gain,fil;
-$('audio').onclick=()=>{
- if(suono){suono.close();suono=null;$('audio').innerHTML=icona('audio');$('audio').ariaLabel='Attiva il suono'}
- else{
-  suono=new AudioContext();let n=suono.createBuffer(1,suono.sampleRate*4,suono.sampleRate),d=n.getChannelData(0);
-  for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  let s=suono.createBufferSource();s.buffer=n;s.loop=true;fil=suono.createBiquadFilter();gain=suono.createGain();gain.gain.value=0;
-  s.connect(fil).connect(gain).connect(suono.destination);s.start();
-  $('audio').innerHTML=icona('voce');$('audio').ariaLabel='Disattiva il suono';
- }
- $('audio').title=$('audio').ariaLabel;dirty=true;
-};
-function sezione(){
- const g=$('taglio').getContext('2d'),blu=modo===2,y=47+q*140;
- g.fillStyle='#8099ad';g.fillRect(0,0,440,210);
- for(let i=0;i<17;i++){
-  g.fillStyle=blu?'hsl(201 56% '+(34-i*1.35)+'%)':'hsl(28 29% '+(38-i*1.43)+'%)';
-  g.fillRect(0,37+i*10,440,11);
- }
- const b=Math.max(.0,t);
- g.save();g.beginPath();g.rect(0,37,440,173);g.clip();
- for(let i=0;i<3;i++){
-  g.strokeStyle='rgba(254,240,199,'+(1-i*.26)+')';g.lineWidth=2;g.beginPath();g.arc(220,y,Math.max(0,b*29-i*13),0,7);g.stroke();
- }
- let r=3+Math.min(1,b*.8)*scala*(blu?31:21);
- let centro=blu?Math.max(37,y-b*4):y;
- g.fillStyle=blu?'#b8e4ed':'#292328';g.beginPath();g.arc(220,centro,r,0,7);g.fill();
- g.fillStyle='#ffc674';g.beginPath();g.arc(220,y,3+Math.exp(-b)*r*.77,0,7);g.fill();g.restore();
+// ---------- missile da sottomarino: quattordici minuti e mezzo di volo, dal mare al bersaglio
+function sottomarino(S, sito) {
+  const o = SITI.oceano, rad = PI / 180, f1 = o.lat * rad, f2 = sito.lat * rad, dl = (sito.lon - o.lon) * rad, rot = atan2(sin(dl) * cos(f2), cos(f1) * sin(f2) - sin(f1) * cos(f2) * cos(dl)), dir = [sin(rot), 0, -cos(rot)], lat = [-dir[2], 0, dir[0]];
+  const VOLO = 890, T0 = -VOLO, ACC = 1.35, prof = -30; // accensione 1,35 s dopo l'espulsione
+  // ascesa integrata: tre stadi, con l'assetto che si inclina verso il bersaglio
+  const P = []; { let h = prof, x = 0, vh = 0, vx = 0; for (let s = 0; s <= 900; s += 0.1) { P.push([h, x, vh, vx]); const g = 9.81 * (RT / (RT + h)) ** 2; if (s < 0.6) { vh = 42 * s / 0.6; } else { const acc = s < ACC ? 0 : s < 64 ? mix(21, 62, (s - ACC) / 63) : s < 66 ? 0 : s < 126 ? mix(24, 66, (s - 66) / 60) : s < 129 ? 0 : s < 168 ? mix(24, 46, (s - 129) / 39) : 0, th = 54 * rad * liscio(3, 130, s); vh += (acc * cos(th) - g + vx * vx / (RT + h) - (h < 0 ? 0.02 * vh * abs(vh) * 0.1 : 0)) * 0.1; vx += (acc * sin(th) - vx * vh / (RT + h)) * 0.1; } h += vh * 0.1; x += vx * RT / (RT + h) * 0.1; } }
+  const su = t => { const s = max(0, t - T0), i = min(P.length - 2, s * 10 | 0), f = min(1, s * 10 - i), A = P[i], B = P[i + 1], h = mix(A[0], B[0], f), x = mix(A[1], B[1], f), vh = mix(A[2], B[2], f), vx = mix(A[3], B[3], f), a = x / RT, r = sin(a) * (RT + h), y = h - 2 * sin(a / 2) ** 2 * (RT + h), U = [dir[0] * sin(a), cos(a), dir[2] * sin(a)], W = [dir[0] * cos(a), -sin(a), dir[2] * cos(a)], th = s < 168 ? 54 * rad * liscio(3, 130, s) : 54 * rad; return { s, h, x, v: hypot(vh, vx), p: [dir[0] * r, y, dir[2] * r], U, W, f: U.map((v, j) => v * cos(th) + W[j] * sin(th)), u: U.map((v, j) => v * -sin(th) + W[j] * cos(th)) }; };
+  // rientro: la testata arriva da est-sud-est a circa 6 km/s, frenata solo negli ultimi chilometri
+  const an = 32 * rad, da = [sin(rot + PI), 0, -cos(rot + PI)], giuV = t => { const e = -t, d = 2600 * e + 3500 * max(0, e - 2.5 + 2.5 * exp(-e / 2.5)); return { p: [da[0] * d * cos(an), S.z + d * sin(an), da[2] * d * cos(an)], f: [-da[0] * cos(an), -sin(an), -da[2] * cos(an)], u: [-da[0] * sin(an), cos(an), -da[2] * sin(an)], h: S.z + d * sin(an), v: 2600 + 3500 * (1 - exp(-e / 2.5)) }; };
+  const SUB = [-dir[0] * 0, prof - 9.8, 0], fs = [cos(0.7), 0, sin(0.7)], inizio = T0 - 9, fuoco = s => s > ACC && s < 64 || s > 66 && s < 126 || s > 129 && s < 168, tubo = piu([0, prof, 0], fs, -4.5);
+  return {
+    da: inizio, altrove: { sito: o, fino: -30 }, passo: t => { const s = t - T0; return s < 11 ? 1 : s < 24 ? 1.6 : s < 62 ? 6 : s < 70 ? 1.6 : s < 120 ? 12 : s < 168 ? 10 : t < -42 ? mix(20, 110, lim((s - 168) / 120) * lim((-42 - t) / 60)) + 2 : t < -30 ? 4 : t < -9 ? 2.4 : 1; },
+    attori(t, k) { const s = t - T0, L = []; if (k && k !== 'Regia' && k !== 'Segui l’ordigno' && t < -30) return L; if (t < -30) { const m = su(t); if (s < 60) { L.push({ k: 'sottomarino', p: piu(SUB, fs, 0), f: fs, u: [0, 1, 0] }); const ap = liscio(-5, -1.5, s), c = piu(piu(piu(SUB, fs, 4.5 - 0.0), [0, 1, 0], 9.6), [-fs[2], 0, fs[0]], 0); L.push({ k: 'portello', p: piu(piu(c, fs, -3.2 - 1.2 * ap), [0, 1, 0], 1.1 * sin(ap * 1.6)), f: fs.map((v, i) => v * cos(ap * 1.9) + [0, 1, 0][i] * sin(ap * 1.9)), u: fs.map((v, i) => -v * sin(ap * 1.9) + [0, 1, 0][i] * cos(ap * 1.9)) }); }
+      if (s > -0.2) { if (s < 65) L.push({ k: 'missile', p: m.p, f: m.f, u: m.u }); else if (s < 169) { L.push({ k: 'stadio2', p: m.p, f: m.f, u: m.u }); if (s < 90) { const d = (s - 65) ** 1.5 * 9; L.push({ k: 'missile', p: piu(piu(m.p, m.f, -9 - d), m.u, -d * 0.1), f: piu(m.f, m.u, sin((s - 65) * 0.12)), u: piu(m.u, m.f, -sin((s - 65) * 0.12)) }); } } else L.push({ k: 'testata', p: m.p, f: m.W, u: m.U, scala: 1 }); if (fuoco(s)) L.push({ k: 'fiamma', p: piu(m.p, m.f, s < 65 ? -6.3 : -2.5), f: m.f, u: m.u, scala: (s < 65 ? 1.25 : 0.7) * (0.92 + 0.1 * sin(t * 61)) }); } }
+      else if (t < 0) { const q = giuV(t); L.push({ k: 'testata', p: q.p, f: q.f, u: q.u, bollente: 2900 * liscio(7e4, 3.2e4, q.h) }); } return L; },
+    luce(t) { const s = t - T0; if (t < -30 && SEGUE(s)) { const m = su(t); return { p: piu(m.p, m.f, -9), r: 2.6, T: 3300, k: 0.35 * (fuoco(s) && m.h > 0 ? 1 : 0) + 1e-4 }; } return null; },
+    sbuffi(t, k) { const s = t - T0, L = []; if (k && k !== 'Regia' && k !== 'Segui l’ordigno') return L;
+      if (t >= -30) { if (t < 0) { const q = giuV(t), c = liscio(6e4, 2.8e4, q.h) ** 2; if (c > 0.01) for (let i = 0; i < 46; i++) { const e = i / 46, d = e ** 1.6 * 34; L.push([...piu(q.p, q.f, -d + 0.5), (0.34 + d * 0.022) * (0.9 + 0.2 * caso(i + floor(t * 30))), c * (1 - e) ** 1.3 * 0.55, 0.3 * i + floor(t * 20), 2, (3000 - 1500 * e) * (0.6 + 0.4 * c)]); } } return L; }
+      if (s < -1 || s > 170) return L; const m = su(t);
+      if (s < 14) { // gas di espulsione: bolle attorno al missile, poi la cupola e gli spruzzi alla superficie
+        for (let i = 0; i < 90; i++) { const te = caso(i) * 0.95, e = s - te; if (e < 0 || e > 7) continue; const q = su(T0 + te), a = caso(i + 50) * 6.28, r = (0.5 + 1.9 * caso(i + 99)) * (1 + 1.5 * (1 - exp(-e * 1.5))), y = q.p[1] - 3 + 9 * (1 - exp(-e * 0.9)) + e * 1.1; if (y > -1) continue; L.push([cos(a) * r, y, sin(a) * r, 0.7 + e * 0.5 + caso(i + 7), 0.75 * exp(-e / 4), caso(i + 31) * 9, 1, 0]); }
+        const e = s - 0.72; if (e > 0) for (let i = 0; i < 300; i++) { const a = caso(i + 1200) * 6.28, c = caso(i + 300), v = 5 + 21 * caso(i + 400) ** 1.4, el = mix(0.95, 1.5, c), t0 = caso(i + 500) * 0.9, q = e - t0; if (q < 0) continue; const y = 0.3 + v * sin(el) * q - 4.9 * q * q, r = 1.2 + v * cos(el) * q * 0.9; if (y < -0.5) { const w = q - v * sin(el) / 4.9; if (w > 7) continue; L.push([cos(a) * (r + w * 0.3), 0.35, sin(a) * (r + w * 0.3), 1.6 + w * 0.7, 0.55 * exp(-w / 2.6), caso(i) * 9, 0, 0]); } else L.push([cos(a) * r, y, sin(a) * r, 0.35 + 0.5 * caso(i + 60) + q * 1.1, 0.85 * exp(-q / 1.7), caso(i) * 9, 0, 0]); } }
+      if (s > ACC) { // scia di scarico: bianca e densa, si allarga e resta nell'aria
+        const N = 210, max_ = min(s - ACC, 34); for (let i = 0; i < N; i++) { const e0 = max_ * ((i + 0.5) / N) ** 2.1, te = s - e0; if (te < ACC || te > 64) continue; const q = su(T0 + te), id = floor(te * 40), g = caso(id), w = caso(id + 77) * 6.28, aria = exp(-q.h / 7000), R = (1.1 + 3.6 * e0 ** 0.62 * (1 + (1 - aria) * 2.2)) , d = R * 0.35 * g, c = -7.2 - 46 * min(e0, 0.5) * (1 - exp(-e0 * 3)); let p = piu(q.p, q.f, c); p[1] = max(p[1], 0.6 * R * 0.5); L.push([p[0] + cos(w) * d + e0 * 1.3, p[1] + sin(w * 3) * d * 0.3, p[2] + sin(w) * d, R, (0.62 * exp(-e0 / 17) + 0.1) * lim(aria * 2.2) * (1 - (i / N) ** 6) * lim(R * 2.2 / max(0.01, q.v * max_ * 2.1 * ((i + 0.5) / N) ** 1.1 / N) - 0.15), g * 9, 0, e0 < 0.28 ? 2600 * (1 - e0 / 0.28) : 0]); }
+        if (fuoco(s)) for (let i = 0; i < 46; i++) { const a = exp(-m.h / 9000), d = 1 + ((i + (s * 37) % 1) * 0.19) ** 2.1 * (1.3 - 0.5 * a), vu = 1 - a; if (a > 0.5 && i > 18) break; L.push([...piu(piu(m.p, m.f, (s < 65 ? -7.5 : -3) - d), m.u, (caso(i) - 0.5) * d * 0.12), 0.8 + d * (0.07 + 0.42 * vu), (0.42 * (1 - i / 46) ** 1.6) * (1 - 0.55 * vu), caso(i) * 9 + i, 2, 3000 * exp(-d / (9 - 4 * vu))]); }
+        const e = s - ACC; if (e < 30) for (let i = 0; i < 40; i++) { const a = caso(i + 800) * 6.28, r = (14 + 30 * caso(i + 810)) * (1 - exp(-e / 2.4)); L.push([cos(a) * r, 1.5 + r * 0.05, sin(a) * r, 3 + r * 0.16, 0.5 * lim(e) * exp(-e / 9), caso(i) * 9, 0, 0]); } }
+      return L; },
+    dati(t, metri) { const s = t - T0; if (s < 0) return [['Profondità', metri(-prof)], ['Lancio tra', (-s).toFixed(0) + ' s']]; const m = t < -30 ? su(t) : giuV(t); return [['Quota', metri(max(0, m.h))], ['Velocità', (m.v / 1000).toLocaleString('it', { maximumFractionDigits: 1 }) + ' km/s'], ['Scoppio tra', -t > 90 ? Math.round(-t / 60) + ' min' : (-t).toFixed(0) + ' s']]; },
+    segui(t, regia) { const s = t - T0;
+      if (t >= -30) { const q = giuV(t), y = atan2(da[0], da[2]); if (t < -7) return avvicina('rientro', q.p, y + 0.5, 0.12, 9, 44); return regia ? null : avvicina('rientro', q.p, y + 0.5, 0.12, 9, 44); }
+      const m = su(t);
+      if (s < -3.6) return avvicina('sub', piu(SUB, fs, 12), atan2(fs[0], fs[2]) + 0.85 + (s + 9) * 0.03, 0.06, 118, 52, { sotto: 1 });
+      if (s < 0.78) return avvicina('portello', [0, mix(prof + 1, min(-4, m.h + 3), liscio(-0.2, 0.6, s)), 0], atan2(fs[0], fs[2]) + 2.2, 0.05, 27, 52, { sotto: 1 });
+      if (s < 7.5) { const q = 150; return { id: 'emerge', tipo: 'guarda', q: [cos(0.4) * q, sin(0.4) * q], h: 5, verso: [0, max(10, m.p[1] * 0.75 + 4), 0], fov: 21 }; }
+      if (s < 20) { const q = 720; return { id: 'sale', tipo: 'guarda', q: [cos(1.5) * q, sin(1.5) * q], h: 30, verso: [m.p[0], max(60, m.p[1] - 20), m.p[2]], fov: 24 }; }
+      const y = atan2(dir[0], dir[2]); if (s < 64) return avvicina('scia', piu(m.p, m.f, -14), y + 2.4, 0.18, 62, 46);
+      if (s < 128) return avvicina('stadi', piu(m.p, m.f, -2), y + 2.0, 0.22, 34, 44); if (s < 172) return avvicina('spinta', m.p, y + 2.5, 0.3, 17, 46); return avvicina('spazio', m.p, y + 2.9, 0.2, 5.6, 46); },
+    testo(t) { const s = t - T0; return s < -2 ? 'Sottomarino a 30 metri di profondità, Atlantico' : s < 3 ? 'Espulsione' : s < 8 ? 'Accensione in aria' : s > 64 && s < 72 ? 'Separazione del primo stadio' : s > 172 && t < -60 ? 'Volo balistico nello spazio' : t > -30 && t < -5 ? 'Rientro nell’atmosfera' : ''; },
+    rombo: t => { const s = t - T0; return s > ACC && s < 25 ? 0.9 : s >= 25 && s < 60 ? 0.35 : 0; },
+  };
+  function SEGUE(s) { return s > ACC && s < 168; }
 }
-function testo(pro){
- const lungo=t>=60,stamp=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
- const i=idx('caso'),rifT=i===3&&Math.abs(t-10)>.1?10:i===4&&Math.abs(t-3)>.1?3:rif[i].tempo;
- const riferimento=(i===0&&Math.abs(t-1500)<.01)||(i===1&&Math.abs(t-720)<.01)||(i===3&&(Math.abs(t-10)<.01||Math.abs(t-60)<.01))||(i===4&&Math.abs(t-3)<.01);
- const val=pro.H<=0?'—':pro.H<.1?Math.round(pro.H*1000)+' m':Number(pro.H.toFixed(i===3||pro.H<1?2:1)).toLocaleString('it-IT')+' km';
- const lettura='<small>'+(riferimento?'Rif. storico':i===5?'Scenario libero':t>=rif[i].tempo?'Stima visiva':'Interpolazione')+'</small>'+(i===4&&t<=3?'Cupola ':'Nube ')+(pro.H>0?'≈ ':'')+val;
- if($('lettura').innerHTML!==lettura)$('lettura').innerHTML=lettura;
- const label='Vai a '+stamp(rifT);if($('misura').textContent!==label)$('misura').textContent=label;
- $('scheda').title=pro.nota;
- $('spazio').hidden=cam!==3&&cam!==8;
- $('sezione').hidden=modo<2||!$('spazio').hidden;
- if(lungo)$('tempo').textContent='T +'+stamp(t)+' min';
- else
- $('tempo').textContent='T '+(t<0?'−':'+')+Math.abs(t).toFixed(2).replace('.',',')+' s';
- $('tempoSlider').value=t;$('tempoSlider').style.setProperty('--pct',(t+8)*100/(fine+8)+'%');
- let fase=t<0?['Sgancio','Discesa','Lancio','Attesa'][idx('vettore')]:t<.6?'Lampo':t<4?'Espansione':modo>=2&&q>.9?'In profondità':t<16?['Colonna in salita','Colonna in salita','Getto d’acqua','Espulsione'][modo]:t<60?'Dispersione':modo===2?'Vapore':'Nube in quota';
- $('fase').textContent=(anteprima?'Anteprima':t>=fine?'Fine':direzione<0?'Rewind':fase);
- const azione=direzione?'Pausa':anteprima||t>=fine?'Avvia':'Riprendi';
- if($('play').ariaLabel!==azione){$('play').ariaLabel=azione;$('play').title=azione;$('play').innerHTML=icona(direzione?'pausa':'play')+'<span>'+azione+'</span>'}
- $('indietro').classList.toggle('on',direzione<0);
- if(modo>=2)sezione();
- const labels=luogo===3?['Dal villaggio','Dalle case']:luogo===2?['Dal mare','Dalla nave']:['Dal ponte','Flotta'];
- for(let i=0;i<2;i++){let el=$('cam').options[5+i];if(el.text!==labels[i])el.text=labels[i]}
+export function copione(S, sito) {
+  const v = S.caso.vettore, F = v === 'b29' ? aereo(S, sito, false) : v === 'tu95' ? aereo(S, sito, true) : v === 'sottomarino' ? sottomarino(S, sito) : { da: -6, passo: () => 1, attori: () => [], dati: t => [['Scoppio tra', (-t).toFixed(0) + ' s']] };
+  F.ripresa = (k, t, x) => { if (t < 0 && F.segui && (k === 'Regia' || k === 'Segui l’ordigno')) { const r = F.segui(t, k === 'Regia'); if (r) return r; } if (k === 'Segui l’ordigno') k = v === 'sottomarino' ? 'Panorama' : 'Dall’aereo'; return k === 'Regia' ? (t < 0 ? { ...dopo('', t, S, sito, x), id: 'largo' } : montaggio(t, S, sito, x)) : dopo(k, t, S, sito, x); };
+  return F;
 }
-// Budget ridotto durante il movimento sui dispositivi più lenti.
-let ris=.74,frames=0;
-const debug=gl?.getExtension('WEBGL_debug_renderer_info');
-const software=debug&&/SwiftShader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
-function resize(){
- let ratio=Math.min(1.18*devicePixelRatio,Math.sqrt((direzione?(software?87000:770000*ris):1620000)/(innerWidth*innerHeight)),2);
- let w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio);
- if(rt.width!==w||rt.height!==h){if(gl)renderer.setSize(w,h,false);else{canvas.width=w;canvas.height=h}rt.setSize(w,h)}
- camera.aspect=innerWidth/innerHeight;dirty=true;
-}
-addEventListener('resize',resize);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pausa()});
-function render(){
- resize();
- const pro=profilo(idx('caso'),t,modo,q,scala,luogo),orb=cam===3||cam===8;
- testo(pro);U.t.value=t;U.orbita.value=+orb;
- const unit=orb?1:1/.065;
- U.nube.value.set(pro.R*unit,pro.Y*unit,pro.caldo,pro.op);
- U.inizio.value=pro.h0*unit;
- U.passi.value=direzione?(software?16:ris<.65?29:42):67;
- const h=pro.h0*unit;
- const soggetto=muovi(t,idx('vettore'),h);
- const a=Math.max(0,t),vp=camera.aspect,basso=vp<.85;
- const fisso=cam===9?profilo(idx('caso'),rif[idx('caso')].tempo,modo,q,scala,luogo):pro;
- let y=Math.max(1.45,fisso.Y*unit);
- if(modo>=2&&q>.7)y=1;
- if(modo>=2&&cam!==9)y*=Math.max(.25,pro.op);
- let r=Math.max(38,23+y*1.68,fisso.H*unit*2.08)*(basso?1.23:1),ang=.29,elev=-.053;
- let target=new T.Vector3(0,Math.max(1.7,y*.71),0);
- if(modo===3)target.y+=1.8;
- if(cam===9){
-  r=Math.max(46,fisso.H*unit*2.2)*(basso?1.26:1);
-  target.y=Math.max(3,fisso.H*unit*.37);elev=.075;
- }
- if(cam===1){r*=.53;ang=-.64;elev=.26;target.y=y*1.17}
- if(cam===2){r*=1.83;ang=-.45;elev=.37}
- const alt=cam===3?400:22000;
- if(orb){
-   ang=.32;elev=cam===3?.40:.72;
-   target.set(0,0,0);
- }
- if(cam===6){r=luogo===2?27:12;ang=luogo===2?.55:.47;elev=.08;target.y=luogo===2?3:1.75;target.z=luogo===2?0:13}
- if(cam===7&&soggetto&&t<0){
-   const b=clamp(-t/1.6,0,1);target.lerp(soggetto.position,b);r+=( (idx('vettore')===2?8:6)-r)*b;ang+=(-.57-ang)*b;elev+=(.23-elev)*b;
-  }
- ang+=yaw;elev=clamp(elev+tilt,-.7,1.54);
- let pov=cam===4||cam===5;
- camera.near=orb?1:.034;camera.far=orb?49000:Math.max(1800,r*6);
- camera.fov=orb?(cam===3?48:Math.min(110,Math.max(32,32/vp))):pov?65:basso?54:44;
- camera.zoom=pov||orb?zoom:1;
- if(pov){
-  camera.position.set(cam===4?1.5:1.63,cam===4?.36:1.69,cam===4?34:24.5);
-  if(luogo>=2)camera.position.y=cam===4?.38:2.1;
-  if(luogo===0&&cam===4)camera.position.set(1.5,1.94,31);
-  target.set(camera.position.x+Math.sin(-yaw)*20, camera.position.y+20*Math.tan(clamp(.15-tilt,-1.4,1.4)),camera.position.z-Math.cos(yaw)*20);
- }else{
-  if(!orb)r/=zoom;
-  else{
-   elev=clamp(elev,cam===3?.055:.24,1.56);
-   r=distanza(alt,elev);
-  }
-  camera.position.setFromSphericalCoords(r,Math.PI/2-elev,ang).add(target);
-  const limite=luogo===0?4.7:luogo===1||luogo===3?1.8:1.55;
-  camera.position.y=Math.max(cam===7&&t<0?1.25:limite,camera.position.y);
- }
- const punto=target.clone();
- if(orb&&cam===8)target.y=-6371/Math.pow(zoom,1.45);
- if(orb&&cam===3)target.y=(rif[idx('caso')].cima||10)*.36*clamp((zoom-4)/8,0,1);
- camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld();
- U.inv.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
- if(orb){
-  const m=punto.project(camera);
-  $('segno').style.left=((1+m.x)*50)+'%';$('segno').style.top=((1-m.y)*50)+'%';
-  $('distanza').textContent='Quota '+alt.toLocaleString('it-IT')+' km · Ottica '+zoom.toFixed(1).replace('.',',')+'×';
-  const rapida=tocchi.size>0;
-  const w0=pianeta.sfondo.width,h0=pianeta.sfondo.height;
-  if(pianeta.disegna(camera,pro.site,rt.width,rt.height,rapida)){
-   if(w0!==pianeta.sfondo.width||h0!==pianeta.sfondo.height)foto.dispose();
-   foto.needsUpdate=true;
-  }
- }
- if(gl){if(!orb){renderer.setRenderTarget(rt);renderer.render(mondo,camera);}
- renderer.setRenderTarget(null);renderer.render(schermo,lente)}else ridotta(ctx,camera,t,modo,luogo,scala,q,cam,idx('vettore'),soggetto,$('attenua').checked,pro,unit,pianeta.sfondo);
- if(suono){
-  let vol=t<0?.075:t<.36?.04:.24*Math.exp(-a*.085)+.58*Math.exp(-(a-.36)*1.65);
-  gain.gain.setTargetAtTime(direzione?vol:0,suono.currentTime,.042);
-  fil.frequency.value=t<0?420:88+235*Math.exp(-a*.57);
- }
- dirty=false;$('attesa').hidden=true;
-}
-function ciclo(now){
- let dt=Math.max(0,now-last);last=now;
- if(direzione){
-  if(++frames%9===0){if(dt>37)ris=Math.max(.23,ris*.76);else if(dt<20)ris=Math.min(1,ris*1.1)}
-  t=clamp(t+Math.min(.32,dt*.001)*direzione*(+$('vel').value),-8,fine);
-  if(t===fine&&direzione>0||t===-8&&direzione<0)pausa();
-  dirty=true;
- }
- if(dirty)render();
- requestAnimationFrame(ciclo);
-}
-canvas.addEventListener('webglcontextrestored',()=>{dirty=true});
-imposta(5);requestAnimationFrame(ciclo);

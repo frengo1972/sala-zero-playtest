@@ -1,0 +1,54 @@
+// Fotogrammi chiave della nube (fluido.js) sulla scheda grafica: due alla volta, con la scena che interpola seguendo la corrente.
+import { bersaglio } from './motore/gl.js';
+
+export const GLSL_CAMPO = `
+uniform sampler2D uK0,uK1,uW0,uW1;uniform vec4 uG0,uG1,uVento; // raggio, altezza, velocità massima, secondi dal (al) fotogramma | spostamento del vento: x, z per quota di riferimento, esponente, quota
+uniform vec3 uBox;uniform vec3 uCentro;uniform vec4 uMoto;uniform vec3 uNasce;uniform float uNubeSi,uMix,uLam,uTc,uFase,uEst,uStorto;uniform vec4 uGonna,uGonna2;
+// uBox: raggio, altezza, larghezza della nube | uMoto: velocità di salita del centro, tasso di crescita, quota dello scoppio | uNasce: quanto è grande la palla mentre cresce
+float spinta_(float z){return pow(clamp(z/uVento.w,0.,2.),uVento.z);}
+vec3 asse(vec3 p){float z=quota(p);vec2 q=p.xz-uVento.xy*spinta_(max(z,0.));return vec3(q,z);}
+vec2 merid(vec3 p,out vec3 a){a=asse(p);float r=length(a.xy),z=a.z;if(uNasce.x<1.){vec2 k=vec2(r,z-uNasce.y)/uNasce.x;if(length(k)<uNasce.z*1.3)return vec2(k.x,uNasce.y+k.y);}
+ if(uStorto>0.){vec3 P=(p-uCentro)/uLam,w=r3(P*.46+.13)-.5,w2=r3(P*1.25+.5)-.5;float g=uStorto*uLam*min(1.,z/uLam*5.);vec3 w3=r3(P*.27+vec3(.7,.2,.4))-.5;r=abs(r+(w3.b*.30+w.b*.26+w2.r*.20)*g);z+=(w3.g*.2+w.g*.20+w2.g*.16)*g;}return vec2(r,z);}
+vec2 corr(vec2 c){vec2 a=textureLod(uW0,c/uG0.xy,0.).rg*uG0.z,b=textureLod(uW1,c/uG1.xy,0.).rg*uG1.z;return mix(a,b,uMix);}
+vec4 apri_(vec4 s){return vec4(s.x*s.x,s.y*s.y*1.25,s.z,s.w*s.w*4.);}
+vec4 presa(vec2 c){if(c.x>=uG1.x||c.y>=uG1.y||c.y<-uBox.y*.01)return vec4(0.);c.y=max(c.y,0.);vec2 v=corr(c);vec2 a=(c-v*uG0.w),b=(c+v*uG1.w);a.x=abs(a.x);b.x=abs(b.x);vec4 A=a.x<uG0.x&&a.y<uG0.y?apri_(textureLod(uK0,a/uG0.xy,0.)):vec4(0.);return mix(A,apri_(textureLod(uK1,b/uG1.xy,0.)),uMix);}
+// gonne: strati d'aria umida trascinati in alto attorno al gambo, che condensano in campane sottili
+float gonne(vec2 c){float k=0.;if(uGonna.w>0.){for(int i=0;i<2;i++){vec4 g=i==0?uGonna:uGonna2;float x=c.x/g.y,z=c.y-g.x+g.y*.34*x*x;k+=exp(-sq(z/g.z))*smoothstep(1.,.7,x)*smoothstep(.12,.3,x)*g.w;}}return k;}
+vec4 campo2(vec3 p,out vec2 c){vec3 a;c=merid(p,a);vec4 s=presa(c);if(uNasce.x<1.){float l=length(vec2(length(a.xy),a.z-uNasce.y))/uNasce.z/uNasce.x;s*=l<1.3?smoothstep(1.3,1.24,l):smoothstep(1.25,1.45,l*uNasce.x)*uNasce.x*uNasce.x*uNasce.x;}s.y+=gonne(c);return s;}
+vec4 campo(vec3 p){vec2 c;return campo2(p,c);}
+vec4 campoL(vec3 p){vec3 a=asse(p);vec2 c=vec2(length(a.xy),a.z);if(uNasce.x<1.)c=vec2(0.,uNasce.y)+(c-vec2(0.,uNasce.y))/uNasce.x;vec4 s=presa(c);s.y+=gonne(c);return s;}
+float corpo(vec4 s){return s.x+s.y+s.z*.9+s.w*.12;}
+// corrente relativa alla nube, in lunghezze del rumore per ciclo
+vec3 correnteN(vec3 p,vec2 c){vec2 v=corr(c);vec3 a=asse(p);vec2 e=a.xy/max(length(a.xy),1.);vec3 P=p-uCentro;vec3 w=vec3(e.x*v.x,v.y-uMoto.x,e.y*v.x)-P*uMoto.y;return clamp(w*uTc/uLam,-.35,.35);}
+vec2 cilindro(vec3 o,vec3 d){ // cilindro che contiene la nube, piegato dal vento: si allarga quanto serve
+ vec2 m=uVento.xy*.5*spinta_(uBox.y);float R=uBox.x+length(m);vec2 q=o.xz-m;float A=dot(d.xz,d.xz),B=dot(q,d.xz),C=dot(q,q)-R*R;float h=B*B-A*C;if(h<0.)return vec2(1.,-1.);h=sqrt(h);vec2 t=A>1e-9?vec2(-B-h,-B+h)/A:(C<0.?vec2(-1e9,1e9):vec2(1.,-1.));
+ vec2 s=sfera(o,d,uBox.y);if(s.y<s.x)return vec2(1.,-1.);t.x=max(t.x,s.x);t.y=min(t.y,s.y);return vec2(max(t.x,0.),t.y);}
+vec2 luceN(sampler2D L,vec3 p){vec3 a=asse(p);float an=atan(a.y,a.x)/6.2831853;an=an<0.?an+1.:an;vec2 f=clamp(vec2(length(a.xy)/uBox.x,a.z/uBox.y),vec2(.012,.01),vec2(.988,.99));float k=an*24.-.5,i=floor(k),m=k-i;i=mod(i+24.,24.);float j=mod(i+1.,24.);
+ vec2 g=vec2(6.,4.);return mix(textureLod(L,(vec2(mod(i,6.),floor(i/6.))+f)/g,0.).rg,textureLod(L,(vec2(mod(j,6.),floor(j/6.))+f)/g,0.).rg,m);}
+`;
+
+export class Campo {
+  constructor(gl) { this.gl = gl; this.K = []; this.luce = bersaglio(gl, 288, 256, { interno: gl.RG16F }); this.tex = [0, 1].map(() => ({ k: gl.createTexture(), w: gl.createTexture(), di: null })); this.azzera(); }
+  azzera() { this.K = []; this.P = null; for (const t of this.tex) t.di = null; this.lavoro?.terminate(); this.lavoro = null; this.finito = false; }
+  // Avvia il calcolo in un Worker: i fotogrammi arrivano mentre la scena è già partita.
+  avvia(caso, pronto = () => {}) {
+    this.azzera(); const l = this.lavoro = new Worker(new URL('./lavoro.js', import.meta.url), { type: 'module' });
+    l.onmessage = ({ data: d }) => { if (l !== this.lavoro) return; if (d.fine) { this.finito = true; l.terminate(); this.lavoro = null; } else if (d.P) { this.P = d.P; } else this.K.push(d); pronto(d); }; l.onerror = e => { console.error('calcolo della nube', e.message); this.errore = true; }; l.postMessage(caso);
+  }
+  get fino() { return this.K.length ? this.K[this.K.length - 1].t : 0; }
+  manda(i, k) {
+    const { gl } = this, x = this.tex[i]; if (x.di === k) return; x.di = k; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    for (const [t, int, form, tipo, d] of [[x.k, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, k.a], [x.w, gl.RG8_SNORM, gl.RG, gl.BYTE, k.v]]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, int, k.nr, k.nz, 0, form, tipo, d); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); }
+  }
+  // misura liscia della nube all'istante t
+  misura(t) { const K = this.K, o = { cima: 0, lato: 0, testa: 0, tutto: 0 }; if (!K.length) return o; const i = this.cerca(t), a = K[i], b = K[Math.min(i + 1, K.length - 1)], f = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0; for (const k in o) o[k] = a[k] + (b[k] - a[k]) * f; return o; }
+  // misura smussata nel tempo: i fotogrammi chiave contano celle intere, e lo zoom del rumore non deve tremare
+  liscia(t) { const o = { cima: 0, lato: 0, testa: 0, tutto: 0 }, h = 0.8 + t * 0.09; for (let i = -3; i <= 3; i++) { const m = this.misura(Math.max(0, t + i * h / 3)); for (const k in o) o[k] += m[k] / 7; } return o; }
+  cerca(t) { const K = this.K; let a = 0, b = K.length - 1; while (b - a > 1) { const m = (a + b) >> 1; K[m].t > t ? b = m : a = m; } return K.length > 1 && t >= K[K.length - 1].t ? K.length - 2 : a; }
+  uniform(t) {
+    const K = this.K; if (!K.length) return null; const i = this.cerca(t), a = K[i], b = K[Math.min(i + 1, K.length - 1)], q = Math.min(t, b.t), f = b.t > a.t ? (q - a.t) / (b.t - a.t) : 0;
+    // ogni fotogramma tiene la sua tessitura finché serve
+    const [A, B] = this.tex; let ia = A.di === a ? 0 : B.di === a ? 1 : A.di === b ? 1 : 0; this.manda(ia, a); this.manda(1 - ia, b); const x = this.tex[ia], y = this.tex[1 - ia];
+    return { uK0: x.k, uW0: x.w, uK1: y.k, uW1: y.w, uG0: [a.R, a.H, a.vm, Math.max(0, q - a.t)], uG1: [b.R, b.H, b.vm, Math.max(0, b.t - q)], uMix: f };
+  }
+}
