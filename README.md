@@ -4,10 +4,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Lampo · 1.0.0
-
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/) del 1 gennaio 2027, origine `649da3fad3030203f455ae39f5a3225b9b82e884`, prova `bce91619b04b203692599af4c30649bdfe744b0d`. Controllare le viste, il rallentatore, il ritorno allo stesso istante e le sezioni mare e terra. Nessun salvataggio.
-
 ### Scacco Lab · 0.4.1
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/scacco-lab/?v=0.4.1) del 28 dicembre 2026, origine `5c72d0d`, gioco `8b1ac66`. Allenatore di scacchi con coach, giudizio su ogni mossa, seguito, mosse da rigiocare, ripasso degli errori, 14 guide e conto facoltativo. Giro completo riuscito in locale con Chromium a 390×844, 844×390, 360×640 e 1366×768, conto provato con un servizio simulato. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/scacco-lab/?v=0.4.1), commit `db4b1b4`, su richiesta del proprietario e con il conto acceso. Da provare: telefoni veri, Safari, Firefox, conto vero, chiarezza delle guide, livello Principiante.
@@ -332,6 +328,12 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Partita nuova, salvataggio, ripresa e compatibilità dichiarata con la versione precedente.
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
+
+### Lampo 1.0.1
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/) del 1 gennaio 2027, origine `f224344eb98f4d83cac7ae3a744af52ec23bce44`, commit `767be12394ce739acebfa83817113bd4b8086e52`. Sostituisce la 1.0.0 (`bce9161`) con rewind da fine sequenza corretto e modalità Canvas.
+
+**Esito positivo** sulla copia locale corrispondente all’albero `1e07442ec7e12fe231acb968dcffe6734591b968`. Verificati in Chromium avvio dal catalogo e diretto, guida e crediti MIT, scelta del caso, sezione, pausa, fine, ritorno da fine e T 0. Canvas su 1170×730, 390×844 e 844×390. WebGL 2 su computer, comandi nascosti e ripristinati anche in emulazione touch verticale e orizzontale. Confronto 7 → 19 → 7 s a 620×390, scarto quadratico medio normalizzato WebGL 0,036%, identico su Canvas. Nessun salvataggio, nessuna classifica. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53146277562) completata. Da provare su telefoni fisici e Safari.
 
 ### Vulcani 3.0.0 · 25 dicembre 2026
 
