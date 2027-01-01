@@ -4,10 +4,6 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
-### Lampo · 1.1.0
-
-[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=1.1.0) del 1 gennaio 2027, origine `b87fe4cbabbec55e75c163b6d270367c369ac7d1`, commit `39c8eb2442d5b11db877259142f5374466558121`. Verificare le viste Orbita, Terra intera e Panorama fisso, il selettore di reazione e il salto ai riferimenti storici.
-
 ### Scacco Lab · 0.4.1
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/scacco-lab/?v=0.4.1) del 28 dicembre 2026, origine `5c72d0d`, gioco `8b1ac66`. Allenatore di scacchi con coach, giudizio su ogni mossa, seguito, mosse da rigiocare, ripasso degli errori, 14 guide e conto facoltativo. Giro completo riuscito in locale con Chromium a 390×844, 844×390, 360×640 e 1366×768, conto provato con un servizio simulato. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/scacco-lab/?v=0.4.1), commit `db4b1b4`, su richiesta del proprietario e con il conto acceso. Da provare: telefoni veri, Safari, Firefox, conto vero, chiarezza delle guide, livello Principiante.
@@ -332,6 +328,12 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Partita nuova, salvataggio, ripresa e compatibilità dichiarata con la versione precedente.
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
+
+### Lampo 1.1.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=1.1.0) del 1 gennaio 2027, origine `b87fe4cbabbec55e75c163b6d270367c369ac7d1`, commit `39c8eb2442d5b11db877259142f5374466558121`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53151064766) riuscita. Albero del gioco `dad3a9179641aedb27bf13b36d3930cf31d830fa`.
+
+**Esito positivo**. Avvio dal catalogo e diretto, guida e crediti, pausa, fine, rewind, cambio di scenario, ritorno a zero e comandi nascosti e ripristinati. Chromium in locale con WebGL 2 software e Canvas, computer e touch emulato in verticale e in orizzontale. Le tre prove parallele dei comandi hanno richiesto di estendere il timeout di avvio oltre 20 s sulla CPU di prova. Scarto quadratico medio normalizzato WebGL 0,024% sul ritorno 7 → 19 → 7 s, immagini identiche in Canvas. Scelta della reazione, panoramica fissa, orbita, Terra intera e riferimenti per Nagasaki, Baker e Sedan provati su tre formati in Canvas. Verifiche numeriche di sette punti delle curve e 200 distanze oblique. Online verificati orbita e salto a dieci minuti con grafica ridotta tramite tastiera dopo un timeout di automazione del mouse. Nessun errore applicativo osservato. Nessun salvataggio o classifica. Nessuna segnalazione bloccante. Restano da provare Safari e telefoni fisici.
 
 ### Lampo 1.0.1
 
