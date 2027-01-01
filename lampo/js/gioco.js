@@ -17,13 +17,14 @@ import { Alberi } from './alberi.js';
 import { Mezzi } from './mezzi.js';
 import { monumenti, monumenti1945, flotta, CANALI } from './monumenti.js';
 import { Sbuffi } from './sbuffi.js';
+import { Mappa } from './mappa.js';
 import { Pennacchio } from './pennacchio.js';
 import { copione, VISTE } from './regia.js';
 import { Audio_ } from './audio.js';
 
 const $ = s => document.getElementById(s), { sin, cos, min, max, hypot, atan2, exp, PI, abs, sqrt, log, tan } = Math;
 const lim = (v, a = 0, b = 1) => max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t, liscio = (a, b, v) => { const t = lim((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-const tela = document.querySelector('canvas'), arch = archivio('lampo-v2', { dettaglio: 'auto', pellicola: false, attenua: matchMedia('(prefers-reduced-motion: reduce)').matches, tecniche: {} }), chiede = new URLSearchParams(location.search);
+const tela = document.querySelector('canvas'), arch = archivio('lampo-v2', { dettaglio: 'auto', pellicola: false, attenua: matchMedia('(prefers-reduced-motion: reduce)').matches, mappa: false, tecniche: {} }), chiede = new URLSearchParams(location.search);
 const ctx = creaGL(tela);
 if (!ctx || !ctx.gl.getExtension('EXT_color_buffer_float')) { $('attesa').textContent = 'Questo dispositivo non ha la grafica necessaria: serve WebGL 2 in virgola mobile.'; throw new Error('WebGL2'); }
 const gl = ctx.gl, piccolo = matchMedia('(pointer:coarse)').matches || min(screen.width, screen.height) < 700;
@@ -156,6 +157,10 @@ $('audio').onclick = e => { suono.attiva(!suono.acceso); e.currentTarget.setAttr
 $('attenua').checked = arch.dati.attenua; $('attenua').onchange = () => { arch.dati.attenua = $('attenua').checked; arch.scrivi(); };
 $('pellicola').checked = arch.dati.pellicola; $('pellicola').onchange = () => { arch.dati.pellicola = $('pellicola').checked; arch.scrivi(); };
 $('opz').onclick = () => $('pannello').showModal(); $('info').onclick = () => $('guida').showModal(); for (const b of document.querySelectorAll('.chiudi')) b.onclick = () => b.closest('dialog').close();
+// la mappa degli effetti: parte da luogo, potenza e quota della scena, e può riportarle indietro
+const scenaPer = q => q < 1 ? CASI.find(c => c.id === 'newyork-suolo') : caso.modo === 'aria' ? caso : CASI[0];
+const mappa = new Mappa({ dati: arch.dati, scrivi: () => arch.scrivi(), scena: scenaPer, usa: async (kt, q) => { const c = scenaPer(q); await scegli(CASI.find(x => x.id === c.id)); $('potenza').value = Math.log10(kt); $('quota').max = max(+$('quota').max, q); $('quota').value = q; prepara(); vaiT(-1); pausa = false; $('pausa').textContent = 'Ⅱ'; } });
+$('b-mappa').onclick = () => mappa.apri({ kt: S.caso.kt, quota: S.caso.quota, lat: sito.lat, lon: sito.lon, nome: sito.nome });
 const rifaiCaselle = tecniche.pannello($('tecniche'), () => { arch.scrivi(); if (scena) scena.nuova = true; }); $('ripristina').onclick = () => { tecniche.ripristina(); arch.scrivi(); rifaiCaselle(); };
 $('dettaglio').value = arch.dati.dettaglio; $('dettaglio').onchange = () => { arch.dati.dettaglio = $('dettaglio').value; tecniche.ripristina(); arch.scrivi(); location.reload(); };
 const dita = new Map();
@@ -204,6 +209,7 @@ function alleggerisci(ms) {
 }
 const calore = T => [22130, 26160, 31970].map(a => 900 * exp(-a * (1 / max(T, 300) - 1 / 6000)));
 export function fotogramma(dt, ora, ms) {
+  if ($('mappa').open) { suono.aggiorna(0, 0, 0.03); return; } // sotto la mappa la scena resta ferma
   if (!pronto) return; alleggerisci(ms); contaMs += (ms - contaMs) * 0.05; const scala = quali.passo(ms), px = min(devicePixelRatio, D.px), W = Math.round(innerWidth * px), H = Math.round(innerHeight * px), ferma = inAttesa();
   if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; } giri++;
   $('calcolo').hidden = !ferma; if (!pausa && !ferma) { const p = t; if (ritmo) vaiT(min(t + dt * ritmo, S.dura)); else vaiU(u + dt); if (u >= S.durata) { pausa = true; $('pausa').textContent = '▶'; } if (p < 0 && t >= 0) boato = 1e9; }

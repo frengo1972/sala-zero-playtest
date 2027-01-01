@@ -1,6 +1,6 @@
-# Lampo 2.2.0
+# Lampo 2.3.0
 
-Simulazione, scena 3D, aerei, navi, missile, sottomarino, monumenti e suoni di Sala Zero. Nessuna libreria esterna: la grafica usa il motore di Sala Zero, il motore della Terra nasce in Bolide. Le fotografie storiche linkate nella guida sono servite solo come confronto e non sono nel gioco.
+Simulazione, scena 3D, aerei, navi, missile, sottomarino, monumenti e suoni di Sala Zero. La grafica usa il motore di Sala Zero, il motore della Terra nasce in Bolide. L'unica libreria esterna è Leaflet, per la mappa. Le fotografie storiche linkate nella guida sono servite solo come confronto e non sono nel gioco.
 
 ## Terra, rilievo e colori (cartella `dati/`)
 
@@ -21,7 +21,15 @@ Le istituzioni citate non hanno approvato il gioco e non rispondono dell'uso dei
 
 - **Edifici** (`hiroshima-citta.gz`, `nagasaki-citta.gz`), suolo (`hiroshima0.webp`, `nagasaki0.webp`) e quote vicine: generati da Sala Zero sul rilievo Copernicus e sulle immagini Sentinel-2 citati sopra, dopo aver tolto la città di oggi. Posizione e misure di alcuni edifici noti sono arrotondate da dati pubblici; case e strade sono verosimili, non una pianta storica. I fiumi sono quelli di oggi.
 
+## Mappa degli anelli
+
+- **Mappa stradale**: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licenza ODbL, dai server della fondazione secondo le loro [condizioni d'uso](https://operations.osmfoundation.org/policies/tiles/). Non è copiata nel gioco: si scarica solo quando si apre la mappa.
+- **Città della ricerca** (`dati/luoghi.json`): [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), dominio pubblico, ridotte a nome, paese e posizione.
+- **Leaflet 1.9.4** (`js/vendor/leaflet.js`, `leaflet.css`): [leafletjs.com](https://leafletjs.com), licenza BSD a 2 clausole in `js/vendor/leaflet-LICENSE.txt`.
+
 ## Formule
+
+- H. L. Brode, *[Analytic Approximations to Dynamic Pressure and Impulse and Other Fits for Nuclear Blasts](https://contrails.library.iit.edu/item/164250)*, 1983: pressione a terra secondo distanza e quota, per gli anelli della mappa.
 
 - S. Glasstone, P. J. Dolan, *[The Effects of Nuclear Weapons](https://www.abomb1.org/nukeffct/enw77b1.html)*, 1977: onda d'urto, potenza luminosa, raggio della palla di fuoco, altezza della nube, esplosioni sott'acqua e sottoterra.
 - S. N. Ward, E. Asphaug, *Asteroid impact tsunami*, Icarus 145, 2000: onde del mare.
