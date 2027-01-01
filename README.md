@@ -4,6 +4,10 @@ Qui si raccolgono le versioni candidate e gli esiti delle prove. Il catalogo gio
 
 ## Versioni da provare
 
+### Lampo · 1.0.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/) del 1 gennaio 2027, origine `649da3fad3030203f455ae39f5a3225b9b82e884`, prova `bce91619b04b203692599af4c30649bdfe744b0d`. Controllare le viste, il rallentatore, il ritorno allo stesso istante e le sezioni mare e terra. Nessun salvataggio.
+
 ### Scacco Lab · 0.4.1
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/scacco-lab/?v=0.4.1) del 28 dicembre 2026, origine `5c72d0d`, gioco `8b1ac66`. Allenatore di scacchi con coach, giudizio su ogni mossa, seguito, mosse da rigiocare, ripasso degli errori, 14 guide e conto facoltativo. Giro completo riuscito in locale con Chromium a 390×844, 844×390, 360×640 e 1366×768, conto provato con un servizio simulato. Pubblicata lo stesso giorno nel [catalogo](https://frengo1972.github.io/sala-zero/scacco-lab/?v=0.4.1), commit `db4b1b4`, su richiesta del proprietario e con il conto acceso. Da provare: telefoni veri, Safari, Firefox, conto vero, chiarezza delle guide, livello Principiante.
