@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lampo · Simulatore nucleare 3D | Sala Zero</title>
-<meta name="theme-color" content="#131b22"><link rel="icon" href="data:,"><link rel="stylesheet" href="stile.css">
+<meta name="theme-color" content="#131b22"><link rel="icon" href="data:,"><link rel="stylesheet" href="stile.css?v=110">
 </head>
 <body>
 <canvas id="mondo" aria-label="Scena 3D. Trascina per ruotare, avvicina due dita per lo zoom."></canvas>
@@ -17,8 +17,8 @@
 <div class="riga"><h2>Scenari</h2><button id="chiudi" aria-label="Chiudi impostazioni"></button></div>
 <label>Riferimento storico<select id="caso"></select></label>
 <p id="nota"></p>
-<label>Tipo di ordigno<select id="tipo"><option>Fissione</option><option>Termonucleare</option></select></label>
-<label>Potenza equivalente <output id="energia"></output><input type="range" min="0" max="470" value="132" id="potenza"></label>
+<label>Reazione nucleare<select id="tipo"><option>Fissione</option><option>Fusione · termonucleare</option></select></label>
+<p id="reazione"></p><label>Potenza equivalente <output id="energia"></output><input type="range" min="0" max="470" value="132" id="potenza"></label>
 <label>Paesaggio<select id="luogo"><option>New York · città di fantasia</option><option>Baia e abitazioni</option><option>Oceano e flotta</option><option>Deserto e villaggio</option></select></label>
 <label>Ambiente<select id="mezzo"><option>Atmosfera</option><option>Superficie</option><option>Sott’acqua</option><option>Sottoterra</option></select></label>
 <label id="quotaLabel"><span id="qNome"></span><output id="qVal"></output><input id="quota" type="range" min="0" max="100" step="1"></label>
@@ -26,33 +26,50 @@
 <label class="check"><input type="checkbox" id="attenua" checked>Lampo attenuato</label>
 <button id="start" class="ambra">Riproduci dall’inizio</button>
 </aside>
+<div id="scheda" class="vetro">
+ <span id="lettura"></span><button id="misura" title="Vai al tempo di riferimento"></button>
+</div>
+<div id="spazio" hidden><div id="segno"></div><small id="distanza"></small></div>
 <div id="lenti" class="vetro"><button id="piu" aria-label="Avvicina"></button><button id="meno" aria-label="Allontana"></button><button id="centra" aria-label="Ricentra la vista"></button></div>
 <div id="sezione" class="vetro" hidden><small id="strato"></small><canvas width="440" height="210" id="taglio"></canvas></div>
 <footer>
 <div id="camBar" class="vetro">
-<span id="camIcon"></span><select id="cam" aria-label="Vista"><option>Panorama</option><option>Da vicino</option><option>Da lontano</option><option>Spazio</option><option>POV · testimone</option><option>Dal ponte</option><option>Flotta</option><option>Inseguimento</option></select>
+<span id="camIcon"></span><select id="cam" aria-label="Vista"><option>Panorama</option><option>Da vicino</option><option>Da lontano</option><option>Orbita · 400 km</option><option>POV · testimone</option><option>Dal ponte</option><option>Flotta</option><option>Inseguimento</option><option>Terra intera</option><option>Panorama fisso</option></select>
 </div>
 <div id="timeline" class="vetro">
-<div class="riga"><small id="fase"></small><b id="tempo"></b></div>
+<div class="riga"><small id="fase"></small><button id="durata" title="Cambia la durata della sequenza">30 min</button><b id="tempo"></b></div>
 <div id="traccia"><input type="range" id="tempoSlider" min="-8" max="72" step=".01" aria-label="Tempo della sequenza"></div>
 <div class="riga" id="azioni">
 <button id="ripeti" aria-label="Torna all’inizio"></button><button id="indietro" aria-label="Riproduci all’indietro"></button>
 <button id="play" class="ambra"></button>
 <button id="zero" aria-label="Vai all’istante del lampo">T 0</button>
-<select id="vel" aria-label="Velocità"><option value=".05">0,05×</option><option value=".1">0,1×</option><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
+<select id="vel" aria-label="Velocità"><option value=".05">0,05×</option><option value=".1">0,1×</option><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option><option value="30">30×</option><option value="120">120×</option></select>
 </div></div></footer>
-<dialog id="guida"><div class="riga"><h2>Lampo <small>1.0.1</small></h2><button id="fine" aria-label="Chiudi guida"></button></div>
+<dialog id="guida"><div class="riga"><h2>Lampo <small>1.1.0</small></h2><button id="fine" aria-label="Chiudi guida"></button></div>
 <h3>Come osservare la scena</h3>
 <p>Apri il selettore in alto a sinistra. Scegli un caso e premi «Riproduci dall’inizio». Per seguire lo sgancio usa la vista Inseguimento. A T 0 la camera torna sul panorama. Trascina per orbitare, usa due dita o la rotella per lo zoom. In soggettiva trascina per guardarti attorno.</p>
 <p>Spazio avvia o ferma, R riavvolge, ← e → scorrono di un secondo, ↑ e ↓ regolano lo zoom, A e D ruotano, C cambia vista, N nasconde i comandi. Il lampo è attenuato all’avvio. La scena contiene bagliori e movimento.</p>
+<h3>Osservare la crescita</h3>
+<p>«30 min» estende la sequenza. «72 s» ripristina la cronologia breve. Premendo l’orario vicino all’altezza vai alla fase di riferimento. Scegli Panorama fisso e prova 30× o 120× per osservare la salita senza che la camera si allontani. A inizio sequenza la nube potrà apparire molto piccola. In orbita il cerchio segnala il punto osservato. Usa lo zoom per ingrandire l’intera inquadratura.</p>
 <h3>Fotografie di confronto</h3>
 <p>Confronta la sommità chiara di <a href="https://commons.wikimedia.org/wiki/File:Nagasakibomb_(cropped_7x9).jpg">Nagasaki</a>, la colonna d’acqua di <a href="https://commons.wikimedia.org/wiki/File:Crossroads_baker_explosion.jpg">Baker</a> e il <a href="https://commons.wikimedia.org/wiki/File:Sedan_Crater_001.jpg">cratere di Sedan</a> con le tre scene. Le foto si aprono in un’altra scheda.</p>
 <h3>Metodo e limiti</h3>
 <p>Le potenze sono stime storiche in equivalenti di TNT. Hiroshima e Nagasaki furono bombardamenti con conseguenze umane devastanti. Gli altri casi sono test. I nomi richiamano gli eventi, i paesaggi sono inventati e gli esiti dipendono dalle impostazioni. Nessuna persona è rappresentata.</p>
-<p>La nube è un volume animato con turbolenza procedurale. La potenza regola la scala visiva, la tipologia l’intervallo selezionabile. Quote, profondità e tempi sono scenici. La vista dallo spazio enfatizza l’evento. Sgancio, onda, crolli e sezione sono illustrativi. La simulazione non prevede danni, radiazioni o ricaduta radioattiva.</p>
+<p>La vista orbitale proietta la superficie di una sfera di raggio 6.371 km. Le due camere sono a 400 e 22.000 km di quota. La nube mantiene la sua scala rispetto al pianeta. Il simbolo di posizione resta visibile anche quando la nube occupa meno di un pixel. Terra e nuvole meteorologiche provengono da immagini moderne, indipendenti dall’evento.</p>
+<p>Il valore mostrato è la sommità nominale della nube nel modello. Le curve raccordano le stime elencate qui sotto. Per la Bomba Zar e Sedan il momento del culmine è illustrativo. La forma, la deriva, il colore, il rilievo e le scene personalizzate sono ricostruzioni visive. La scelta tra fissione e fusione cambia l’intervallo di potenza disponibile. A parità di energia e ambiente la tipologia da sola non determina una diversa sagoma.</p>
+<p>Sgancio, onda, crolli e sezione sono illustrativi. Il simulatore non calcola danni reali, radiazioni o ricaduta radioattiva.</p>
+<h3>Riferimenti di altezza</h3>
+<ul>
+<li><a href="https://heiwa.hiroshima-u.ac.jp/Pub/41/41-kawano.pdf#page=7">Hiroshima</a> · circa 12 km tra 20 e 30 minuti secondo una delle ricostruzioni. <a href="https://visual-archives-hiroshima.jp/en/list/detail/?cate=artifact_en&amp;data_id=1757&amp;search_type=detail">Fotografia di Yamada</a>.</li>
+<li><a href="https://files.eric.ed.gov/fulltext/ED401218.pdf#page=126">Nagasaki</a> · circa 12 km dopo 12 minuti.</li>
+<li><a href="https://www.kas.de/en/web/multilateraler-dialog-wien/to-the-third-nuclear-age-a-timeline/detail/-/content/udssr-testet-die-zar-bombe">Bomba Zar</a> · stima di 67 km. Il fotogramma mostra il profilo sopra lo strato di nubi.</li>
+<li><a href="https://irma.nps.gov/DataStore/FileSource/Get/2188504?filename=Delgado1991_ArcheologyAtomicBomb.pdf#page=120">Baker</a> · colonna e nube a 1,25 km dopo 10 s e a 2,32 km dopo un minuto.</li>
+<li><a href="https://www.dtra.mil/Portals/61/Documents/NTPR/2-Hist_Rpt_Atm/1961_DNA_6029F.pdf#page=74">Sedan</a> · cupola di terra di circa 91 m nei primi 3 s e nube principale fino a 3,66 km.</li>
+</ul>
+<p><a href="dati/CREDITI.md">Immagini NASA</a> · Blue Marble Next Generation e VIIRS Suomi NPP, 21 settembre 2022, NASA GIBS.</p>
 <p>Fonti storiche · <a href="https://www.osti.gov/opennet/manhattan-project-history/publications/LANLHiroshimaNagasakiYields.pdf">Los Alamos</a> · <a href="https://ahf.nuclearmuseum.org/ahf/history/tsar-bomba/">Atomic Heritage Foundation</a> · <a href="https://www.history.navy.mil/content/history/nhhc/research/library/online-reading-room/title-list-alphabetically/o/operation-crossroads/fact-sheet.html">US Navy</a> · <a href="https://nnss.gov/wp-content/uploads/NTA-Video-Catalog.pdf">NNSS</a>.</p>
 <p>Grafica, modelli e suono procedurali di Sala Zero. <a href="js/vendor/three-LICENSE.txt">Three.js r170 · licenza MIT</a>. Nessun salvataggio o tracciamento.</p>
 </dialog>
 <div id="attesa" role="status">Preparazione della scena 3D…</div>
-<script type="module" src="js/regia.js"></script>
+<script type="module" src="js/regia.js?v=110"></script>
 </body></html>

@@ -1,8 +1,10 @@
 import * as T from './vendor/three.module.js';
 import {comandi} from './motore/comandi.js';
 import {genera,creaVettori} from './mondo.js';
-import {ridotta} from './ridotta.js';
-import {vert,frag} from './volume.js';
+import {ridotta} from './ridotta.js?v=110';
+import {creaTerra} from './orbita.js';
+import {rif,profilo,distanza} from './profili.js';
+import {vert,frag} from './volume.js?v=110';
 
 const $=s=>document.getElementById(s);
 const disegni={
@@ -19,7 +21,7 @@ function icona(id){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 for(const id in disegni)if($(id)){$(id).innerHTML=icona(id);$(id).title=$(id).ariaLabel||''}
 $('fine').innerHTML=icona('chiudi');
 document.querySelectorAll('dialog a').forEach(e=>{e.target='_blank';e.rel='noopener noreferrer'});
-const hud=comandi({dove:'#strumenti',nascondi:'header,#apri,aside,footer,#lenti,#sezione,#velo,#attesa,#ridotta'});
+const hud=comandi({dove:'#strumenti',nascondi:'header,#apri,aside,footer,#lenti,#sezione,#velo,#attesa,#ridotta,#scheda,#spazio'});
 const casi=[
  ['Hiroshima',15,0,1,0,28,0,'6 agosto 1945 · Giappone. Stima storica su uno scenario ricostruito liberamente.'],
  ['Nagasaki',21,0,1,0,24,0,'9 agosto 1945 · Giappone. Osserva il bordo chiaro della nube in vista Da lontano.'],
@@ -31,6 +33,7 @@ const casi=[
 const idx=id=>$(id).selectedIndex;
 for(const [nome,p] of casi)$('caso').add(new Option(nome+(nome==='Personalizzato'?'':' · '+equiv(p))));
 function equiv(p){return (p>=1000?p/1000:p).toLocaleString('it-IT',{maximumFractionDigits:2})+(p>=1000?' Mt':' kt')}
+let fine=72;
 let t=8.5,direzione=0,anteprima=true,energia,luogo,modo,q,scala,cam=0,yaw=0,tilt=0,zoom=1,dirty=true,last=0;
 const canvas=$('mondo'),gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
 if(!gl)$('ridotta').hidden=false;
@@ -42,7 +45,9 @@ const rt=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.Unsi
 let seed=113;const rumore=new T.Data3DTexture(Uint8Array.from({length:64**3},()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>24)),64,64,64);
 rumore.format=T.RedFormat;rumore.magFilter=rumore.minFilter=T.LinearFilter;
 rumore.wrapR=rumore.wrapT=rumore.wrapS=T.RepeatWrapping;rumore.needsUpdate=true;
-const U={};for(const [k,v] of Object.entries({occhio:camera.position,inv:new T.Matrix4(),colore:rt.texture,prof:rt.depthTexture,campo:rumore,passi:54,t,scala:1,modo:0,paese:0,quota:0,attenua:1,orbita:0}))U[k]={value:v};
+const pianeta=creaTerra(()=>dirty=true),foto=new T.CanvasTexture(pianeta.sfondo);
+foto.minFilter=T.LinearFilter;foto.generateMipmaps=false;
+const U={};for(const [k,v] of Object.entries({pianeta:foto,nube:new T.Vector4(),inizio:0,occhio:camera.position,inv:new T.Matrix4(),colore:rt.texture,prof:rt.depthTexture,campo:rumore,passi:54,t,scala:1,modo:0,paese:0,quota:0,attenua:1,orbita:0}))U[k]={value:v};
 const schermo=new T.Scene(),lente=new T.OrthographicCamera(-1,1,1,-1,0,1);
 schermo.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({vertexShader:vert,fragmentShader:frag,uniforms:U,depthTest:false,depthWrite:false})));
 const muovi=creaVettori(mondo);
@@ -62,7 +67,8 @@ function aggiorna(){
  let z=idx('luogo');modo=idx('mezzo');q=modo===1?0:+$('quota').value/100;
  if(z!==luogo){pulisci?.();pulisci=genera(mondo,U,z);luogo=z}
  scala=.69+Math.log10(energia+1)*.31;
- $('nota').textContent=casi[idx('caso')][7];
+ $('nota').textContent=casi[idx('caso')][7]+' '+rif[idx('caso')].nota+'.';
+ $('reazione').textContent=idx('tipo')?'La bomba H combina fissione e fusione. Esempio storico · Bomba Zar.':'Bomba A a fissione. Esempi storici · Hiroshima e Nagasaki.';
  $('energia').value=equiv(energia);
  $('quotaLabel').hidden=modo===1;
  $('qNome').textContent=modo<2?'Quota scenica':'Profondità scenica';
@@ -70,11 +76,11 @@ function aggiorna(){
  $('sezione').hidden=modo<2;
  $('strato').textContent=modo===2?'Sezione · mare':'Sezione · terra';
  $('titolo').textContent=(idx('caso')===5?['New York','Baia','Oceano','Deserto'][luogo]:casi[idx('caso')][0])+' · '+equiv(energia);
- $('sotto').textContent=$('tipo').value+' · '+$('mezzo').value;
+ $('sotto').textContent=(idx('tipo')?'Fusione + fissione':'Fissione')+' · '+$('mezzo').value;
  for(let [k,x] of Object.entries({scala,modo,quota:q,paese:z,attenua:+$('attenua').checked}))U[k].value=x;
  dirty=true;
 }
-$('caso').onchange=()=>{imposta(idx('caso'));pausa();t=8.5;anteprima=true;vista(0)};
+$('caso').onchange=()=>{imposta(idx('caso'));pausa();t=8.5;anteprima=true;if(cam!==3&&cam!==8&&cam!==9)vista(0)};
 for(let id of ['luogo','tipo','mezzo','potenza','quota','vettore','attenua']){
  $(id).oninput=()=>{
   if(id!=='attenua')$('caso').selectedIndex=5;
@@ -99,13 +105,13 @@ function vista(i){cam=i;$('cam').selectedIndex=i;zoom=1;tilt=yaw=0;dirty=true}
 $('cam').onchange=()=>{vista(idx('cam'));pannello(false)};
 $('centra').onclick=()=>vista(cam);
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
-function avvicina(f){zoom=clamp(zoom*f,.25,4.7);dirty=true}
+function avvicina(f){zoom=clamp(zoom*f,cam===8?.85:.25,cam===3?64:cam===8?18:4.7);dirty=true}
 $('piu').onclick=()=>avvicina(1.25);$('meno').onclick=()=>avvicina(.8);
 canvas.onwheel=e=>{e.preventDefault();avvicina(Math.exp(-e.deltaY*.0012))};
 const tocchi=new Map();
 function dist(){let [a,b]=tocchi.values();return Math.hypot(a.x-b.x,a.y-b.y)}
 canvas.onpointerdown=e=>{pannello(false);canvas.setPointerCapture(e.pointerId);tocchi.set(e.pointerId,{x:e.clientX,y:e.clientY})};
-canvas.onpointerup=canvas.onpointercancel=e=>tocchi.delete(e.pointerId);
+canvas.onpointerup=canvas.onpointercancel=e=>{tocchi.delete(e.pointerId);dirty=true};
 canvas.onpointermove=e=>{
  const p=tocchi.get(e.pointerId);if(!p)return;
  const b=tocchi.size===2?dist():0;
@@ -114,12 +120,24 @@ canvas.onpointermove=e=>{
  if(b>0)avvicina(dist()/b);dirty=true;
 };
 function pausa(){direzione=0;dirty=true;suono?.suspend()}
+function orizzonte(lungo){
+ fine=lungo?1800:72;$('tempoSlider').max=fine;
+ $('traccia').style.setProperty('--zero',800/(fine+8)+'%');
+ $('durata').textContent=lungo?'72 s':'30 min';dirty=true;
+}
+$('durata').onclick=()=>{orizzonte(fine===72);fermo(t>fine?0:t)};
+$('misura').onclick=()=>{
+ const i=idx('caso');
+ const T=i===3&&Math.abs(t-10)>.1?10:i===4&&Math.abs(t-3)>.1?3:rif[i].tempo;
+ if(T>fine)orizzonte(true);
+ fermo(T);pannello(false);
+};
 function vai(dir){
- if((dir>0&&(anteprima||t>=72))||(dir<0&&t<=-8))t=dir>0?-8:72;
+ if((dir>0&&(anteprima||t>=fine))||(dir<0&&t<=-8))t=dir>0?-8:fine;
  anteprima=false;direzione=dir;last=performance.now();dirty=true;pannello(false);suono?.resume();
 }
 function play(){if(direzione)pausa();else {if(anteprima&&cam===0&&idx('vettore')!==3)vista(7);vai(1)}}
-function fermo(x){pausa();anteprima=false;t=clamp(x,-8,72)}
+function fermo(x){pausa();anteprima=false;t=clamp(x,-8,fine)}
 $('start').onclick=()=>{t=-8;vista(idx('vettore')!==3?7:0);vai(1)};
 $('play').onclick=play;$('indietro').onclick=()=>direzione<0?pausa():vai(-1);
 $('ripeti').onclick=()=>{t=-8;vai(1)};$('zero').onclick=()=>fermo(0);
@@ -128,7 +146,7 @@ addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey||$('guida').open)return;
  if(e.key==='Escape'){pannello(false);return}
  if(e.target.matches('select,input')||e.target.matches('button')&&e.code==='Space'&&e.target.matches(':focus-visible'))return;
- const f={' ':play,r:()=>$('indietro').click(),arrowleft:()=>fermo(t-1),arrowright:()=>fermo(t+1),arrowup:()=>avvicina(1.14),arrowdown:()=>avvicina(.87),a:()=>yaw-=.11,d:()=>yaw+=.11,c:()=>vista((cam+1)%8)}[e.key.toLowerCase()];
+ const f={' ':play,r:()=>$('indietro').click(),arrowleft:()=>fermo(t-1),arrowright:()=>fermo(t+1),arrowup:()=>avvicina(1.14),arrowdown:()=>avvicina(.87),a:()=>yaw-=.11,d:()=>yaw+=.11,c:()=>vista((cam+1)%10)}[e.key.toLowerCase()];
  if(f){e.preventDefault();f();dirty=true}
 });
 let suono,gain,fil;
@@ -160,12 +178,24 @@ function sezione(){
  g.fillStyle=blu?'#b8e4ed':'#292328';g.beginPath();g.arc(220,centro,r,0,7);g.fill();
  g.fillStyle='#ffc674';g.beginPath();g.arc(220,y,3+Math.exp(-b)*r*.77,0,7);g.fill();g.restore();
 }
-function testo(){
+function testo(pro){
+ const lungo=t>=60,stamp=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+ const i=idx('caso'),rifT=i===3&&Math.abs(t-10)>.1?10:i===4&&Math.abs(t-3)>.1?3:rif[i].tempo;
+ const riferimento=(i===0&&Math.abs(t-1500)<.01)||(i===1&&Math.abs(t-720)<.01)||(i===3&&(Math.abs(t-10)<.01||Math.abs(t-60)<.01))||(i===4&&Math.abs(t-3)<.01);
+ const val=pro.H<=0?'—':pro.H<.1?Math.round(pro.H*1000)+' m':Number(pro.H.toFixed(i===3||pro.H<1?2:1)).toLocaleString('it-IT')+' km';
+ const lettura='<small>'+(riferimento?'Rif. storico':i===5?'Scenario libero':t>=rif[i].tempo?'Stima visiva':'Interpolazione')+'</small>'+(i===4&&t<=3?'Cupola ':'Nube ')+(pro.H>0?'≈ ':'')+val;
+ if($('lettura').innerHTML!==lettura)$('lettura').innerHTML=lettura;
+ const label='Vai a '+stamp(rifT);if($('misura').textContent!==label)$('misura').textContent=label;
+ $('scheda').title=pro.nota;
+ $('spazio').hidden=cam!==3&&cam!==8;
+ $('sezione').hidden=modo<2||!$('spazio').hidden;
+ if(lungo)$('tempo').textContent='T +'+stamp(t)+' min';
+ else
  $('tempo').textContent='T '+(t<0?'−':'+')+Math.abs(t).toFixed(2).replace('.',',')+' s';
- $('tempoSlider').value=t;$('tempoSlider').style.setProperty('--pct',(t+8)*1.25+'%');
- let fase=t<0?['Sgancio','Discesa','Lancio','Attesa'][idx('vettore')]:t<.6?'Lampo':t<4?'Espansione':modo>=2&&q>.9?'In profondità':t<16?['Colonna in salita','Colonna in salita','Getto d’acqua','Espulsione'][modo]:t<35?'Dispersione':'Residui';
- $('fase').textContent=(anteprima?'Anteprima':t>=72?'Fine':direzione<0?'Rewind':fase);
- const azione=direzione?'Pausa':anteprima||t>=72?'Avvia':'Riprendi';
+ $('tempoSlider').value=t;$('tempoSlider').style.setProperty('--pct',(t+8)*100/(fine+8)+'%');
+ let fase=t<0?['Sgancio','Discesa','Lancio','Attesa'][idx('vettore')]:t<.6?'Lampo':t<4?'Espansione':modo>=2&&q>.9?'In profondità':t<16?['Colonna in salita','Colonna in salita','Getto d’acqua','Espulsione'][modo]:t<60?'Dispersione':modo===2?'Vapore':'Nube in quota';
+ $('fase').textContent=(anteprima?'Anteprima':t>=fine?'Fine':direzione<0?'Rewind':fase);
+ const azione=direzione?'Pausa':anteprima||t>=fine?'Avvia':'Riprendi';
  if($('play').ariaLabel!==azione){$('play').ariaLabel=azione;$('play').title=azione;$('play').innerHTML=icona(direzione?'pausa':'play')+'<span>'+azione+'</span>'}
  $('indietro').classList.toggle('on',direzione<0);
  if(modo>=2)sezione();
@@ -185,43 +215,76 @@ function resize(){
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pausa()});
 function render(){
- resize();testo();U.t.value=t;U.orbita.value=+(cam===3);
+ resize();
+ const pro=profilo(idx('caso'),t,modo,q,scala,luogo),orb=cam===3||cam===8;
+ testo(pro);U.t.value=t;U.orbita.value=+orb;
+ const unit=orb?1:1/.065;
+ U.nube.value.set(pro.R*unit,pro.Y*unit,pro.caldo,pro.op);
+ U.inizio.value=pro.h0*unit;
  U.passi.value=direzione?(software?16:ris<.65?29:42):67;
- const h=modo===0?q*13:0;
+ const h=pro.h0*unit;
  const soggetto=muovi(t,idx('vettore'),h);
  const a=Math.max(0,t),vp=camera.aspect,basso=vp<.85;
- let y=modo<2?h+scala*(Math.sqrt(a)*2.1+a*.34+1.2):modo===2?7*scala:3*scala;
+ const fisso=cam===9?profilo(idx('caso'),rif[idx('caso')].tempo,modo,q,scala,luogo):pro;
+ let y=Math.max(1.45,fisso.Y*unit);
  if(modo>=2&&q>.7)y=1;
- if(modo===2)y*=Math.exp(-Math.max(0,a-9)*.053);
- let r=Math.max(41,32+y*1.48)*(basso?1.18:1),ang=.29,elev=-.053;
- let target=new T.Vector3(0,y*.72,0);
+ if(modo>=2&&cam!==9)y*=Math.max(.25,pro.op);
+ let r=Math.max(38,23+y*1.68,fisso.H*unit*2.08)*(basso?1.23:1),ang=.29,elev=-.053;
+ let target=new T.Vector3(0,Math.max(1.7,y*.71),0);
  if(modo===3)target.y+=1.8;
+ if(cam===9){
+  r=Math.max(46,fisso.H*unit*2.2)*(basso?1.26:1);
+  target.y=Math.max(3,fisso.H*unit*.37);elev=.075;
+ }
  if(cam===1){r*=.53;ang=-.64;elev=.26;target.y=y*1.17}
  if(cam===2){r*=1.83;ang=-.45;elev=.37}
- if(cam===3){r=305;ang=.28;elev=.64;target.y=-26}
+ const alt=cam===3?400:22000;
+ if(orb){
+   ang=.32;elev=cam===3?.40:.72;
+   target.set(0,0,0);
+ }
  if(cam===6){r=luogo===2?27:12;ang=luogo===2?.55:.47;elev=.08;target.y=luogo===2?3:1.75;target.z=luogo===2?0:13}
  if(cam===7&&soggetto&&t<0){
    const b=clamp(-t/1.6,0,1);target.lerp(soggetto.position,b);r+=( (idx('vettore')===2?8:6)-r)*b;ang+=(-.57-ang)*b;elev+=(.23-elev)*b;
   }
  ang+=yaw;elev=clamp(elev+tilt,-.7,1.54);
  let pov=cam===4||cam===5;
- camera.fov=cam===3?55:pov?65:basso?54:44;
- camera.zoom=pov||cam===3?zoom:1;
+ camera.near=orb?1:.034;camera.far=orb?49000:Math.max(1800,r*6);
+ camera.fov=orb?(cam===3?48:Math.min(110,Math.max(32,32/vp))):pov?65:basso?54:44;
+ camera.zoom=pov||orb?zoom:1;
  if(pov){
   camera.position.set(cam===4?1.5:1.63,cam===4?.36:1.69,cam===4?34:24.5);
   if(luogo>=2)camera.position.y=cam===4?.38:2.1;
   if(luogo===0&&cam===4)camera.position.set(1.5,1.94,31);
   target.set(camera.position.x+Math.sin(-yaw)*20, camera.position.y+20*Math.tan(clamp(.15-tilt,-1.4,1.4)),camera.position.z-Math.cos(yaw)*20);
  }else{
-  if(cam!==3)r/=zoom;
+  if(!orb)r/=zoom;
+  else{
+   elev=clamp(elev,cam===3?.055:.24,1.56);
+   r=distanza(alt,elev);
+  }
   camera.position.setFromSphericalCoords(r,Math.PI/2-elev,ang).add(target);
   const limite=luogo===0?4.7:luogo===1||luogo===3?1.8:1.55;
   camera.position.y=Math.max(cam===7&&t<0?1.25:limite,camera.position.y);
  }
+ const punto=target.clone();
+ if(orb&&cam===8)target.y=-6371/Math.pow(zoom,1.45);
+ if(orb&&cam===3)target.y=(rif[idx('caso')].cima||10)*.36*clamp((zoom-4)/8,0,1);
  camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld();
  U.inv.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
- if(gl){renderer.setRenderTarget(rt);renderer.render(mondo,camera);
- renderer.setRenderTarget(null);renderer.render(schermo,lente)}else ridotta(ctx,camera,t,modo,luogo,scala,q,cam,idx('vettore'),soggetto,$('attenua').checked);
+ if(orb){
+  const m=punto.project(camera);
+  $('segno').style.left=((1+m.x)*50)+'%';$('segno').style.top=((1-m.y)*50)+'%';
+  $('distanza').textContent='Quota '+alt.toLocaleString('it-IT')+' km · Ottica '+zoom.toFixed(1).replace('.',',')+'×';
+  const rapida=tocchi.size>0;
+  const w0=pianeta.sfondo.width,h0=pianeta.sfondo.height;
+  if(pianeta.disegna(camera,pro.site,rt.width,rt.height,rapida)){
+   if(w0!==pianeta.sfondo.width||h0!==pianeta.sfondo.height)foto.dispose();
+   foto.needsUpdate=true;
+  }
+ }
+ if(gl){if(!orb){renderer.setRenderTarget(rt);renderer.render(mondo,camera);}
+ renderer.setRenderTarget(null);renderer.render(schermo,lente)}else ridotta(ctx,camera,t,modo,luogo,scala,q,cam,idx('vettore'),soggetto,$('attenua').checked,pro,unit,pianeta.sfondo);
  if(suono){
   let vol=t<0?.075:t<.36?.04:.24*Math.exp(-a*.085)+.58*Math.exp(-(a-.36)*1.65);
   gain.gain.setTargetAtTime(direzione?vol:0,suono.currentTime,.042);
@@ -233,8 +296,8 @@ function ciclo(now){
  let dt=Math.max(0,now-last);last=now;
  if(direzione){
   if(++frames%9===0){if(dt>37)ris=Math.max(.23,ris*.76);else if(dt<20)ris=Math.min(1,ris*1.1)}
-  t=clamp(t+Math.min(.32,dt*.001)*direzione*(+$('vel').value),-8,72);
-  if(t===72&&direzione>0||t===-8&&direzione<0)pausa();
+  t=clamp(t+Math.min(.32,dt*.001)*direzione*(+$('vel').value),-8,fine);
+  if(t===fine&&direzione>0||t===-8&&direzione<0)pausa();
   dirty=true;
  }
  if(dirty)render();
