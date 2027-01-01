@@ -329,6 +329,12 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
 
+### Lampo 2.2.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.2.0) del 1 gennaio 2027, origine `d3789b80acaa22d8b964232fa3d66d53750dfd91`, commit `f5320317ccfda21c6a6cfa0384c824cbf116c32a`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53205283328) riuscita. Albero del gioco `6e15af009bb0bfe5e7c559d3216f014d39f20e65`. Bomba, paracadute, aerei, sottomarino e missile rifatti con materiali fotografici; Hiroshima e Nagasaki con le case del 1945; palazzi che cedono interi con polvere e macerie; vista «Il giorno dopo»; portello del sottomarino allineato al ponte. Preferenze della 2.1.0 ancora valide.
+
+**Esito positivo** in Chromium. Nella pagina pubblicata, a 390×844 e 960×540: avvio, cambio di quattro casi e di vista, orologio, nessun errore. Comandi nascosti e ripristinati su tre formati. Quindici tecniche accese e spente una per una in più profili senza errori. Frequenza dei fotogrammi misurata su una NVIDIA RTX 2000 Ada portatile a 1920×1080, su una versione di poco precedente: da 49 a 234 al secondo nel profilo Basso, da 20 a 85 in Alto; la scena più pesante è l'accensione del missile. Limiti: nube simmetrica attorno all'asse, trama delle strade del 1945 plausibile e non storica, crollo visivo e non strutturale. Da provare: telefoni veri, Safari, Firefox, audio.
+
 ### Lampo 2.1.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.1.0) del 1 gennaio 2027, origine `6851e197aed5e40eac53d8816358a527dee5b7a0`, commit `a467c3737684c4eaab9be09b503e6027d4c98ff1`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53186289032) riuscita. Albero del gioco `8a12a41157a024e938c8111525000e18afba8309`. Dodici tecniche grafiche accendibili una per una e quattro profili; missile, aerei, Manhattan, Central Park, Hiroshima, Nagasaki, Sedan e vista dallo spazio corretti sulle foto. Preferenze della 2.0.1 ancora valide.
