@@ -23,13 +23,13 @@ export function prepara(c) { // c: { kt, quota, modo: 'aria'|'suolo'|'acqua'|'te
     f = new Fluido({ nr: 128, nz: 144, R: H * 1.1, H, atmosfera: { tropopausa: 15000 } });
     Object.assign(e, { cade: acqua ? 9 : 13, evapora: acqua ? 90 : 60, raffredda: 2.2, umido: acqua ? 0.5 : 0.12, base: 500, secco: 9000, misto: 0.003, trascina: 0.05, agita: 1.4 });
     const V = (acqua ? 330 : 300) * sqrt(k), t0 = acqua ? 0.05 : 2.9, t1 = acqua ? 4.2 : 6.6;
-    { const H1 = (acqua ? 2350 : 3700) * k, ta = (acqua ? 15 : 75) * sqrt(k), h0 = (acqua ? 60 : 90) * k; e.meta = t => t < (acqua ? 1.5 : 7) ? max(h0, H1 * (1 - exp(-t / ta))) : H1 * (1 - exp(-t / ta)); }
+    { const H1 = (acqua ? 2350 : 3700) * k, ta = (acqua ? 9 : 75) * sqrt(k), h0 = (acqua ? 60 : 90) * k; e.meta = t => t < (acqua ? 1.5 : 7) ? max(h0, H1 * (1 - exp(-t / ta))) : H1 * (1 - exp(-t / ta)); }
     e.colonna = { r0: Rc * (acqua ? 1.02 : 1.25), k: acqua ? 0.52 : 0.95, base: Rc * (acqua ? 0.3 : 0.5), f: 1, t0: acqua ? 0.2 : 3, t1: acqua ? 2 : 4.8, fine: acqua ? 52 : 200, acqua, pronto: 1 };
     { const v0 = acqua ? 42 : 48, tb = acqua ? 9 : 7, Rm = (acqua ? 2300 : 3400) * k, tv = (Rm - Rc) / v0; e.onda = { t0: tb, r: t => Rc + (Rm - Rc) * (1 - exp(-max(0, t - tb) / tv)), h: t => (acqua ? 270 : 260) * k * sm(tb, tb + 14, t) * (1 + t / 400), f: 0.9, acqua }; }
     e.sorgente = (F, dt) => {
       const t = F.t; if (t > t1 * 1.05) return; const g = sm(t0, t0 + 0.3, t) * sm(t1, t1 * 0.45, t), { nr, dr, dz } = F, h = max(1, Math.ceil(40 * k / dz));
       for (let i = 0; i < nr; i++) { const r = (i + 0.5) * dr / Rc; if (r > 1.25) break; const n = F.rumore(i * 0.31, t * 5) * 0.5, parete = exp(-(((r - 0.72) / 0.26) ** 2)), dentro = sm(0.8, 0.3, r);
-        for (let j = 0; j <= h; j++) { const q = j * nr + i, v = V * g * (acqua ? parete * 0.95 + dentro * 0.72 : 1 - 0.45 * r) * sm(1.2, 0.95, r) * (1 + n); F.w[q] = max(F.w[q], v); if (j < h && g > 0.05) { F.M[q] = max(F.M[q], g * (acqua ? 3.2 * parete + 0.5 : 2.6) * sm(1.2, 0.95, r)); F[acqua ? 'C' : 'D'][q] = max(F[acqua ? 'C' : 'D'][q], g * sm(1.22, 1, r)); F.b[q] = max(F.b[q], dentro * 14 * g); F.T[q] = max(F.T[q], dentro * g * (acqua ? 0.5 : 0.6)); } } 
+        for (let j = 0; j <= h; j++) { const q = j * nr + i, v = V * g * (acqua ? parete * 1.1 + dentro * 0.5 : 1 - 0.45 * r) * sm(1.2, 0.95, r) * (1 + n); F.w[q] = max(F.w[q], v); if (j < h && g > 0.05) { F.M[q] = max(F.M[q], g * (acqua ? 3.2 * parete + 0.5 : 2.6) * sm(1.2, 0.95, r)); F[acqua ? 'C' : 'D'][q] = max(F[acqua ? 'C' : 'D'][q], g * sm(1.22, 1, r)); F.b[q] = max(F.b[q], dentro * 14 * g); F.T[q] = max(F.T[q], dentro * g * (acqua ? 0.5 : 0.6)); } } 
         if (!acqua) for (let j = 0; j <= h; j++) { const q = j * (nr + 1) + i + 1; F.u[q] = max(F.u[q], V * g * 0.3 * r); }
       }
     };

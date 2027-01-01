@@ -13,10 +13,13 @@ vec2 corr(vec2 c){vec2 a=textureLod(uW0,c/uG0.xy,0.).rg*uG0.z,b=textureLod(uW1,c
 vec4 apri_(vec4 s){return vec4(s.x*s.x,s.y*s.y*1.25,s.z,s.w*s.w*4.);}
 vec4 presa(vec2 c){if(c.x>=uG1.x||c.y>=uG1.y||c.y<-uBox.y*.01)return vec4(0.);c.y=max(c.y,0.);vec2 v=corr(c);vec2 a=(c-v*uG0.w),b=(c+v*uG1.w);a.x=abs(a.x);b.x=abs(b.x);vec4 A=a.x<uG0.x&&a.y<uG0.y?apri_(textureLod(uK0,a/uG0.xy,0.)):vec4(0.);return mix(A,apri_(textureLod(uK1,b/uG1.xy,0.)),uMix);}
 // gonne: strati d'aria umida trascinati in alto attorno al gambo, che condensano in campane sottili
+uniform vec4 uCorona; // raggio, spessore, altezza, forza
+// corona di Baker: la parete della colonna d'acqua buca la cupola di nebbia con un orlo di getti
+float corona_(vec3 a){if(uCorona.w<=0.||a.z>uCorona.z*1.4)return 0.;float r=length(a.xy);vec2 u=a.xy/max(r,1.);float h=uCorona.z*(.9+(r3(vec3(u*.62,.3)).r-.5)*.26+(r3(vec3(u*1.9,.7)).g-.5)*.3),R=uCorona.x*(.9+.16*sq(a.z/uCorona.z)),x=(r-R)/uCorona.y;return exp(-x*x)*smoothstep(h*1.03,h*.86,a.z)*uCorona.w;}
 float gonne(vec2 c){float k=0.;if(uGonna.w>0.){for(int i=0;i<2;i++){vec4 g=i==0?uGonna:uGonna2;float x=c.x/g.y,z=c.y-g.x+g.y*.34*x*x;k+=exp(-sq(z/g.z))*smoothstep(1.,.7,x)*smoothstep(.12,.3,x)*g.w;}}return k;}
-vec4 campo2(vec3 p,out vec2 c){vec3 a;c=merid(p,a);vec4 s=presa(c);if(uNasce.x<1.){float l=length(vec2(length(a.xy),a.z-uNasce.y))/uNasce.z/uNasce.x;s*=l<1.3?smoothstep(1.3,1.24,l):smoothstep(1.25,1.45,l*uNasce.x)*uNasce.x*uNasce.x*uNasce.x;}s.y+=gonne(c);return s;}
+vec4 campo2(vec3 p,out vec2 c){vec3 a;c=merid(p,a);vec4 s=presa(c);if(uNasce.x<1.){float l=length(vec2(length(a.xy),a.z-uNasce.y))/uNasce.z/uNasce.x;s*=l<1.3?smoothstep(1.3,1.24,l):smoothstep(1.25,1.45,l*uNasce.x)*uNasce.x*uNasce.x*uNasce.x;}s.y+=gonne(c)+corona_(a);return s;}
 vec4 campo(vec3 p){vec2 c;return campo2(p,c);}
-vec4 campoL(vec3 p){vec3 a=asse(p);vec2 c=vec2(length(a.xy),a.z);if(uNasce.x<1.)c=vec2(0.,uNasce.y)+(c-vec2(0.,uNasce.y))/uNasce.x;vec4 s=presa(c);s.y+=gonne(c);return s;}
+vec4 campoL(vec3 p){vec3 a=asse(p);vec2 c=vec2(length(a.xy),a.z);if(uNasce.x<1.)c=vec2(0.,uNasce.y)+(c-vec2(0.,uNasce.y))/uNasce.x;vec4 s=presa(c);s.y+=gonne(c)+corona_(a);return s;}
 float corpo(vec4 s){return s.x+s.y+s.z*.9+s.w*.12;}
 // corrente relativa alla nube, in lunghezze del rumore per ciclo
 vec3 correnteN(vec3 p,vec2 c){vec2 v=corr(c);vec3 a=asse(p);vec2 e=a.xy/max(length(a.xy),1.);vec3 P=p-uCentro;vec3 w=vec3(e.x*v.x,v.y-uMoto.x,e.y*v.x)-P*uMoto.y;return clamp(w*uTc/uLam,-.35,.35);}

@@ -1,6 +1,6 @@
-# Lampo 2.0.0
+# Lampo 2.0.1
 
-Simulazione, scena 3D, aerei, missile, sottomarino, monumenti e suoni di Sala Zero. Nessuna libreria esterna: la grafica usa il motore di Sala Zero, il motore della Terra nasce in Bolide. Le fotografie storiche linkate nella guida sono servite solo come confronto e non sono nel gioco.
+Simulazione, scena 3D, aerei, navi, missile, sottomarino, monumenti e suoni di Sala Zero. Nessuna libreria esterna: la grafica usa il motore di Sala Zero, il motore della Terra nasce in Bolide. Le fotografie storiche linkate nella guida sono servite solo come confronto e non sono nel gioco.
 
 ## Terra, rilievo e colori (cartella `dati/`)
 

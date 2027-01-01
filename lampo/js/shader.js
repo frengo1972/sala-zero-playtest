@@ -107,6 +107,7 @@ float codR(float d){float v=codD(d);return v+(hash(gl_FragCoord.xy)-.5)*exp2(flo
 vec3 strati(float z,float n){float k=z/uTinta.w*7.+n*1.2;vec3 a=uPolvereC;return a*mix(vec3(.62,.5,.42),vec3(1.12,1.08,1.),smoothstep(.2,.8,hr(k)))*mix(1.,.78,smoothstep(.55,.9,hr(k*3.7+4.)));}
 // la superficie vista da sotto: fuori dalla finestra di Snell riflette il blu del fondo
 vec4 daSotto(vec3 P,vec2 q,vec3 V,float D){float T=uTempo;vec2 w=q*.03;vec3 a=r3(vec3(w+T*vec2(.03,.018),T*.02))-.5,b=r3(vec3(w*3.3-T*vec2(.05,-.06),.4+T*.05))-.5;vec3 N=normalize(vec3(a.x*.5+b.x*.35,-1.,a.y*.5+b.y*.35));float c=max(dot(N,V),0.),s=1.33*sqrt(1.-c*c),k=smoothstep(1.06,.9,s);vec3 R=refract(-V,N,1.33);vec3 ce=s<1.?cielo(normalize(vec3(R.x,abs(R.y)+.02,R.z)))*1.5+SOLE0*pow(max(dot(normalize(R),uSole),0.),60.)*2.5:vec3(0.);return vec4(mix(vec3(.004,.035,.055),ce,k),1.);}
+uniform vec2 uChiazza; // macchia bianca: sotto il fronte la superficie si polverizza in spruzzi
 vec4 mare(vec3 P,vec2 q,vec3 V,float D,float h,vec4 pr){if(uSotto>.5)return daSotto(P,q,V,D);vec3 U=su(P);float f=exp(-D/2600.),f2=exp(-D/2.2e4);vec2 w=q*.011;float T=uTempo;
  vec3 n1=(r3(vec3(w+T*vec2(.012,.007),T*.01))+r3(vec3(w.yx*vec2(1.7,-1.6)+.3,T*.013))-1.)*.7,n2=(r3(vec3(w*3.7-T*vec2(.02,-.03),.4+T*.02))+r3(vec3(w.yx*vec2(-7.9,8.3)+T*.04,.1))-1.)*.7,n3=r3(vec3(q*.0012,T*.004))-.5,n4=r3(vec3(q*.00013,.3))-.5;
  float e=max(4.,D*.0016),dr=(profilo(length(q)+e).x-profilo(max(length(q)-e,0.)).x)/(2.*e);vec2 u=length(q)>1.?q/length(q):vec2(0.);float RC=uCrat.y/26.;vec2 gm=vec2(0.);if(uCrat.z>.5&&pr.w>.003){float eg=max(RC*.012,D*.0016),g0=mosso(q,pr.w);gm=vec2(mosso(q+vec2(eg,0.),pr.w)-g0,mosso(q+vec2(0.,eg),pr.w)-g0)/eg;}
@@ -119,8 +120,8 @@ vec4 mare(vec3 P,vec2 q,vec3 V,float D,float h,vec4 pr){if(uSotto>.5)return daSo
  float sch=0.;if(uCrat.z>.5&&pr.w>.003){vec2 p=q/RC;float x=length(p),t=uCrat.w/sqrt(RC)*.05,w=min(pr.w,1.);
   // schiuma: vene stirate verso l'esterno sopra chiazze più larghe
   float s1=r3(vec3(u*2.3,x*.35-t)).r,s2=r3(vec3(u*7.1,x*1.1-t*2.)).r,s3=r3(vec3(p*2.7,t)).r,s4=r3(vec3(p*9.3+s3*.3,t*2.)).r,s5=r3(vec3(p*31.+s4*.4,t*3.)).r;
-  float g=s1*.2+s2*.17+s3*.27+s4*.22+s5*.14;sch=smoothstep(1.-w*.98,1.35-w*.75,g*.95+.17)*(.55+.45*s4);}float bi=smoothstep(.6,.78,r3(vec3(q*.021,T*.015)).g)*smoothstep(.5,.75,r3(vec3(q*.0031,T*.004)).b)*.22*f;sch=clamp(sch+bi,0.,1.);
- {vec3 Ns=normalize(N+vec3(n1.x,0.,n1.y)*.25);float la=dot(Ns,uSole);c=mix(c,vec3(.74,.78,.8)*(sl*max(la*.85+.1,0.)+ci*(.5+.4*Ns.y)+lume(P,Ns,.15)*.2),min(sch,1.)*.94);}{float w=max(uFronte.y*.5,D*.0016),k=exp(-sq((length(q)-uFronte.x)/w))*uSbianca;c=mix(c,vec3(.72,.76,.78)*(sl*max(ms,0.)*.6+ci),clamp(k,0.,.8));}return vec4(c,1.);}
+  float g=s1*.2+s2*.17+s3*.27+s4*.22+s5*.14;sch=smoothstep(1.-w*.98,1.35-w*.75,g*.95+.17)*(.55+.45*s4);}float bi=smoothstep(.6,.78,r3(vec3(q*.021,T*.015)).g)*smoothstep(.5,.75,r3(vec3(q*.0031,T*.004)).b)*.22*f;sch=clamp(sch+bi,0.,1.);if(uChiazza.y>0.){float l=length(q);sch=max(sch,smoothstep(uChiazza.x,uChiazza.x*.985,l)*uChiazza.y*(.45+.5*smoothstep(-.2,.25,n3.r+n1.x*.3)+.25*smoothstep(.2,.9,l/uChiazza.x)));}
+ {vec3 Ns=normalize(N+vec3(n1.x,0.,n1.y)*.25);float la=dot(Ns,uSole);c=mix(c,vec3(.74,.78,.8)*(sl*max(la*.85+.1,0.)+ci*(.5+.4*Ns.y)+lume(P,Ns,.15)*.2),min(sch,1.)*.94);}{float w=max(uFronte.y*.5,D*.0016),k=exp(-sq((length(q)-uFronte.x)/w))*uSbianca;c=mix(c,vec3(.72,.76,.78)*(sl*max(ms,0.)*.6+ci+lume(P,U,.3)*.12),clamp(k,0.,.8));}return vec4(c,1.);}
 vec4 superficie(vec3 P,vec2 q,vec3 V,float D){
  float m=max(abs(q.x),abs(q.y)),r=length(q),rr=raggio(q);vec4 pr=profilo(rr);vec3 U=su(P);float ms=dot(U,uSole);
  vec3 C=globo(P,clamp(log2(D/2.2e6),0.,5.));float acqua=smoothstep(.012,.045,C.b-C.r*1.12)*step(C.r,.12);if(uCrat.z>.5&&r<6e5)acqua=max(acqua,smoothstep(6e5,1e5,r));if(uAcqueV>1.5)acqua=max(acqua,smoothstep(6e5,1e5,r));
@@ -212,8 +213,8 @@ float grosso(vec3 p){return textureLod(uRum,p,0.).r*.66+textureLod(uRum,p*2.6+.3
 float quanta(float b,float n){return smoothstep(.0,1.5,log2(b/.012+1e-5)*.8-3.4*(1.-n)*uRuvido)*uEst*(.35+.65*min(1.,b*3.));}
 vec4 guscio(vec3 d,float a,float b,float caso){ // vapore d'acqua che condensa per pochi istanti nella depressione dietro il fronte
  vec3 S=vec3(0.);float T=1.;if(b<=a)return vec4(S,1.);float dt=(b-a)/9.;for(int i=0;i<9;i++){vec3 p=uCam+d*(a+(float(i)+caso)*dt);float z=quota(p);if(z<0.)continue;vec3 e=p-vec3(0.,uWil.x,0.);float r=length(e),x=(r-uWil.z)/(uWil.y-uWil.z);
-  float st=r3(vec3(z/uWil.y*2.3+.1,.3,.6)).b,n=r3(e/uWil.y*.9).b*.6+r3(e/uWil.y*3.1+.3).r*.4;float k=smoothstep(0.,.3,x)*smoothstep(1.,.75,x)*smoothstep(.3,.62,n*.75+st*.55)*uWil.w*smoothstep(uWil.y*1.1,uWil.y*.35,z)/(uWil.y-uWil.z)*mix(1.6,5.,smoothstep(.35,.7,n));
-  if(k>0.){vec3 N=e/r;vec3 c=vec3(.95)*(soleA(p)*(.10+.3*max(dot(N,uSole),0.))+cieloA(dot(su(p),uSole))*.62+lume(p,-N,1.)*.45);float f=exp(-k*dt);S+=T*(1.-f)*c;T*=f;}}return vec4(S,T);}
+  float st=r3(vec3(z/uWil.y*2.3+.1,.3,.6)).b,n=r3(e/uWil.y*.9).b*.6+r3(e/uWil.y*3.1+.3).r*.4;float k=smoothstep(0.,.3,x)*smoothstep(1.,.75,x)*smoothstep(.3,.62,n*.75+st*.55)*uWil.w*smoothstep(uWil.y*.8,uWil.y*.42,z+uWil.y*.06*n)/(uWil.y-uWil.z)*mix(1.6,5.,smoothstep(.35,.7,n));
+  if(k>0.){vec3 N=e/r;vec3 c=vec3(.95)*(soleA(p)*(.04+.5*pow(max(dot(N,uSole)*.6+.4,0.),1.6))+cieloA(dot(su(p),uSole))*.42+lume(p,-N,1.)*.45);float f=exp(-k*dt);S+=T*(1.-f)*c;T*=f;}}return vec4(S,T);}
 uniform vec4 uStrati[4];uniform vec4 uCumuli;uniform float uPassiC; // strati: quota, raggio, forza, seme | cumuli: base, cima, quantità, raggio sgombro
 // Strati d'aria umida: dove passa la depressione condensano in dischi orizzontali sottili (Castle Bravo, Romeo)
 vec4 strato(vec4 g,vec3 d,float D,out float t){t=-1.;if(g.z<.004)return vec4(0.);vec2 s=sfera(uCam,d,g.x);if(s.y<s.x)return vec4(0.);t=quota(uCam)>g.x?s.x:s.y;vec3 p=uCam+d*t;for(int i=0;i<2;i++){s=sfera(uCam,d,g.x+g.y*.1*max(0.,1.-dot(p.xz,p.xz)/(g.y*g.y)));if(s.y<s.x)break;t=quota(uCam)>g.x?s.x:s.y;p=uCam+d*t;}if(t<=0.||t>=D)return vec4(0.);float r=length(p.xz)/g.y;if(r>1.4)return vec4(0.);
@@ -238,7 +239,7 @@ void main(){vec4 a=uInv*vec4(vUv*2.-1.,1.,1.);vec3 d=normalize(a.xyz);float D=de
      float rl=clamp(.5-m*5.2,0.,1.3),conca=smoothstep(.22,.8,n),vap=clamp(s.y*1.5/(s.x*.9+s.y*1.5+1e-4),0.,1.)*uTerra;vec3 al=mix(uPolvereC,vec3(.95,.945,.94),vap);al*=(1.+.28*(1.-vap))*mix(vec3(.58,.47,.36),vec3(1.),uTerra);conca=mix(mix(conca,.6,.4),conca,vap);al=mix(al,vec3(.50,.235,.135),smoothstep(.015,.3,s.z)*uRosso*(1.-.55*vap));
      vec3 sl=soleA(p),ci=cieloA(dot(su(p),uSole));vec3 lc=al*(sl*.36*l.r*(.10+1.55*rl)*fase*(.3+.85*conca)+mix(vec3(dot(ci,vec3(.45,.4,.15)))*vec3(1.05,1.,.93),ci,.35+.65*vap)*l.g*(.16+.78*conca)+sl*.03*(.3+l.g));
      vec3 lv=uLume.xyz-p;float dl=length(lv);lc+=al*uLumeC*sq(uLume.w/max(dl,uLume.w))*.5*exp(-dl/(uLume.w*5.))*(.25+.9*conca);
-     float K=pow(s.z,.55)*uTK*(1.2-.62*n*uRuvido-.42*smoothstep(.38,.66,n0*.7+n*.35)*uStorto);lc+=calore(K)*smoothstep(700.,1500.,K);float e=exp(-q*dv),f=T*(1.-e);C+=f*lc;zs+=f*t;za+=f;T*=e;}}
+     float K=pow(s.z,.55)*uTK*(1.22-.66*n*uRuvido-.52*smoothstep(.36,.64,n0*.72+n*.35)*uStorto);lc+=calore(K)*smoothstep(700.,1500.,K);float e=exp(-q*dv),f=T*(1.-e);C+=f*lc;zs+=f*t;za+=f;T*=e;}}
    t+=dv;}}
  if(uWil.w>.002){vec3 oc=uCam-vec3(0.,uWil.x,0.);float b=dot(oc,d),c=dot(oc,oc)-uWil.y*uWil.y,h=b*b-c;if(h>0.){h=sqrt(h);float t0=max(-b-h,0.),t1=min(-b+h,D),c2=dot(oc,oc)-uWil.z*uWil.z,h2=b*b-c2;float i0=t1,i1=t1;if(h2>0.){h2=sqrt(h2);i0=clamp(-b-h2,t0,max(t1,t0));i1=clamp(-b+h2,t0,max(t1,t0));}else{i0=i1=mix(t0,t1,.5);}
   vec4 F=guscio(d,t0,i0,caso),B=guscio(d,i1,t1,caso);C=F.rgb+F.a*(C+T*B.rgb);if(za<.02){float f=1.-F.a*B.a;zs+=f*mix(t0,t1,.3);za+=f;}T*=F.a*B.a;}}
