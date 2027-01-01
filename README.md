@@ -329,6 +329,12 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
 
+### Lampo 2.3.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.3.0) del 1 gennaio 2027, origine `cab937fc2cdd8a58c2f00f7279a7a40fac010b32`, commit `74c4c5f7b4ec06c773017d11beaf22e90685d2cc`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53212898247) riuscita. Albero del gioco `61ec99b98b431a9823434bd77cba5bb11b3add36`. Nuovo pulsante Mappa: punto qualsiasi, potenza e quota, anelli di onda d'urto, calore, radiazione, palla di fuoco e cratere su OpenStreetMap. Preferenze della 2.2.0 ancora valide.
+
+**Esito positivo** in Chromium. Nella pagina pubblicata, a 390×844 e 1280×760: mappa vera caricata, attribuzione visibile, anelli e ricerca di una città, nessun errore. In locale anche a 360×640 e 844×390, con aree toccabili di almeno 44 px. Nessuna richiesta a OpenStreetMap prima del consenso; il punto scelto non viene salvato. Raggi confrontati con la tabella pubblicata per 1, 20, 1.000 e 20.000 chilotoni: entro il 5% per case e vetri, entro il 10% per le ustioni; per la distruzione quasi totale entro il 12% sopra 20 chilotoni. Limiti: terreno piano, ricaduta radioattiva non calcolata. Da provare: telefoni veri, Safari, Firefox.
+
 ### Lampo 2.2.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.2.0) del 1 gennaio 2027, origine `d3789b80acaa22d8b964232fa3d66d53750dfd91`, commit `f5320317ccfda21c6a6cfa0384c824cbf116c32a`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53205283328) riuscita. Albero del gioco `6e15af009bb0bfe5e7c559d3216f014d39f20e65`. Bomba, paracadute, aerei, sottomarino e missile rifatti con materiali fotografici; Hiroshima e Nagasaki con le case del 1945; palazzi che cedono interi con polvere e macerie; vista «Il giorno dopo»; portello del sottomarino allineato al ponte. Preferenze della 2.1.0 ancora valide.
