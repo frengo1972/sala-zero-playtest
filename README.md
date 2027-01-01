@@ -329,6 +329,12 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
 
+### Lampo 2.1.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.1.0) del 1 gennaio 2027, origine `6851e197aed5e40eac53d8816358a527dee5b7a0`, commit `a467c3737684c4eaab9be09b503e6027d4c98ff1`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53186289032) riuscita. Albero del gioco `8a12a41157a024e938c8111525000e18afba8309`. Dodici tecniche grafiche accendibili una per una e quattro profili; missile, aerei, Manhattan, Central Park, Hiroshima, Nagasaki, Sedan e vista dallo spazio corretti sulle foto. Preferenze della 2.0.1 ancora valide.
+
+**Esito positivo** in Chromium. Nella pagina pubblicata, a 390×844, 844×390 e 960×540: orologio, ritorno indietro nel tempo, pausa, finestre, cambio di vista e di caso, salvataggio, nessun errore. Comandi nascosti e ripristinati su tre formati. Ogni tecnica accesa e spenta nei quattro profili senza errori (ripetuto sui profili Basso e Alto dopo gli ultimi ritocchi). Su una NVIDIA RTX 2000 Ada portatile a 1920×1080, con una versione di poco precedente: almeno 147 fotogrammi al secondo a Basso, 111 a Medio, 89 ad Alto, 47 a Ultra. Da provare: telefoni veri, Safari, Firefox, audio. Limiti noti: nube simmetrica attorno all'asse e più morbida delle foto nei dettagli fini.
+
 ### Lampo 2.0.1
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.0.1) del 1 gennaio 2027, origine `64f0a945ea49285ae21c0b6edc8f98db706aaf1b`, commit `e79802963bf671401abc8be936e01ec17bd69265`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53161805882) riuscita. Albero del gioco `e2f193e40c2134ca17bc9e4f5c05346bb54500e6`. Gioco rifatto da capo: nube calcolata come fluido, otto scoppi su luoghi veri, regia automatica, vista dallo spazio, sgancio dall'aereo e lancio da sottomarino.
