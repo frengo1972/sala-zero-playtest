@@ -1,4 +1,4 @@
-// Sala Zero, motore 1.6.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// Sala Zero, motore 1.7.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 // Luce HDR: la scena si disegna in virgola mobile, poi bagliore a piramide, curva tonale, antialias e dithering.
 import { programma, bersaglio, VS_PIENO } from './gl.js';
 

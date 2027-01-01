@@ -17,9 +17,19 @@ uniform vec4 uCorona; // raggio, spessore, altezza, forza
 // corona di Baker: la parete della colonna d'acqua buca la cupola di nebbia con un orlo di getti
 float corona_(vec3 a){if(uCorona.w<=0.||a.z>uCorona.z*1.4)return 0.;float r=length(a.xy);vec2 u=a.xy/max(r,1.);float h=uCorona.z*(.9+(r3(vec3(u*.62,.3)).r-.5)*.26+(r3(vec3(u*1.9,.7)).g-.5)*.3),R=uCorona.x*(.9+.16*sq(a.z/uCorona.z)),x=(r-R)/uCorona.y;return exp(-x*x)*smoothstep(h*1.03,h*.86,a.z)*uCorona.w;}
 float gonne(vec2 c){float k=0.;if(uGonna.w>0.){for(int i=0;i<2;i++){vec4 g=i==0?uGonna:uGonna2;float x=c.x/g.y,z=c.y-g.x+g.y*.34*x*x;k+=exp(-sq(z/g.z))*smoothstep(1.,.7,x)*smoothstep(.12,.3,x)*g.w;}}return k;}
-vec4 campo2(vec3 p,out vec2 c){vec3 a;c=merid(p,a);vec4 s=presa(c);if(uNasce.x<1.){float l=length(vec2(length(a.xy),a.z-uNasce.y))/uNasce.z/uNasce.x;s*=l<1.3?smoothstep(1.3,1.24,l):smoothstep(1.25,1.45,l*uNasce.x)*uNasce.x*uNasce.x*uNasce.x;}s.y+=gonne(c)+corona_(a);return s;}
+// Getti di terra (Sedan, 1962): zolle su traiettorie balistiche dentro settori d'angolo, ognuna con la polvere che perde e che ricade a velo.
+uniform vec4 uGetti; // raggio del cratere, tempo dalla rottura, scala, spessore
+float getto_(vec2 q,float z,float i,float N,float su_){float a0=hash(vec2(i,su_+3.)),a1=hash(vec2(i,su_+17.)),a2=hash(vec2(i,su_+41.)),a3=hash(vec2(i,su_+67.)),an=(i+.5+(a0-.5)*.8)*6.2831853/N;vec2 u=vec2(cos(an),sin(an));
+ float r=dot(q,u);if(r<0.)return 0.;float K=uGetti.z,el=su_>.5?.95+.42*a1:.72+.5*a1,v=(su_>.5?88.+52.*a2:46.+40.*a2)*K,vo=v*cos(el),vy=v*sin(el),t=uGetti.y-(su_>.5?.5+2.*a3:.1+1.6*a3),r0=uGetti.x*(.35+.5*a0);if(t<=0.)return 0.;
+ float f=(r-r0)/vo,g=clamp(f,0.,t);float y=vy*g-4.905*g*g,e=t-g,s=uGetti.w*(su_>.5?.62+.5*a3:.8+.8*a3)*(.55+.45*min(g,1.))*(su_>.5?smoothstep(-1.5,4.,e)*.8+.2:1.)+sqrt(e)*(su_>.5?2.2:4.)*K,pend=vo/sqrt(vo*vo+sq(vy-9.81*g));
+ if(y<-s)return 0.;float giu=min(e*(su_>.5?3.:9.),su_>.5?45.*K:400.),dz=z-y;dz=dz<0.?min(0.,dz+giu):dz;float fuori=(f-g)*vo;float d=length(vec3(q.x*u.y-q.y*u.x,dz*pend,fuori));return max(0.,1.-d/s)*smoothstep(su_>.5?24.:46.,su_>.5?9.:16.,e)*(su_>.5?.8:1.);}
+float getti_(vec3 a){if(uGetti.y<=0.)return 0.;float r=length(a.xy);if(r>uGetti.x*9.||a.z>uGetti.x*9.)return 0.;float an=atan(a.y,a.x)/6.2831853;an=an<0.?an+1.:an;float m=0.;vec3 w=(r3(a/uGetti.w*.11)-.5)*.9+(r3(a/uGetti.w*.31+.4)-.5)*.45;a+=w*uGetti.w*min(1.,r/uGetti.x);
+ for(float j=-1.;j<2.;j++){m=max(m,getto_(a.xy,a.z,mod(floor(an*58.)+j,58.),58.,0.));m=max(m,getto_(a.xy,a.z,mod(floor(an*17.)+j,17.),17.,1.));}return m>0.?.012*exp2(pow(m,.75)*7.5):0.;}
+// finché volano le zolle la nube bassa larga non c'è ancora: la fanno loro ricadendo
+float presto_(vec2 c){return uGetti.y<=0.?1.:1.-smoothstep(1.15,1.9,c.x/uGetti.x+.25*c.y/uGetti.x*0.)*smoothstep(26.,13.,uGetti.y);}
+vec4 campo2(vec3 p,out vec2 c){vec3 a;c=merid(p,a);vec4 s=presa(c);if(uNasce.x<1.){float l=length(vec2(length(a.xy),a.z-uNasce.y))/uNasce.z/uNasce.x;s*=l<1.3?smoothstep(1.3,1.24,l):smoothstep(1.25,1.45,l*uNasce.x)*uNasce.x*uNasce.x*uNasce.x;}s*=presto_(c);if(uCoppa>.5&&c.y<uLam*.4&&c.x>uLam*.3){vec2 q=a.xy/uLam;float k=r3(vec3(q*.21,.3)).b*.7+r3(vec3(q*.83,.7)).b*.3;s*=mix(1.,smoothstep(.36,.62,k-.12*smoothstep(.5,1.,c.x/uBox.x))*1.15,smoothstep(.3,.75,c.x/uLam)*smoothstep(.4,.25,c.y/uLam));}s.y+=gonne(c)+corona_(a);s.x+=getti_(a);return s;}
 vec4 campo(vec3 p){vec2 c;return campo2(p,c);}
-vec4 campoL(vec3 p){vec3 a=asse(p);vec2 c=vec2(length(a.xy),a.z);if(uNasce.x<1.)c=vec2(0.,uNasce.y)+(c-vec2(0.,uNasce.y))/uNasce.x;vec4 s=presa(c);s.y+=gonne(c)+corona_(a);return s;}
+vec4 campoL(vec3 p){vec3 a=asse(p);vec2 c=vec2(length(a.xy),a.z);if(uNasce.x<1.)c=vec2(0.,uNasce.y)+(c-vec2(0.,uNasce.y))/uNasce.x;vec4 s=presa(c);s*=presto_(c);s.y+=gonne(c)+corona_(a);s.x+=getti_(a)*.07;return s;}
 float corpo(vec4 s){return s.x+s.y+s.z*.9+s.w*.12;}
 // corrente relativa alla nube, in lunghezze del rumore per ciclo
 vec3 correnteN(vec3 p,vec2 c){vec2 v=corr(c);vec3 a=asse(p);vec2 e=a.xy/max(length(a.xy),1.);vec3 P=p-uCentro;vec3 w=vec3(e.x*v.x,v.y-uMoto.x,e.y*v.x)-P*uMoto.y;return clamp(w*uTc/uLam,-.35,.35);}

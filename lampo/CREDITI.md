@@ -1,4 +1,4 @@
-# Lampo 2.1.0
+# Lampo 2.2.0
 
 Simulazione, scena 3D, aerei, navi, missile, sottomarino, monumenti e suoni di Sala Zero. Nessuna libreria esterna: la grafica usa il motore di Sala Zero, il motore della Terra nasce in Bolide. Le fotografie storiche linkate nella guida sono servite solo come confronto e non sono nel gioco.
 
@@ -12,6 +12,14 @@ Simulazione, scena 3D, aerei, navi, missile, sottomarino, monumenti e suoni di S
 - **Nuvole** (`nuvole.webp`): ricavate da un'immagine VIIRS Suomi NPP Corrected Reflectance del 21 settembre 2022. We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
 
 Le istituzioni citate non hanno approvato il gioco e non rispondono dell'uso dei dati.
+
+## Materiali fotografici (cartella `dati/`)
+
+- **`materia.webp` e `rilievi.webp`**: colore, rilievo e ruvidità di quattordici superfici fotografate, da [Poly Haven](https://polyhaven.com/textures), licenza [CC0 1.0](https://polyhaven.com/license), ridotte a 512 pixel e normalizzate: [metal_plate_02](https://polyhaven.com/a/metal_plate_02), [rusty_metal_02](https://polyhaven.com/a/rusty_metal_02), [rubber_tiles](https://polyhaven.com/a/rubber_tiles), [denim_fabric_06](https://polyhaven.com/a/denim_fabric_06), [concrete_wall_008](https://polyhaven.com/a/concrete_wall_008), [rubble](https://polyhaven.com/a/rubble), [concrete_debris](https://polyhaven.com/a/concrete_debris), [roof_tiles_14](https://polyhaven.com/a/roof_tiles_14), [dark_planks](https://polyhaven.com/a/dark_planks), [burned_ground_01](https://polyhaven.com/a/burned_ground_01), [dry_ground_rocks](https://polyhaven.com/a/dry_ground_rocks), [forrest_ground_01](https://polyhaven.com/a/forrest_ground_01), [asphalt_02](https://polyhaven.com/a/asphalt_02), [coral_ground_02](https://polyhaven.com/a/coral_ground_02).
+
+## Hiroshima e Nagasaki nel 1945
+
+- **Edifici** (`hiroshima-citta.gz`, `nagasaki-citta.gz`), suolo (`hiroshima0.webp`, `nagasaki0.webp`) e quote vicine: generati da Sala Zero sul rilievo Copernicus e sulle immagini Sentinel-2 citati sopra, dopo aver tolto la città di oggi. Posizione e misure di alcuni edifici noti sono arrotondate da dati pubblici; case e strade sono verosimili, non una pianta storica. I fiumi sono quelli di oggi.
 
 ## Formule
 

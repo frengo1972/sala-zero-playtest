@@ -32,6 +32,21 @@ export function rumore3D(gl, n = 64) {
 }
 
 
+// Rumore delle nubi: lobi convessi con solchi netti tra l'uno e l'altro, come le cime dei cumuli. Calcolato dalla scheda, fetta per fetta.
+// r: lobi su quattro scale, g: lobi fini, b: turbolenza morbida, a: lobi grandi da soli
+const NUVOLE_F = `in vec2 vUv;out vec4 o;uniform float uZ;
+vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+float lobi(vec3 x,float k){x*=k;vec3 i=floor(x),f=x-i;float m=9.;for(int a=-1;a<2;a++)for(int b=-1;b<2;b++)for(int c=-1;c<2;c++){vec3 g=vec3(a,b,c),q=mod(i+g,k),d=g+.1+.8*h3(q+k*1.7)-f;m=min(m,dot(d,d)*(.75+.5*h3(q+k*3.1+5.).x));}return max(0.,1.-m*1.15);}
+float soffice(vec3 x,float k){x*=k;vec3 i=floor(x),f=x-i;f=f*f*(3.-2.*f);float v=0.;for(int a=0;a<8;a++){vec3 g=vec3(a&1,(a>>1)&1,a>>2);vec3 w=mix(1.-f,f,g);v+=w.x*w.y*w.z*h3(mod(i+g,k)+k*2.3).x;}return v;}
+void main(){vec3 p=vec3(vUv,uZ);float A=lobi(p,4.),B=lobi(p+.13,8.),C=lobi(p+.31,16.),D=lobi(p+.47,32.),s=soffice(p,4.)*.5+soffice(p+.2,8.)*.3+soffice(p+.6,16.)*.2;
+ float r=A*.52+B*.27+C*.14+D*.07;o=vec4(clamp((r-.67)*2.1+.5,0.,1.),clamp(((B*.5+C*.3+D*.2)-.67)*1.9+.5,0.,1.),clamp((s-.5)*1.6+.5,0.,1.),A);}`;
+export function rumoreNubi(gl, n) {
+  const t = gl.createTexture(), fb = gl.createFramebuffer(), p = programma(gl, VS_PIENO, NUVOLE_F, 'rumore delle nubi'), v = gl.createVertexArray(); gl.bindTexture(gl.TEXTURE_3D, t); gl.texStorage3D(gl.TEXTURE_3D, Math.log2(n) | 0, gl.RGBA8, n, n, n); gl.bindVertexArray(v); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, n, n); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+  for (let z = 0; z < n; z++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, z); p.usa({ uZ: (z + 0.5) / n }); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  gl.bindTexture(gl.TEXTURE_3D, t); gl.generateMipmap(gl.TEXTURE_3D); for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT], [gl.TEXTURE_WRAP_R, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_3D, k, x);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteProgram(p.p); gl.bindVertexArray(null); gl.deleteVertexArray(v); return t;
+}
+
 const FINALE = `uniform float uVelo,uAbbaglio,uPell,uNitido;
 // curva ACES completa (adattamento di Stephen Hill): passa nello spazio AP1, così le luci forti scolorano verso il bianco come su pellicola
 vec3 acesPieno(vec3 c){c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*c;vec3 a=c*(c+.0245786)-.000090537,b=c*(.983729*c+.4329510)+.238081;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.);}
@@ -125,8 +140,9 @@ export class Scena {
     this.B.lega(); tutto('aria', { uScena: da, ...(F.raggi ? null : { uNubeSi: 0 }) }); gl.drawArrays(T, 0, 3);
     const TA = !!F.antialias; if (this.luce.liscio === TA) { this.luce.liscio = !TA; this.luce.w = 0; } this.luce.scena(TA ? W : this.w, TA ? H : this.h); if (TA) this.C.lega(); p.componi.usa(base, U, { uAria: this.B, uNube: b, uNubeZ: b.z, uPx: TA ? [0, 0] : [1 / b.w, 1 / b.h] }); gl.drawArrays(T, 0, 3);
     if (q.massi) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); tutto('massi', q.massi, { uScena: this.A }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.massi); gl.disable(gl.BLEND); }
-    if (q.sbuffi) q.sbuffi(base, U, { uScena: this.A });
+    if (q.eliche) q.eliche(base, U, { uScena: this.A });
     if (q.motori) q.motori(base, U, { uScena: this.A });
+    if (q.sbuffi) q.sbuffi(base, U, { uScena: this.A });
     if (TA) {
       const L = this.luce; if (!this.storia || this.storia.w !== W || this.storia.h !== H) { this.storia?.elimina(); this.storia = bersaglio(gl, W, H, { interno: gl.RGBA16F }); this.peso = 0; }
       if (taglio) this.peso = 0; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.vao); L.sc.lega(); p.tempo.usa(base, { uOra: this.C, uStoria: this.storia, uScena: this.A, uMat: this.Am, uNube: b, uNubeZ: b.z, uTela: [W, H], uSposta: cam.sposta, uPeso: Math.max(1 / (this.peso + 1), 0.07), uEspo: q.esposizione, uSegue: q.segue ? 1 : 0 }); gl.drawArrays(T, 0, 3); this.peso++;

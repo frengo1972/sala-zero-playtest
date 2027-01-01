@@ -1,4 +1,4 @@
-// Sala Zero, motore 1.6.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// Sala Zero, motore 1.7.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 // Interruttori delle tecniche grafiche. Ogni tecnica si accende e si spegne da sola; un profilo è una combinazione
 // di interruttori e di misure (campioni, passi, risoluzione). Le scelte a mano valgono sopra il profilo.
 // Non conosce gli shader: il gioco chiede accesa('riflessi') o misura('riflessi') a ogni fotogramma.

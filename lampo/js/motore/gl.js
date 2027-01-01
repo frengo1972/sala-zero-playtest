@@ -1,6 +1,6 @@
-// Sala Zero, motore 1.6.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// Sala Zero, motore 1.7.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 // Contesto WebGL2, programmi, tessiture e bersagli. Stessa forma delle funzioni nate in Burrasca.
-const TESTA = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler3D;\n';
+const TESTA = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler3D;precision highp sampler2DArray;\n';
 
 // Le estensioni valgono finché vive il contesto: dopo una perdita vanno richieste di nuovo.
 function estensioni(gl) {
@@ -32,7 +32,7 @@ export function programma(gl, vs, fs, nome = 'programma') {
   gl.useProgram(p);
   for (let i = 0; i < n; i++) {
     const info = gl.getActiveUniform(p, i), base = info.name.replace('[0]', ''), loc = gl.getUniformLocation(p, info.name);
-    const b = { [gl.SAMPLER_2D]: gl.TEXTURE_2D, [gl.SAMPLER_3D]: gl.TEXTURE_3D }[info.type];
+    const b = { [gl.SAMPLER_2D]: gl.TEXTURE_2D, [gl.SAMPLER_3D]: gl.TEXTURE_3D, [gl.SAMPLER_2D_ARRAY]: gl.TEXTURE_2D_ARRAY }[info.type];
     if (b) { u[base] = { loc, b, unita }; gl.uniform1i(loc, unita++); } else u[base] = { loc, tipo: info.type };
   }
   const usa = (...gruppi) => {

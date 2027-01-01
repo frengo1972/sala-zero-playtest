@@ -1,6 +1,7 @@
 // Shader della scena, nati in Bolide. Origine sotto lo scoppio, y verso l'alto, x est, z sud, metri. La Terra è una sfera vera:
 // q è la posizione sul suolo misurata lungo la superficie, e da q si passa ai punti nello spazio.
 import { GLSL_CAMPO } from './campo.js';
+import { GLSL_MATERIALI } from './motore/materiali.js';
 
 export const COMUNE = `
 const float PI=3.14159265,RT=6.371e6;
@@ -45,10 +46,10 @@ vec4 materia(vec3 N,float rifl,float ruv,float so,float lu,float caso){return ve
 
 // Polvere dei crolli: uno strato basso che cresce dietro il fronte d'urto e si posa lentamente.
 export const POLVERONE = `float gK=0.;uniform vec4 uPolverone; // fronte, raggio dei crolli, tempo, forza
-vec3 polverone(vec3 c,vec3 P,vec2 q,float alt,float D,vec3 sl,vec3 ci){if(uPolverone.w<=0.)return c;float r=length(q),x=r/uPolverone.y;if(x>1.7||r>uPolverone.x)return c;
+uniform float uPassiP_;vec3 polverone(vec3 c,vec3 P,vec2 q,float alt,float D,vec3 sl,vec3 ci){if(uPolverone.w<=0.)return c;float r=length(q),x=r/uPolverone.y;if(x>1.7||r>uPolverone.x)return c;
  float T=uPolverone.z,e=(uPolverone.x-r)/420.;vec2 u=q/max(r,1.);vec3 n1=r3(vec3((q-u*T*9.)*.00045,T*.004)),n2=r3(vec3((q-u*T*14.)*.0019,T*.011+.4)),n3=r3(vec3((q-u*T*16.)*.0074,alt*.006-T*.02));
  float n=n1.b*.5+n2.b*.3+n3.r*.2,H=(18.+min(e,40.)*5.)*(.35+1.3*n1.b),d=uPolverone.w*smoothstep(1.5,.6,x+(n1.g-.5)*.8)*smoothstep(0.,4.,e)*(.12+.88*exp(-e/13.))*smoothstep(.36,.74,n+.1);
- vec3 V=(uCam-P)/D;float k=1.-exp(-d*.62*exp(-max(alt,0.)/H)*min(1./max(V.y,.12),5.));vec3 a=vec3(.36,.34,.315)*(sl*(.16+.5*max(uSole.y,0.))*(.45+1.1*n)+ci*.62+lume(P+vec3(0.,H,0.),vec3(0.,1.,0.),.5)*.25);gK=clamp(k,0.,.985);return mix(c,a,gK);}
+ vec3 V=(uCam-P)/D;float k=1.-exp(-d*.62*(1.-.8*uPassiP_)*exp(-max(alt,0.)/H)*min(1./max(V.y,.12),5.));vec3 a=vec3(.36,.34,.315)*(sl*(.16+.5*max(uSole.y,0.))*(.45+1.1*n)+ci*.62+lume(P+vec3(0.,H,0.),vec3(0.,1.,0.),.5)*.25);gK=clamp(k,0.,.985);return mix(c,a,gK);}
 `;
 
 export const TRAS_F = `in vec2 vUv;out vec4 o;const float RT=6.371e6;
@@ -114,7 +115,10 @@ vec2 geo(vec2 q){vec3 n=uGeo*nelloSpazio(q,0.).xyz;return n.xy;}
 vec2 lonlat(vec3 p){vec3 n=uGeo*normalize(vec3(p.x,p.y+RT,p.z));return vec2(atan(n.y,n.x)/(2.*PI)+.5,.5-asin(clamp(n.z,-1.,1.))/PI);}
 vec3 globo(vec3 p,float lod){vec2 u=lonlat(p);vec3 c=textureLod(uGlobo,u,lod).rgb;c*=1.+1.5*smoothstep(-.004,.004,c.g-c.b*.9)*smoothstep(.25,.03,c.g);vec2 r=(u-uReg.xy)*uReg.zw;vec2 b=abs(r-.5)*2.;float k=smoothstep(1.,.75,max(b.x,b.y));if(k>0.)c=mix(c,textureLod(uRegione,r,max(0.,lod-2.)).rgb,k);return c;}
 `;
-const SUPERFICIE = COMUNE + RILIEVO + PELLE + POLVERONE + `uniform float uAcqueV;vec3 gN=vec3(0.,1.,0.);vec4 gM=vec4(0.,1.,0.,0.); // normale; riflettenza, ruvidità, quota di sole, quota di palla di fuoco
+const SUPERFICIE = COMUNE + RILIEVO + PELLE + POLVERONE + GLSL_MATERIALI + `uniform vec2 uMacerie;uniform vec2 uSuoloF; // foto del suolo nudo e sua forza
+// La stessa foto a tre grandezze, ruotate: sassi da vicino, chiazze e cespugli da lontano. Le derivate si prendono una volta sola.
+vec3 terrenoF(vec2 q,float s,float D,out vec2 inc){float a=exp(-D/260.),b=exp(-D/2200.),c=exp(-D/15000.);vec2 q2=mat2(.83,.56,-.56,.83)*q,q3=mat2(.35,-.94,.94,.35)*q;vec3 x=mix(vec3(1.),foto(q/2.7,s),a*.9),y=mix(vec3(1.),foto(q2/23.,s),b*.75),z=mix(vec3(1.),foto(q3/170.,s),c*.55);inc=rilievo(q/2.7,s).xy*a+rilievo(q2/23.,s).xy*mat2(.83,-.56,.56,.83)*b*.8+rilievo(q3/170.,s).xy*mat2(.35,.94,-.94,.35)*c*.35;return x*y*z;}
+uniform float uAcqueV;vec3 gN=vec3(0.,1.,0.);vec4 gM=vec4(0.,1.,0.,0.); // normale; riflettenza, ruvidità, quota di sole, quota di palla di fuoco
 
 uniform sampler2D uM0,uM1,uM2;uniform vec4 uFronte;uniform float uSbianca,uNeve,uAsfalto;uniform vec4 uBruciato;uniform float uLiscia,uOndeT,uChiome;uniform sampler2D uOmbra;uniform vec3 uOmbraC;
 
@@ -173,8 +177,11 @@ vec4 superficie(vec3 P,vec2 q,vec3 V,float D){
  float br=smoothstep(uBruciato.x*1.15,uBruciato.x*.5,r*(1.+d0.r*.5+d1.r*.25))*uBruciato.y*(1.-nudo);C=mix(C,vec3(.022,.019,.017)*(1.+d2.r),br*(.45+.5*verde));
  float ro=smoothstep(uBruciato.z,uBruciato.z*.35,r*(1.+d0.g*.6))*uBruciato.w*(1.-nudo);C=mix(C,uPolvereC*.95*(1.+d1.g*.5),ro*.6);
  float sas=1.-verde*.5;N=normalize(N+(d1*.26*vic3+d2*.38*vic2+d3*.5*vic+d4*.45*exp(-D/160.))*sas*vec3(1.,.3,1.)*uLiscia);
+
+ float mac=0.;if(uMacerie.x>0.){mac=smoothstep(uMacerie.x,uMacerie.x*.88,r*(1.+(d1.g-.5)*.3))*uMacerie.y*(1.-acqua)*smoothstep(45.,25.,P.y);float L=dot(C,vec3(.33));C=mix(C,mix(vec3(.088,.083,.078),vec3(.23,.22,.205),smoothstep(.10,.34,L))*(.72+.56*d2.r+.3*d1.g),mac);}
+ if(uSuoloF.y>0.&&D<40000.){vec2 i1,i2=vec2(0.);vec3 f1=terrenoF(q,uSuoloF.x,D,i1);if(mac>.02){vec2 i3;f1=mix(f1,terrenoF(q*.33,5.,D*.33,i3)*.5+terrenoF(q.yx*.45+7.,6.,D*.45,i2)*.5,mac);i1=mix(i1,i3+i2*.5,mac);}if(verde>.02&&D<9000.){vec2 i3;f1=mix(f1,terrenoF(q,11.,D,i3),verde);i1=mix(i1,i3,verde);}if(nudo>.02){vec2 i3;f1=mix(f1,terrenoF(q,6.,D,i3),nudo*.7);i1=mix(i1,i3,nudo*.7);}float k=uSuoloF.y*(1.-acqua);C*=mix(vec3(1.),clamp(f1,0.,3.),k);N=normalize(N+vec3(i1.x,0.,-i1.y)*k*.9);}
  C*=1.+(d1.r*.3*vic3+d2.g*.6*vic2+d3.r*.8*vic+d4.g*.8*exp(-D/160.))*uLiscia;C=max(C,.004);float buio=1.;
- if(uLiscia>.5&&uChiome<.5&&verde>.1&&D<16000.&&acqua<.5){float al=verde*smoothstep(.27,.13,dot(C,vec3(.3,.5,.2)))*smoothstep(.34,.5,d0.g*.5+d1.b+d2.b*.4+.62),cg=9.5,px=sqrt(abs(dFdx(q).x*dFdy(q).y-dFdx(q).y*dFdy(q).x)+1e-6)/9.5;if(px>.3){cg=px>.6?34.:18.;px*=9.5/cg;}al*=clamp(1.5-px*1.5,0.,1.);if(al>.01){vec2 g=q/cg,gi=floor(g);float md=9.;vec2 mo=vec2(0.);float mh=0.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 c=gi+vec2(i,j);float h=hash(c),h2=hash(c.yx+7.3);vec2 o=g-c-vec2(.2+.6*h,.2+.6*h2);float d=dot(o,o)/(.28+.5*h*h2+.12);if(d<md){md=d;mo=o;mh=fract(h*7.7+h2);}}
+ if(uLiscia>.3&&uChiome<.5&&verde>.1&&D<16000.&&acqua<.5){float al=verde*smoothstep(.27,.13,dot(C,vec3(.3,.5,.2)))*smoothstep(.34,.5,d0.g*.5+d1.b+d2.b*.4+.62),cg=9.5,px=sqrt(abs(dFdx(q).x*dFdy(q).y-dFdx(q).y*dFdy(q).x)+1e-6)/9.5;if(px>.3){cg=px>.6?34.:18.;px*=9.5/cg;}al*=clamp(1.5-px*1.5,0.,1.);if(al>.01){vec2 g=q/cg,gi=floor(g);float md=9.;vec2 mo=vec2(0.);float mh=0.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 c=gi+vec2(i,j);float h=hash(c),h2=hash(c.yx+7.3);vec2 o=g-c-vec2(.2+.6*h,.2+.6*h2);float d=dot(o,o)/(.28+.5*h*h2+.12);if(d<md){md=d;mo=o;mh=fract(h*7.7+h2);}}
   float cu=sqrt(max(0.,1.-md));N=normalize(mix(N,normalize(vec3(mo.x*1.25,.25+cu,mo.y*1.25)+(d3+d4*.7)*.9),al));buio=mix(1.,mix(.22,1.15,smoothstep(.0,.55,cu)),al);C=mix(C,C*mix(vec3(.62,.72,.6),vec3(1.3,1.2,.95),mh)*.85,al);}}
  // la normale va riportata sulla sfera lontano dal centro
  if(r>2e4){vec3 t=normalize(vec3(1.,-U.x/U.y,0.)),b=cross(t,U);N=normalize(t*N.x+U*N.y+b*N.z);}
@@ -229,15 +236,16 @@ void main(){vec2 q=uOmbraC.xy+(vUv-.5)*uOmbraC.z;vec3 l=normalize(vec3(uSole.x,m
 
 // ---- volumi: la nube calcolata in fluido.js, il guscio di condensa dietro l'onda d'urto
 export const VOLUME_F = COMUNE + GLSL_CAMPO + `in vec2 vUv;layout(location=0) out vec4 o;layout(location=1) out vec4 oD;uniform mat4 uInv;uniform sampler2D uScena;uniform float uPassi,uGiro;
-uniform float uTK,uRosso,uRuvido,uTerra;uniform vec3 uPolvereC;uniform vec4 uWil; // centro y, raggio esterno, raggio interno, forza
+uniform float uTK,uRosso,uRuvido,uTerra,uDuro,uAcquaN,uCoppaT;uniform vec3 uPolvereC;uniform vec4 uWil; // centro y, raggio esterno, raggio interno, forza
 uniform sampler2D uLuceN;
-float rumore(vec3 p){float a=textureLod(uRum,p,0.).r;return a*.5+textureLod(uRum,p*2.6+.37,0.).r*.27+textureLod(uRum,p*6.7+.11,0.).r*.15+textureLod(uRum,p*17.+.7,0.).g*.08;}
-float grosso(vec3 p){return textureLod(uRum,p,0.).r*.66+textureLod(uRum,p*2.6+.37,0.).r*.34;}
-// quanto è opaca: il rumore rosicchia i bordi, l'interno resta pieno
-float quanta(float b,float n){return smoothstep(.0,1.5,log2(b/.012+1e-5)*.8-3.4*(1.-n)*uRuvido)*uEst*(.35+.65*min(1.,b*3.));}
+uniform highp sampler3D uRumN;uniform float uPassiL;
+float rumore(vec3 p){return textureLod(uRumN,p*.47,0.).r*.52+textureLod(uRumN,p*1.37+.37,0.).r*.27+textureLod(uRumN,p*4.9+.11,0.).r*.14+textureLod(uRumN,p*17.+.7,0.).g*.07;}
+float grosso(vec3 p){return textureLod(uRumN,p*.47,0.).r*.57+textureLod(uRumN,p*1.37+.37,0.).r*.31+.06;}
+// quanto è opaca: il rumore sposta la superficie in dentro e in fuori; il bordo resta stretto, come nei lobi veri
+float quanta(float b,float n){return smoothstep(.0,.55,log2(b/.012+1e-5)*.8-5.2*(1.-n)*uRuvido)*uEst*uDuro*(.25+.75*min(1.,b*3.));}
 vec4 guscio(vec3 d,float a,float b,float caso){ // vapore d'acqua che condensa per pochi istanti nella depressione dietro il fronte
  vec3 S=vec3(0.);float T=1.;if(b<=a)return vec4(S,1.);float dt=(b-a)/9.;for(int i=0;i<9;i++){vec3 p=uCam+d*(a+(float(i)+caso)*dt);float z=quota(p);if(z<0.)continue;vec3 e=p-vec3(0.,uWil.x,0.);float r=length(e),x=(r-uWil.z)/(uWil.y-uWil.z);
-  float st=r3(vec3(z/uWil.y*2.3+.1,.3,.6)).b,n=r3(e/uWil.y*.9).b*.6+r3(e/uWil.y*3.1+.3).r*.4;float k=smoothstep(0.,.3,x)*smoothstep(1.,.75,x)*smoothstep(.3,.62,n*.75+st*.55)*uWil.w*smoothstep(uWil.y*.8,uWil.y*.42,z+uWil.y*.06*n)/(uWil.y-uWil.z)*mix(1.6,5.,smoothstep(.35,.7,n));
+  float st=r3(vec3(z/uWil.y*2.3+.1,.3,.6)).b,n=r3(e/uWil.y*.9).b*.6+r3(e/uWil.y*3.1+.3).r*.4;float k=smoothstep(0.,.3,x)*smoothstep(1.,.75,x)*smoothstep(.34,.7,n*.95+st*.22)*uWil.w*smoothstep(uWil.y*.8,uWil.y*.42,z+uWil.y*.06*n)/(uWil.y-uWil.z)*mix(1.6,5.,smoothstep(.35,.7,n));
   if(k>0.){vec3 N=e/r;vec3 c=vec3(.95)*(soleA(p)*(.04+.5*pow(max(dot(N,uSole)*.6+.4,0.),1.6))+cieloA(dot(su(p),uSole))*.42+lume(p,-N,1.)*.45);float f=exp(-k*dt);S+=T*(1.-f)*c;T*=f;}}return vec4(S,T);}
 uniform vec4 uStrati[4];uniform vec4 uCumuli;uniform float uPassiC; // strati: quota, raggio, forza, seme | cumuli: base, cima, quantità, raggio sgombro
 // Strati d'aria umida: dove passa la depressione condensano in dischi orizzontali sottili (Castle Bravo, Romeo)
@@ -252,23 +260,49 @@ vec4 cumuli(vec3 d,float a,float b,float caso){vec3 S=vec3(0.);float T=1.;if(b<=
   vec3 ci=cieloA(dot(su(p),uSole)),c=vec3(.95)*(soleA(p)*(.1+.62*exp(-s*1.5))*(.8+.5*pow(max(mu,0.),6.))+ci*(.3+.5*h)+uLumeC*PI*sq(uLume.w)/max(dot(v,v),sq(uLume.w))*(.02+.11*exp(-3.*cumulo(p+normalize(v)*350.,z+normalize(v).y*350.,x))));
   f=mix(f,1.,smoothstep(5e4,1.1e5,t));S+=T*(1.-f)*mix(ci*.75,c,hz);T*=f;if(T<.02){T=0.;break;}}return vec4(S,T);}
 vec2 fetta(vec3 d,float D){vec2 a=sfera(uCam,d,uCumuli.x),b=sfera(uCam,d,uCumuli.y);float h=quota(uCam);vec2 r=h>uCumuli.y?(b.y<b.x||b.x<0.?vec2(1.,-1.):vec2(b.x,a.y>a.x?a.x:b.y)):h<uCumuli.x?vec2(a.y,b.y):vec2(0.,a.y>a.x&&a.x>0.?a.x:b.y);return vec2(max(r.x,0.),min(min(r.y,D),1.6e5));}
+// Polvere dei crolli: un muro che corre dietro l'onda d'urto, si gonfia per qualche secondo e poi si dirada a banchi. Volume vero, segue il rilievo.
+uniform highp sampler2D uH0,uH1;uniform float uBase,uRilievo,uPassiP;uniform vec4 uPolverone,uPolv2; // uPolv2: altezza massima, quantità di fumo degli incendi, raggio degli incendi
+float suoloV(vec2 p){if(uRilievo<.5)return 0.;float m=max(abs(p.x),abs(p.y));return (m<8000.?texelFetch(uH0,ivec2(p/16.+512.),0).r:m<20000.?texelFetch(uH1,ivec2(p/40.+512.),0).r:uBase)-uBase;}
+float tettoP(vec2 q,float r,out float v){float e=uPolverone.x-r,x=r/uPolverone.y;v=0.;if(e<0.||x>1.6)return -1.;float te=e/420.;vec3 g=textureLod(uRum,vec3(q*.00037,.21),0.).rgb,g2=textureLod(uRum,vec3(q*.0017,uPolverone.z*.004),0.).rgb;float k=smoothstep(1.55,.55,x+(g.g-.5)*.9);
+ v=k*uPolverone.w*(.05+.95*exp(-te/24.))*smoothstep(.0,.35,g.b*.8+g2.b*.5-.28-te*.0035);return (22.+uPolv2.x*(1.-exp(-te/4.5)))*(.3+1.5*smoothstep(.3,.75,g2.r))*(.35+.65*k);}
+vec4 polvere(vec3 d,float D,float caso,out float zd){vec3 S=vec3(0.);float T=1.,za=0.;zd=0.;float R=min(uPolverone.x,uPolverone.y*1.6),hm=uPolv2.x*1.9+40.;vec2 o=uCam.xz;float aa=dot(d.xz,d.xz),b=dot(o,d.xz),c=dot(o,o)-R*R,h=b*b-aa*c;if(h<=0.||aa<1e-9)return vec4(S,1.);h=sqrt(h);float t0=max((-b-h)/aa,0.),t1=min((-b+h)/aa,D);
+ float hi=uRilievo>.5?hm+350.:hm;vec2 su_=sfera(uCam,d,hi);if(quota(uCam)>hi){if(su_.y<su_.x||su_.y<0.)return vec4(S,1.);t0=max(t0,su_.x);}else t1=min(t1,su_.y);if(t1<=t0)return vec4(S,1.);
+ float t=t0,pr=0.,mu=dot(d,uSole),fase=.75+.5*mu*mu;t+=caso*max(12.,t*.01);for(float i=0.;i<uPassiP;i++){if(t>=t1||T<.02)break;vec3 p=uCam+d*t;vec2 q=sulSuolo(p);float r=length(q),v,H=tettoP(q,r,v),fine=max(7.,t*.011),z=quota(p)-suoloV(q);
+  if(H<0.||v<.004||z>H*1.25){float su=z-max(H,20.)*1.1;t+=max(fine*1.5,min(su>0.?su/max(-d.y,.06)*.8:60.,420.));continue;}
+  vec2 u=q/max(r,1.);vec3 w=vec3(q-u*(uPolverone.z*17.-min(uPolverone.x/420.,40.)*2.),z*1.15-uPolverone.z*5.).xzy/190.;float n=grosso(w)*.66+textureLod(uRumN,w*4.3+.3,0.).r*.24+textureLod(uRumN,w*13.,0.).g*.10,x=z/H;
+  float q1=smoothstep(.0,.10,n-.25-.55*smoothstep(.1,1.2,x)+.10*(1.-x))*v*.07;
+  if(q1>1e-4){float dt=min(fine,t1-t+1.),so=0.;vec3 L=vec3(uSole.x,max(uSole.y,.1),uSole.z)/190.;for(int k=0;k<2;k++){float l=k==0?14.:48.;vec3 w2=w+L.xyz*l;float x2=(z+max(uSole.y,.1)*l)/H;so+=smoothstep(.0,.16,grosso(w2)-.22-.55*smoothstep(.1,1.2,x2))*v*.05*(k==0?22.:60.);}
+   float al=clamp(x,0.,1.),e=exp(-q1*dt);vec3 a=vec3(.40,.365,.325),sl=soleA(p),ci=cieloA(dot(su(p),uSole)),lv=uLume.xyz-p;float dl=length(lv);
+   vec3 wl=w+lv/dl*vec3(26./190.);float ol=exp(-smoothstep(.0,.16,grosso(wl)-.2-.55*smoothstep(.1,1.2,(z+lv.y/dl*26.)/H))*v*2.2),cv=mix(.35,1.,smoothstep(.3,.72,n));vec3 lc=a*cv*(sl*fase*(exp(-so)*.34+exp(-so*.2)*.13)*mix(.55,1.,al)+ci*(.25+.5*al)+uLumeC*PI*sq(uLume.w/max(dl,uLume.w))*(.03+.30*ol*(.4+.6*al)));
+   S+=T*(1.-e)*lc;zd+=T*(1.-e)*t;za+=T*(1.-e);T*=e;}
+  t+=fine*(q1>1e-4?1.:1.7);}
+ zd=za>0.?zd/za:D;return vec4(S,T<.02?0.:T);}
 void main(){vec4 a=uInv*vec4(vUv*2.-1.,1.,1.);vec3 d=normalize(a.xyz);float D=decD(textureLod(uScena,vUv,0.).a);
  float caso=fract(52.9829189*fract(dot(gl_FragCoord.xy+uGiro*5.588238,vec2(.06711056,.00583715)))),mu=dot(d,uSole),fase=.72+.45*mu*mu+1.5*pow(max(mu,0.),12.);
  vec3 C=vec3(0.);float T=1.,zs=0.,za=0.;vec2 J=uNubeSi>.5?cilindro(uCam,d):vec2(1.,-1.);J=vec2(max(J.x,0.),min(J.y,D));
- if(J.y>J.x){float L=J.y-J.x,mn=min(L/uPassi,uBox.x*.05),grande=max(mn,L/130.),t=J.x+mn*caso;float ph=fract(uFase),ph2=fract(ph+.5),w=abs(ph*2.-1.);
-  for(int i=0;i<170;i++){if(t>=J.y||T<.012)break;vec3 p=uCam+d*t;float dv=mn,dw=max(t*.0012,0.);vec2 c;vec4 s=campo2(p,c);float b=corpo(s);
-   if(b<.006)dv=max(mn*1.7,grande);else{
-    vec3 v=correnteN(p,c);vec3 P=(p-uCentro)/uLam;vec3 q1=P-v*(ph-.5),q2=P-v*(ph2-.5)+.43;float n=mix(rumore(q1),rumore(q2),w),st=1.+.65*(1.-abs(w*2.-1.));n=clamp((n-.5)*st+.5,0.,1.);
-    float q=quanta(b,n);if(q>uEst*1e-4){vec2 l=luceN(uLuceN,p);vec3 o1=uSole*.055;float m=mix(grosso(q1+o1),grosso(q2+o1),w),n0=mix(grosso(q1),grosso(q2),w);m=(m-n0)*st;
-     float rl=clamp(.5-m*5.2,0.,1.3),conca=smoothstep(.22,.8,n),vap=clamp(s.y*1.5/(s.x*.9+s.y*1.5+1e-4),0.,1.)*uTerra;vec3 al=mix(uPolvereC,vec3(.95,.945,.94),vap);al*=(1.+.28*(1.-vap))*mix(vec3(.58,.47,.36),vec3(1.),uTerra);conca=mix(mix(conca,.6,.4*(1.-uCoppa)),conca,vap);al=mix(al,vec3(.50,.235,.135),smoothstep(.015,.3,s.z)*uRosso*(1.-.55*vap));
-     vec3 sl=soleA(p),ci=cieloA(dot(su(p),uSole));vec3 lc=al*(sl*.36*l.r*(.10+1.55*rl)*fase*(.3+.85*conca)+mix(vec3(dot(ci,vec3(.45,.4,.15)))*vec3(1.05,1.,.93),ci,mix(.35,.12,uCoppa)+.65*vap)*l.g*(.16+.78*conca)+sl*.03*(.3+l.g));
-     vec3 lv=uLume.xyz-p;float dl=length(lv);lc+=al*uLumeC*sq(uLume.w/max(dl,uLume.w))*.5*exp(-dl/(uLume.w*5.))*(.25+.9*conca);
-     float K=pow(s.z,.55)*uTK*(1.22-.66*n*uRuvido-.52*smoothstep(.36,.64,n0*.72+n*.35)*uStorto);lc+=calore(K)*smoothstep(700.,1500.,K);float e=exp(-q*dv),f=T*(1.-e);C+=f*lc;zs+=f*t;za+=f;T*=e;}}
+ if(J.y>J.x){float L=J.y-J.x,mn=max(min(L/uPassi,uBox.x*.05),L/110.),t=J.x+mn*caso,ph=fract(uFase),ph2=fract(ph+.5),w=abs(ph*2.-1.),st=1.+.5*(1.-abs(w*2.-1.)),dentro=0.,pr=0.;
+  float fitto=uGetti.y>0.?mix(2.1,1.,smoothstep(20.,70.,uGetti.y)):1.;vec3 al0=(1.+.28)*mix(vec3(.58,.47,.36),vec3(1.),uTerra);
+  for(int i=0;i<230;i++){if(t>=J.y||T<.012)break;vec3 p=uCam+d*t;float fine=max(uLam*.0085,t*.0009),dv=mn;vec2 c;vec4 s=campo2(p,c);float b=corpo(s);
+   if(b>=.006){
+    if(pr>fine*4.){t-=pr*(1.-caso*.3);pr=0.;dentro=ceil(mn/fine/2.)+2.;t+=fine*2.*caso;continue;}
+    vec3 v=correnteN(p,c),P=(p-uCentro)/uLam*fitto,q1=P-v*(ph-.5),q2=P-v*(ph2-.5)+.43;float n=clamp((mix(rumore(q1),rumore(q2),w)-.5)*st+.5,0.,1.),q=quanta(b,n);dv=q>uEst*1e-3?fine:fine*mix(2.,5.,smoothstep(.0,.35,1.-log2(b/.012+1e-5)*.25));dv=max(dv,fine*(1.+t/max(uLam,1.)*.0));
+    if(q>uEst*1e-3){vec2 l=luceN(uLuceN,p);float so=0.,sc=0.;
+     // luce del sole attraverso i lobi vicini, a passi che si allungano; poi uno sguardo verso l'alto per la luce del cielo
+     vec3 A=asse(p);vec2 sposta=c-vec2(length(A.xy),A.z);float x=.006+.006*caso,dx=.016;for(float k=0.;k<uPassiL+.5;k++){bool alto=k>uPassiL-.5;vec3 D_=alto?vec3(0.,1.,0.):uSole;float h=alto?.035:x;vec3 p2=p+D_*h*uLam,A2=asse(p2);vec2 c2=vec2(length(A2.xy),A2.z)+sposta;vec4 s2=presa(c2);float b2=corpo(s2)+getti_(A2)*.3,n2=clamp((mix(grosso(q1+D_*h*fitto),grosso(q2+D_*h*fitto),w)-.5)*st+.5,0.,1.),qq=quanta(b2,n2);if(alto)sc=qq*.05*uLam;else{so+=qq*dx*uLam;x+=dx;dx*=1.9;}}
+     float vap=clamp(s.y*1.5/(s.x*.9+s.y*1.5+1e-4),0.,1.)*uTerra;if(uAcquaN>.5)vap=1.;vec3 al=mix(uPolvereC*al0,vec3(.9,.9,.895)*(uAcquaN>.5?.86:1.),vap);al=mix(al,vec3(.50,.235,.135),smoothstep(.015,.3,s.z)*uRosso*(1.-.55*vap));
+     if(uGetti.y>0.){l=max(l,vec2(.42,.5));so=so/(1.+so*.38);} // terra chiara del deserto: la luce rimbalza tra i granelli e arriva anche in profondità
+     vec3 sl=soleA(p),ci=cieloA(dot(su(p),uSole));float dir=exp(-so)*.72+exp(-so*.22)*.28,cav=.3+.7*exp(-sc*.6),riga=mix(.72,1.,smoothstep(.25,.7,n));
+     vec3 lc=al*(sl*l.r*(.02+.74*dir)*fase*riga+mix(vec3(dot(ci,vec3(.45,.4,.15)))*vec3(1.05,1.,.93),ci,mix(.35,.12,uCoppa)+.65*vap)*mix(1.,l.g,uGetti.y>0.?.72:1.)*cav*riga*.6+sl*(uGetti.y>0.?.045:.02)*(.3+l.g));
+     vec3 lv=uLume.xyz-p;float dl=length(lv);lc+=al*uLumeC*sq(uLume.w/max(dl,uLume.w))*mix(.5,.16,min(uStorto*2.,1.))*exp(-dl/(uLume.w*5.))*(.12+1.05*smoothstep(.25,.85,n))*cav;lc+=al*sl*max(uSole.y,0.)*.16*cav*riga*exp(-max(p.y,0.)/uLam*3.)*uCoppaT;
+     float K=pow(s.z,.55)*uTK*(1.32-.7*n*uRuvido-.62*smoothstep(.3,.75,n)*uStorto);lc+=calore(K)*smoothstep(700.,1500.,K)*mix(1.,.5,uStorto);float e=exp(-q*dv),f=T*(1.-e);C+=f*lc;zs+=f*t;za+=f;T*=e;dentro=6.;}
+    pr=0.;}
+   else if(dentro>0.){dv=fine*2.;dentro--;pr=0.;}else pr=dv;
    t+=dv;}}
  if(uWil.w>.002){vec3 oc=uCam-vec3(0.,uWil.x,0.);float b=dot(oc,d),c=dot(oc,oc)-uWil.y*uWil.y,h=b*b-c;if(h>0.){h=sqrt(h);float t0=max(-b-h,0.),t1=min(-b+h,D),c2=dot(oc,oc)-uWil.z*uWil.z,h2=b*b-c2;float i0=t1,i1=t1;if(h2>0.){h2=sqrt(h2);i0=clamp(-b-h2,t0,max(t1,t0));i1=clamp(-b+h2,t0,max(t1,t0));}else{i0=i1=mix(t0,t1,.5);}
   vec4 F=guscio(d,t0,i0,caso),B=guscio(d,i1,t1,caso);C=F.rgb+F.a*(C+T*B.rgb);if(za<.02){float f=1.-F.a*B.a;zs+=f*mix(t0,t1,.3);za+=f;}T*=F.a*B.a;}}
  zs=za>0.?zs/za:min(D,1e7);
  for(int i=0;i<4;i++){float t;vec4 g=strato(uStrati[i],d,D,t);if(g.a>.001){if(za>.02&&t>zs){C+=T*g.a*g.rgb;}else C=mix(C,g.rgb,g.a);T*=1.-g.a;if(za<.02){zs=t;}}}
+ if(uPassiP>.5&&uPolverone.w>0.){float zp;vec4 F=polvere(d,D,caso,zp);if(F.a<.999){if(za>.02&&zs<zp)C+=T*F.rgb;else C=F.rgb+F.a*C;float f=1.-F.a;zs=za>.02?mix(zs,zp,f*(zs<zp?T:1.)):zp;za=max(za,f);T*=F.a;}}
  if(uCumuli.z>0.){vec2 f=fetta(d,D);if(f.y>f.x){float m=clamp(length(uCam.xz-uVento.xy),f.x,f.y);vec4 F=cumuli(d,f.x,m,caso);C=F.rgb+F.a*C;float T0=T*F.a;if(T>.02){vec4 B=cumuli(d,m,f.y,caso);C+=T0*B.rgb;T0*=B.a;}if(za<.02)zs=F.a<.9?mix(f.x,m,.5):zs;T=T0;}}if(T<.012)T=0.;o=vec4(C,T);oD=vec4(zs,0.,0.,1.);}`;
 
 // Luce dentro la nube: quanto sole (r) e quanto cielo (g) arrivano in ogni punto. Cilindro a fette d'angolo, affiancate in una tessitura.

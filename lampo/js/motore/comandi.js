@@ -1,4 +1,4 @@
-// Sala Zero, motore 1.6.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
+// Sala Zero, motore 1.7.0. Copia generata: si modifica in motore/ e si rilancia incorpora_motore.mjs
 // Pulsante che nasconde tutti i comandi e li riporta, per lasciare lo schermo alla simulazione. Tasto N.
 // dove: selettore dei contenitori in cui mettere il pulsante; nascondi: selettore di ciò che sparisce.
 // attivo(): vero quando c'è una simulazione da guardare; quando diventa falso (menu, esito) i comandi tornano da soli.

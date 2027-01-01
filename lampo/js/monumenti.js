@@ -37,6 +37,18 @@ function liberta() { // 46 m dai piedi alla fiaccola. x verso l'alto, y verso ch
   tirante(f, [28.6, 0, 3.0], [34.5, 0.3, 4.9], 1.25, c); tirante(f, [34.2, 0.3, 4.8], [41, 0.4, 5.3], 0.85, c); f.corpo([[40.6, 0.4, 0.4], [41.6, 1.5, 1.5], [42.3, 1.5, 1.5], [42.3, 0.8, 0.8], [43.2, 0.9, 0.9], [44.6, 0.75, 0.75], [46, 0.03, 0.03]], oro, 14, [0, 0.4, 5.3], x => x > 42.2 ? oro : c);
   tirante(f, [28, 0.4, -3.1], [22.5, 2.3, -4.1], 1.15, c); f.scatola([20.5, 1.4, -5.1], [27.6, 3.9, -4.5], c); tirante(f, [22.5, 2.3, -4.1], [22.2, 3.9, -3.6], 0.8, c); f.grana = 40; return f;
 }
+// La cupola della sala delle esposizioni di Hiroshima: lamiera di rame prima, costole nude dopo. x verso l'alto
+function cupola(rotta) {
+  const f = new Forma(), rame = [0.14, 0.20, 0.16, 0.3], ferro = [0.075, 0.06, 0.05, 0.2], muro = [0.30, 0.27, 0.23, 0], r = 5.6, P = (k, a) => { const e = k * PI / 2; return [20.4 + 5 * sin(e), r * cos(e) * cos(a), r * cos(e) * sin(a)]; };
+  f.corpo([[15.5, 6.2, 6.2], [17, 6.2, 6.2], [17.05, 5.7, 5.7], [20.2, 5.7, 5.7], [20.25, 6, 6], [20.6, 6, 6]], muro, 24);
+  if (!rotta) { f.corpo([0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 0.995].map(k => { const q = P(k, 0); return [q[0], q[1], q[1]]; }), rame, 28); f.corpo([[25.2, 0.7, 0.7], [26.4, 0.7, 0.7], [27.2, 0.05, 0.05]], rame, 10); }
+  else { for (let i = 0; i < 16; i++) for (let j = 0; j < 7; j++) tirante(f, P(j / 7, i * PI / 8), P((j + 1) / 7, i * PI / 8), 0.24, ferro); for (const k of [0.16, 0.34, 0.52, 0.7, 0.86]) for (let i = 0; i < 24; i++) if (caso1(i + k * 90) > 0.14) tirante(f, P(k, i * PI / 12), P(k, (i + 1) * PI / 12), 0.17, ferro); }
+  f.grana = 14; return f;
+}
+FORME.cupola = () => cupola(false); FORME['cupola-rovina'] = () => cupola(true);
+export function monumenti1945(S, t, altezza, nello, sito) {
+  if (sito.file !== 'hiroshima') return []; const x = (132.45365 - sito.lon) * 111320 * cos(sito.lat * PI / 180), z = -(34.39548 - sito.lat) * 110900, q = [x - 0.0251 * z, z + 0.0251 * x], giu = t > 0 && t > S.fronte.arrivo(hypot(...q, S.z)) + 0.15; return [{ k: giu ? 'cupola-rovina' : 'cupola', p: nello(q, altezza(...q)), f: [0, 1, 0], u: [0, 0, 1] }];
+}
 for (const P of PONTI) FORME['ponte-' + P.id] = () => ponte(P); FORME.liberta = liberta;
 const POSTI = PONTI.map(P => { const A = qui(...P.a), B = qui(...P.b), l = hypot(B[0] - A[0], B[1] - A[1]); return { k: 'ponte-' + P.id, q: [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], f: [(B[0] - A[0]) / l, 0, (B[1] - A[1]) / l], u: [0, 1, 0], cade: 260 }; });
 POSTI.push({ k: 'liberta', q: [-5894, 9308], f: [0, 1, 0], u: [sin(2.55), 0, -cos(2.55)], alto: 47, cade: 120 });
