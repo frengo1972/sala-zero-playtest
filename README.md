@@ -329,6 +329,12 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
 
+### Lampo 2.4.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.4.0) del 2 gennaio 2027, origine `9463e977383e2bbc2eacb99a1cb0cac11a56c094`, commit `cab757b8b27b1f9313919755342202e4efd5ae72`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53220438615) riuscita. Albero del gioco `073602ef9a7527959b94a11830f2c8e66c9b24ff`. Nuovo pulsante Foto: 21 foto reali in una finestra che si sposta e si ridimensiona; scegliendone una la simulazione va in pausa con caso, potenza, quota, istante e inquadratura corrispondenti. Salvataggi precedenti validi.
+
+**Esito positivo** in Chromium con WebGL 2 software. Tutte le 21 scene guardate accanto alla foto a 1280×720. A 390×844, 360×640, 844×390 e 1280×760: istante e potenza giusti, scena ferma in pausa, finestra trascinata e ridimensionata, tasto N, ripartenza, aree di almeno 44 px, nessun errore. Nella pagina pubblicata, a 390×844 e 1280×720: foto caricata, scena in posizione, fonte in una nuova scheda, nessun errore. Da provare: telefoni veri, Safari, Firefox. Limiti: istanti quasi tutti stimati, Romeo simulato sulla scena di Bravo, foto della Zar solo come collegamento perché i diritti non sono chiari.
+
 ### Lampo 2.3.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.3.0) del 1 gennaio 2027, origine `cab937fc2cdd8a58c2f00f7279a7a40fac010b32`, commit `74c4c5f7b4ec06c773017d11beaf22e90685d2cc`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53212898247) riuscita. Albero del gioco `61ec99b98b431a9823434bd77cba5bb11b3add36`. Nuovo pulsante Mappa: punto qualsiasi, potenza e quota, anelli di onda d'urto, calore, radiazione, palla di fuoco e cratere su OpenStreetMap. Preferenze della 2.2.0 ancora valide.
