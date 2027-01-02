@@ -329,6 +329,12 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
 
+### Lampo 2.5.0
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.5.0) del 2 gennaio 2027, origine `161a7de63f552b6802017d9d219ad04a764949c9`, commit `823a5954a3b5ef4817c1cd75d16287863ed69f6e`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53228260563) riuscita. Albero del gioco `42a6d71ce11e19aeeac25c16f64413cd60baa9cd`. Nubi con ombre, forma e grana più vicine alle foto, moto dei lobi continuo; tolte le righe orizzontali dal fumo del missile e il tremolio dal mare. Salvataggi precedenti validi.
+
+**Esito positivo** in Chromium. Nagasaki, Koyagi-jima e Kure confrontate con le foto; Hiroshima, New York, Bravo, Romeo, Baker, Sedan, Zar e lancio del missile riguardati. Prove delle foto a 390×844, 360×640, 844×390 e 1280×760 e dei comandi nascosti su tre formati: nessun errore. Nella pagina pubblicata, a 390×844 e 1280×720: scena in posizione, fonte in una nuova scheda, nessun errore. Su una NVIDIA RTX 2000 Ada portatile a 1920×1080, profilo Alto, con una versione di poco precedente: da 32 a 62 fotogrammi al secondo su cinque scene, in linea con la 2.4.0; la più pesante resta l'accensione del missile. Limiti: la testa di Nagasaki è guidata dalle foto, non calcolata; a Koyagi-jima la ripresa è più lontana di quella vera e manca il velo di nebbia. Da provare: telefoni veri, Safari, Firefox, audio.
+
 ### Lampo 2.4.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.4.0) del 2 gennaio 2027, origine `9463e977383e2bbc2eacb99a1cb0cac11a56c094`, commit `cab757b8b27b1f9313919755342202e4efd5ae72`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53220438615) riuscita. Albero del gioco `073602ef9a7527959b94a11830f2c8e66c9b24ff`. Nuovo pulsante Foto: 21 foto reali in una finestra che si sposta e si ridimensiona; scegliendone una la simulazione va in pausa con caso, potenza, quota, istante e inquadratura corrispondenti. Salvataggi precedenti validi.
