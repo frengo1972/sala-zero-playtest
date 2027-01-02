@@ -6,9 +6,9 @@ import { GLSL_MATERIALI } from './motore/materiali.js';
 export const COMUNE = `
 const float PI=3.14159265,RT=6.371e6;
 uniform vec3 uCam,uSole;uniform float uTempo,uNotte;uniform vec4 uLume;uniform vec3 uLumeC;
-uniform sampler2D uTras,uCielo;uniform highp sampler3D uRum;uniform vec3 uSh[4];
+uniform sampler2D uTras,uCielo;uniform highp sampler3D uRum;uniform vec3 uSh[4];uniform float uAng,uOnda; // angolo di un punto dello schermo, orologio delle onde (tempo guardato: non corre quando la sequenza accelera)
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-vec3 r3(vec3 p){return textureLod(uRum,p,0.).rgb;}
+vec3 r3(vec3 p){return textureLod(uRum,p,0.).rgb;}vec3 rL(vec3 p,float l){return textureLod(uRum,p,l).rgb;}
 float sq(float x){return x*x;}
 // quota sul livello zero, stabile anche con numeri a 32 bit
 float quota(vec3 p){float a=dot(p,p)+2.*RT*p.y;return a/(sqrt(RT*RT+a)+RT);}
@@ -127,13 +127,17 @@ float codR(float d){float v=codD(d);return v+(hash(gl_FragCoord.xy)-.5)*exp2(flo
 // Roccia messa a nudo: strati di colore diverso alle diverse profondità
 vec3 strati(float z,float n){float k=z/uTinta.w*7.+n*1.2;vec3 a=uPolvereC;return a*mix(vec3(.62,.5,.42),vec3(1.12,1.08,1.),smoothstep(.2,.8,hr(k)))*mix(1.,.78,smoothstep(.55,.9,hr(k*3.7+4.)));}
 // la superficie vista da sotto: fuori dalla finestra di Snell riflette il blu del fondo
-vec4 daSotto(vec3 P,vec2 q,vec3 V,float D){float T=uTempo;vec2 w=q*.03;vec3 a=r3(vec3(w+T*vec2(.03,.018),T*.02))-.5,b=r3(vec3(w*3.3-T*vec2(.05,-.06),.4+T*.05))-.5;vec3 N=normalize(vec3(a.x*.5+b.x*.35,-1.,a.y*.5+b.y*.35));float c=max(dot(N,V),0.),s=1.33*sqrt(1.-c*c),k=smoothstep(1.06,.9,s);vec3 R=refract(-V,N,1.33);vec3 ce=s<1.?cielo(normalize(vec3(R.x,abs(R.y)+.02,R.z)))*1.5+SOLE0*pow(max(dot(normalize(R),uSole),0.),60.)*2.5:vec3(0.);return vec4(mix(vec3(.004,.035,.055),ce,k),1.);}
-uniform vec2 uChiazza; // macchia bianca: sotto il fronte la superficie si polverizza in spruzzi
-vec4 mare(vec3 P,vec2 q,vec3 V,float D,float h,vec4 pr){if(uSotto>.5)return daSotto(P,q,V,D);vec3 U=su(P);float f=exp(-D/2600.),f2=exp(-D/2.2e4);vec2 w=q*.011;float T=uTempo;
- vec3 n1=(r3(vec3(w+T*vec2(.012,.007),T*.01))+r3(vec3(w.yx*vec2(1.7,-1.6)+.3,T*.013))-1.)*.7,n2=(r3(vec3(w*3.7-T*vec2(.02,-.03),.4+T*.02))+r3(vec3(w.yx*vec2(-7.9,8.3)+T*.04,.1))-1.)*.7,n3=r3(vec3(q*.0012,T*.004))-.5,n4=r3(vec3(q*.00013,.3))-.5;
+vec4 daSotto(vec3 P,vec2 q,vec3 V,float D){float T=uOnda;vec2 w=q*.03;vec3 a=r3(vec3(w+T*vec2(.03,.018),T*.02))-.5,b=r3(vec3(w*3.3-T*vec2(.05,-.06),.4+T*.05))-.5;vec3 N=normalize(vec3(a.x*.5+b.x*.35,-1.,a.y*.5+b.y*.35));float c=max(dot(N,V),0.),s=1.33*sqrt(1.-c*c),k=smoothstep(1.06,.9,s);vec3 R=refract(-V,N,1.33);vec3 ce=s<1.?cielo(normalize(vec3(R.x,abs(R.y)+.02,R.z)))*1.5+SOLE0*pow(max(dot(normalize(R),uSole),0.),60.)*2.5:vec3(0.);return vec4(mix(vec3(.004,.035,.055),ce,k),1.);}
+uniform float uPassiO;uniform vec2 uChiazza; // macchia bianca: sotto il fronte la superficie si polverizza in spruzzi
+vec4 mare(vec3 P,vec2 q,vec3 V,float D,float h,vec4 pr){if(uSotto>.5)return daSotto(P,q,V,D);vec3 U=su(P);float f=exp(-D/2600.),f2=exp(-D/2.2e4);float T=uOnda;
+ // ogni punto dello schermo copre un tratto di mare molto più lungo che largo: si media su quel tratto, e le onde più piccole diventano ruvidità. Senza, il mare lontano sfarfalla.
+ float fx=D*uAng,fy=min(fx/max(dot(V,su(P)),.004),4000.),Nt=D>6e4?1.:clamp(ceil(fy/4.),1.,floor(uPassiO)),fp=max(fx,fy/Nt*.3);vec2 Vh=normalize(V.xz+1e-5),q0=q;vec3 n1=vec3(0.),n2=vec3(0.);float L1=max(log2(fp*.011*1.4*64.),0.),L2=max(log2(fp*.011*6.*64.),0.);
+ for(float i=.5;i<Nt;i++){vec2 w=mat2(.91,.41,-.41,.91)*(q0+Vh*fy*(i/Nt-.5))*.011;if(L1<5.)n1+=(rL(vec3(w+T*vec2(.012,.007),T*.01),L1)+rL(vec3(mat2(.97,1.31,-1.31,.97)*w+.3,T*.013),L1)-1.)*.7/Nt;if(L2<4.6)n2+=(rL(vec3(w*3.7-T*vec2(.02,-.03),.4+T*.02),L2)+rL(vec3(mat2(-5.1,6.3,-6.3,-5.1)*w+T*.04,.1),L2)-1.)*.7/Nt;}
+ float perso=smoothstep(.6,40.,fy);
+ vec3 n3=rL(vec3(q*.0012,T*.004),max(log2(fp*.0012*64.),0.))-.5,n4=(r3(vec3(q*.00013,.3))-.5)*smoothstep(2.2e5,5e4,D);
  float e=max(4.,D*.0016),dr=(profilo(length(q)+e).x-profilo(max(length(q)-e,0.)).x)/(2.*e);vec2 u=length(q)>1.?q/length(q):vec2(0.);float RC=uCrat.y/26.;vec2 gm=vec2(0.);if(uCrat.z>.5&&pr.w>.003){float eg=max(RC*.012,D*.0016),g0=mosso(q,pr.w);gm=vec2(mosso(q+vec2(eg,0.),pr.w)-g0,mosso(q+vec2(0.,eg),pr.w)-g0)/eg;}
- float am=mix(.07,.3,f);vec3 N=normalize(U*1.+vec3((n1.x*.6+n2.x*.5)*am+n3.x*.08*f2,0.,(n1.y*.6+n2.y*.5)*am+n3.y*.08*f2)-vec3(u.x*dr+gm.x,0.,u.y*dr+gm.y));
- float rug=mix(.2,.05,f);vec3 R=reflect(-V,N);R.y=abs(R.y)+.01;float F=.02+.98*pow(1.-max(dot(N,V),0.),5.);F=mix(F,F*.6,1.-f);float ms=dot(U,uSole);vec3 sl=soleA(P),ci=cieloA(ms);
+ float am=mix(.07,.3,f);vec3 N=normalize(U*1.+vec3((n1.x*.6+n2.x*.5)*am+n3.x*.08*f2,0.,(n1.y*.6+n2.y*.5)*am+n3.y*.08*f2)+vec3(Vh.x,0.,Vh.y)*am*.3*perso-vec3(u.x*dr+gm.x,0.,u.y*dr+gm.y));
+ float rug=sqrt(sq(mix(.2,.05,f))+sq(am*.5*perso));vec3 R=reflect(-V,N);R.y=abs(R.y)+.01;float F=.02+.98*pow(1.-max(dot(N,V),0.),5.);F=mix(F,F*.6,1.-f);float ms=dot(U,uSole);vec3 sl=soleA(P),ci=cieloA(ms);
  vec3 fondo=mix(vec3(.004,.022,.036),vec3(.019,.029,.026),min(uAsfalto*1.5,1.))*(1.+n4.x*.5);fondo=mix(fondo,vec3(.02,.13,.14),clamp(dr*dr*.8+smoothstep(0.,uCrat.y*.02,h)*.4,0.,.75));
  vec3 c=fondo*(ci*1.5+sl*max(ms,0.)*.7+lume(P,U,.3)*.5);vec3 rifl=mix(cielo(normalize(R)),ci*.9,smoothstep(3e5,2e6,length(P)));c+=rifl*F;vec3 H=normalize(V+uSole);float c2=max(dot(N,H),.05);
  c+=sl*exp(-(1./(c2*c2)-1.)/(rug*rug))/(4.*PI*rug*rug)*F*2.2*step(0.,ms);
@@ -236,13 +240,17 @@ void main(){vec2 q=uOmbraC.xy+(vUv-.5)*uOmbraC.z;vec3 l=normalize(vec3(uSole.x,m
 
 // ---- volumi: la nube calcolata in fluido.js, il guscio di condensa dietro l'onda d'urto
 export const VOLUME_F = COMUNE + GLSL_CAMPO + `in vec2 vUv;layout(location=0) out vec4 o;layout(location=1) out vec4 oD;uniform mat4 uInv;uniform sampler2D uScena;uniform float uPassi,uGiro;
-uniform float uTK,uRosso,uRuvido,uTerra,uDuro,uAcquaN,uCoppaT;uniform vec3 uPolvereC;uniform vec4 uWil; // centro y, raggio esterno, raggio interno, forza
+uniform float uBianca,uTK,uRosso,uRuvido,uTerra,uDuro,uAcquaN,uCoppaT;uniform vec3 uPolvereC;uniform vec4 uWil; // centro y, raggio esterno, raggio interno, forza
 uniform sampler2D uLuceN;
 uniform highp sampler3D uRumN;uniform float uPassiL;
-float rumore(vec3 p){return textureLod(uRumN,p*.47,0.).r*.52+textureLod(uRumN,p*1.37+.37,0.).r*.27+textureLod(uRumN,p*4.9+.11,0.).r*.14+textureLod(uRumN,p*17.+.7,0.).g*.07;}
-float grosso(vec3 p){return textureLod(uRumN,p*.47,0.).r*.57+textureLod(uRumN,p*1.37+.37,0.).r*.31+.06;}
+// Lobi a cavolfiore su quattro grandezze, ognuna ruotata rispetto all'altra; la grana più fitta di un punto dello schermo si legge già sfocata.
+const mat3 G1=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6),G2=mat3(.72,-.42,.55,.66,.65,-.37,-.2,.63,.75);float gLod=0.;
+float gFine=0.;float rumore(vec3 p){float f=max(gLod+3.5,0.),a=textureLod(uRumN,G2*p*3.7+.11,max(gLod+1.9,0.)).r,b=f>4.5?.5:textureLod(uRumN,G1*p.yzx*11.+.7,f).r;gFine=a*.55+b*.45;return textureLod(uRumN,p*.47,0.).r*.34+textureLod(uRumN,G1*p*1.25+.37,max(gLod+.3,0.)).r*.31+a*.22+b*.13;}
+float grosso(vec3 p){return textureLod(uRumN,p*.47,0.).r*.38+textureLod(uRumN,G1*p*1.25+.37,1.).r*.40+.11;}
+// due generazioni di lobi: una cresce mentre l'altra rientra. Restano sempre rotondi, non si dissolvono l'una nell'altra.
+float nascono(float a,float b,float w){a-=w*.34;b-=(1.-w)*.34;float h=clamp(.5+.5*(a-b)/.1,0.,1.);return mix(b,a,h)+h*(1.-h)*.05+.07;}
 // quanto è opaca: il rumore sposta la superficie in dentro e in fuori; il bordo resta stretto, come nei lobi veri
-float quanta(float b,float n){return smoothstep(.0,.55,log2(b/.012+1e-5)*.8-5.2*(1.-n)*uRuvido)*uEst*uDuro*(.25+.75*min(1.,b*3.));}
+float quanta(float b,float n){return smoothstep(.0,.34,log2(b/.012+1e-5)*.8-(5.2+1.1*uBianca)*(1.-n)*uRuvido)*uEst*uDuro*(.25+.75*min(1.,b*3.));}
 vec4 guscio(vec3 d,float a,float b,float caso){ // vapore d'acqua che condensa per pochi istanti nella depressione dietro il fronte
  vec3 S=vec3(0.);float T=1.;if(b<=a)return vec4(S,1.);float dt=(b-a)/9.;for(int i=0;i<9;i++){vec3 p=uCam+d*(a+(float(i)+caso)*dt);float z=quota(p);if(z<0.)continue;vec3 e=p-vec3(0.,uWil.x,0.);float r=length(e),x=(r-uWil.z)/(uWil.y-uWil.z);
   float st=r3(vec3(z/uWil.y*2.3+.1,.3,.6)).b,n=r3(e/uWil.y*.9).b*.6+r3(e/uWil.y*3.1+.3).r*.4;float k=smoothstep(0.,.3,x)*smoothstep(1.,.75,x)*smoothstep(.34,.7,n*.95+st*.22)*uWil.w*smoothstep(uWil.y*.8,uWil.y*.42,z+uWil.y*.06*n)/(uWil.y-uWil.z)*mix(1.6,5.,smoothstep(.35,.7,n));
@@ -280,18 +288,18 @@ vec4 polvere(vec3 d,float D,float caso,out float zd){vec3 S=vec3(0.);float T=1.,
 void main(){vec4 a=uInv*vec4(vUv*2.-1.,1.,1.);vec3 d=normalize(a.xyz);float D=decD(textureLod(uScena,vUv,0.).a);
  float caso=fract(52.9829189*fract(dot(gl_FragCoord.xy+uGiro*5.588238,vec2(.06711056,.00583715)))),mu=dot(d,uSole),fase=.72+.45*mu*mu+1.5*pow(max(mu,0.),12.);
  vec3 C=vec3(0.);float T=1.,zs=0.,za=0.;vec2 J=uNubeSi>.5?cilindro(uCam,d):vec2(1.,-1.);J=vec2(max(J.x,0.),min(J.y,D));
- if(J.y>J.x){float L=J.y-J.x,mn=max(min(L/uPassi,uBox.x*.05),L/110.),t=J.x+mn*caso,ph=fract(uFase),ph2=fract(ph+.5),w=abs(ph*2.-1.),st=1.+.5*(1.-abs(w*2.-1.)),dentro=0.,pr=0.;
+ if(J.y>J.x){float L=J.y-J.x,mn=max(min(L/uPassi,uBox.x*.05),L/110.),t=J.x+mn*caso,ph=fract(uFase),ph2=fract(ph+.5),w=abs(ph*2.-1.),dentro=0.,pr=0.;
   float fitto=uGetti.y>0.?mix(2.1,1.,smoothstep(20.,70.,uGetti.y)):1.;vec3 al0=(1.+.28)*mix(vec3(.58,.47,.36),vec3(1.),uTerra);
-  for(int i=0;i<230;i++){if(t>=J.y||T<.012)break;vec3 p=uCam+d*t;float fine=max(uLam*.0085,t*.0009),dv=mn;vec2 c;vec4 s=campo2(p,c);float b=corpo(s);
+  for(int i=0;i<230;i++){if(t>=J.y||T<.012)break;vec3 p=uCam+d*t;float fine=max(uLam*.0078,t*.0011),dv=mn;vec2 c;vec4 s=campo2(p,c);float b=corpo(s);
    if(b>=.006){
     if(pr>fine*4.){t-=pr*(1.-caso*.3);pr=0.;dentro=ceil(mn/fine/2.)+2.;t+=fine*2.*caso;continue;}
-    vec3 v=correnteN(p,c),P=(p-uCentro)/uLam*fitto,q1=P-v*(ph-.5),q2=P-v*(ph2-.5)+.43;float n=clamp((mix(rumore(q1),rumore(q2),w)-.5)*st+.5,0.,1.),q=quanta(b,n);dv=q>uEst*1e-3?fine:fine*mix(2.,5.,smoothstep(.0,.35,1.-log2(b/.012+1e-5)*.25));dv=max(dv,fine*(1.+t/max(uLam,1.)*.0));
-    if(q>uEst*1e-3){vec2 l=luceN(uLuceN,p);float so=0.,sc=0.;
+    vec3 P=(p-uCentro)/uLam*fitto,q1=P-correnteN(p,c,ph-.5),q2=P-correnteN(p,c,ph2-.5)+.43;gLod=log2(t*uAng/uLam*fitto*float(textureSize(uRumN,0).x));float n1_=rumore(q1),g1_=gFine,n2_=rumore(q2);gFine=mix(gFine,g1_,smoothstep(-.06,.06,n1_-w*.34-n2_+(1.-w)*.34));float n=clamp(nascono(n1_,n2_,w),0.,1.),q=quanta(b,n);dv=q>uEst*1e-3?fine:fine*mix(2.,5.,smoothstep(.0,.35,1.-log2(b/.012+1e-5)*.25));dv=max(dv,fine*(1.+t/max(uLam,1.)*.0));
+    if(q>uEst*1e-3){vec2 l=luceN(uLuceN,p,c);float so=0.,sc=0.;
      // luce del sole attraverso i lobi vicini, a passi che si allungano; poi uno sguardo verso l'alto per la luce del cielo
-     vec3 A=asse(p);vec2 sposta=c-vec2(length(A.xy),A.z);float x=.006+.006*caso,dx=.016;for(float k=0.;k<uPassiL+.5;k++){bool alto=k>uPassiL-.5;vec3 D_=alto?vec3(0.,1.,0.):uSole;float h=alto?.035:x;vec3 p2=p+D_*h*uLam,A2=asse(p2);vec2 c2=vec2(length(A2.xy),A2.z)+sposta;vec4 s2=presa(c2);float b2=corpo(s2)+getti_(A2)*.3,n2=clamp((mix(grosso(q1+D_*h*fitto),grosso(q2+D_*h*fitto),w)-.5)*st+.5,0.,1.),qq=quanta(b2,n2);if(alto)sc=qq*.05*uLam;else{so+=qq*dx*uLam;x+=dx;dx*=1.9;}}
-     float vap=clamp(s.y*1.5/(s.x*.9+s.y*1.5+1e-4),0.,1.)*uTerra;if(uAcquaN>.5)vap=1.;vec3 al=mix(uPolvereC*al0,vec3(.9,.9,.895)*(uAcquaN>.5?.86:1.),vap);al=mix(al,vec3(.50,.235,.135),smoothstep(.015,.3,s.z)*uRosso*(1.-.55*vap));
+     vec3 A=asse(p);vec2 sposta=c-vec2(length(A.xy),A.z);float x=.006+.006*caso,dx=.016;for(float k=0.;k<uPassiL+.5;k++){bool alto=k>uPassiL-.5;vec3 D_=alto?vec3(0.,1.,0.):uSole;float h=alto?.035:x;vec3 p2=p+D_*h*uLam,A2=asse(p2);vec2 c2=vec2(length(A2.xy),A2.z)+sposta;vec4 s2=sagoma(c2);float b2=corpo(s2)+getti_(A2)*.3,n2=clamp(nascono(grosso(q1+D_*h*fitto),grosso(q2+D_*h*fitto),w),0.,1.),qq=quanta(b2,n2);if(alto)sc=qq*.05*uLam;else{so+=qq*dx*uLam;x+=dx;dx*=1.9;}}
+     float vap=clamp(s.y*1.5/(s.x*.9+s.y*1.5+1e-4),0.,1.)*uTerra;if(uAcquaN>.5)vap=1.;vap=max(vap,uBianca*smoothstep(.34,.72,(c.y+(n-.5)*uLam*.12)/uCentro.y));vec3 al=mix(uPolvereC*al0,vec3(.9,.9,.895)*(uAcquaN>.5?.86:1.),vap);al=mix(al,vec3(.50,.235,.135),smoothstep(.015,.3,s.z)*uRosso*(1.-.55*vap));
      if(uGetti.y>0.){l=max(l,vec2(.42,.5));so=so/(1.+so*.38);} // terra chiara del deserto: la luce rimbalza tra i granelli e arriva anche in profondità
-     vec3 sl=soleA(p),ci=cieloA(dot(su(p),uSole));float dir=exp(-so)*.72+exp(-so*.22)*.28,cav=.3+.7*exp(-sc*.6),riga=mix(.72,1.,smoothstep(.25,.7,n));
+     vec3 sl=soleA(p),ci=cieloA(dot(su(p),uSole));float dir=mix(exp(-so)*.72+exp(-so*.22)*.28,exp(-so)*.66+exp(-so*.25)*.3+exp(-so*.05)*.2,uBianca),cav=.25+.75*exp(-sc*.7),riga=mix(mix(.5,.4,uBianca),mix(1.08,1.2,uBianca),smoothstep(.34,.76,n))*mix(1.,mix(.54,1.27,smoothstep(.3,.72,gFine)),.35+.65*uBianca);
      vec3 lc=al*(sl*l.r*(.02+.74*dir)*fase*riga+mix(vec3(dot(ci,vec3(.45,.4,.15)))*vec3(1.05,1.,.93),ci,mix(.35,.12,uCoppa)+.65*vap)*mix(1.,l.g,uGetti.y>0.?.72:1.)*cav*riga*.6+sl*(uGetti.y>0.?.045:.02)*(.3+l.g));
      vec3 lv=uLume.xyz-p;float dl=length(lv);lc+=al*uLumeC*sq(uLume.w/max(dl,uLume.w))*mix(.5,.16,min(uStorto*2.,1.))*exp(-dl/(uLume.w*5.))*(.12+1.05*smoothstep(.25,.85,n))*cav;lc+=al*sl*max(uSole.y,0.)*.16*cav*riga*exp(-max(p.y,0.)/uLam*3.)*uCoppaT;
      float K=pow(s.z,.55)*uTK*(1.32-.7*n*uRuvido-.62*smoothstep(.3,.75,n)*uStorto);lc+=calore(K)*smoothstep(700.,1500.,K)*mix(1.,.5,uStorto);float e=exp(-q*dv),f=T*(1.-e);C+=f*lc;zs+=f*t;za+=f;T*=e;dentro=6.;}
@@ -307,7 +315,7 @@ void main(){vec4 a=uInv*vec4(vUv*2.-1.,1.,1.);vec3 d=normalize(a.xyz);float D=de
 
 // Luce dentro la nube: quanto sole (r) e quanto cielo (g) arrivano in ogni punto. Cilindro a fette d'angolo, affiancate in una tessitura.
 export const LUCE_NUBE_F = COMUNE + GLSL_CAMPO + `in vec2 vUv;out vec4 o;
-float den(vec3 p){return corpo(campoL(p))*uEst;}
+float den(vec3 p){float b=corpo(campoL(p));return b*smoothstep(.03,.2,b)*uEst;} // solo dove il fumo si vede: l'alone rado attorno non deve fare ombra
 void main(){vec2 g=vUv*vec2(6.,4.);vec2 k=floor(g),f=fract(g);float an=(k.y*6.+k.x+.5)/24.*6.2831853;vec3 p=vec3(uVento.xy*spinta_(f.y*uBox.y),0.).xzy;p=vec3(cos(an)*f.x*uBox.x,f.y*uBox.y,sin(an)*f.x*uBox.x)+vec3(p.x,0.,p.z);
  vec3 l=normalize(vec3(uSole.x,max(uSole.y,.06),uSole.z));float m=uBox.z*.035,A=0.,x=m,d=m;for(int i=0;i<11;i++){A+=den(p+l*x)*d;d*=1.3;x+=d;}
  float B=0.;x=m*1.3;d=m*1.8;for(int i=0;i<4;i++){B+=(den(p+vec3(0.,x,0.))*2.+den(p+vec3(x,x*.35,0.))+den(p+vec3(-x,x*.35,0.))+den(p+vec3(0.,x*.35,x))+den(p+vec3(0.,x*.35,-x)))/6.*d;d*=1.9;x+=d;}

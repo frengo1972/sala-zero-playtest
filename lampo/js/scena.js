@@ -26,8 +26,8 @@ export function rumore3D(gl, n = 64) {
     for (let z = 0, i = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) { const X = x / c, Y = y / c, Z = z / c, a = X | 0, b = Y | 0, e = Z | 0, g = (u, v, w) => p[((e + w) % k) * k * k + ((b + v) % k) * k + (a + u) % k], f = t(X - a), h = t(Y - b), j = t(Z - e); o[i] = L(L(L(g(0, 0, 0), g(1, 0, 0), f), L(g(0, 1, 0), g(1, 1, 0), f), h), L(L(g(0, 0, 1), g(1, 0, 1), f), L(g(0, 1, 1), g(1, 1, 1), f), h), j); } return o; };
   const A = cellule(4), B = cellule(8), C = cellule(16), M = morbido(4), N = morbido(8), O = morbido(16), P = morbido(32);
   for (let i = 0; i < n ** 3; i++) { d[i * 4] = 255 * Math.min(1, Math.max(0, (A[i] * 0.6 + B[i] * 0.28 + C[i] * 0.12 - 0.18) * 1.55)); d[i * 4 + 1] = 255 * Math.min(1, B[i] * 0.45 + C[i] * 0.3 + O[i] * 0.3); d[i * 4 + 2] = 255 * (M[i] * 0.45 + N[i] * 0.3 + O[i] * 0.16 + P[i] * 0.09); d[i * 4 + 3] = 255; }
-  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, t); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, n, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, d);
-  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT], [gl.TEXTURE_WRAP_R, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, t); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, n, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_3D);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT], [gl.TEXTURE_WRAP_R, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
   return t;
 }
 
@@ -51,7 +51,7 @@ const FINALE = `uniform float uVelo,uAbbaglio,uPell,uNitido;
 // curva ACES completa (adattamento di Stephen Hill): passa nello spazio AP1, così le luci forti scolorano verso il bianco come su pellicola
 vec3 acesPieno(vec3 c){c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*c;vec3 a=c*(c+.0245786)-.000090537,b=c*(.983729*c+.4329510)+.238081;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.);}
 // pellicole d'epoca: 1 bianco e nero, 2 i filtri rossi delle prove Castle, 3 diapositiva sbiadita
-vec3 pellicola(vec3 c){if(uPell<.5)return c;float l=dot(c,vec3(.35,.5,.15));if(uPell<1.5)return vec3(1.,.985,.95)*mix(.04,.97,smoothstep(-.02,1.1,l));l*=.9;if(uPell<2.5)return vec3(smoothstep(.0,.6,l)*.95+.05,smoothstep(.2,.84,l)*.94+.02,smoothstep(.34,.96,l)*.8+.02);return mix(vec3(l/.9),c,.82)*vec3(1.04,.97,.86)*.92+vec3(.06,.045,.03);}
+vec3 pellicola(vec3 c){if(uPell<.5)return c;float l=dot(c,vec3(.35,.5,.15));if(uPell<1.5)return vec3(1.,.985,.95)*mix(.03,.98,smoothstep(.02,.95,dot(c,vec3(.55,.42,.03))));l*=.9;if(uPell<2.5)return vec3(smoothstep(.0,.6,l)*.95+.05,smoothstep(.2,.84,l)*.94+.02,smoothstep(.34,.96,l)*.8+.02);return mix(vec3(l/.9),c,.82)*vec3(1.04,.97,.86)*.92+vec3(.06,.045,.03);}
 vec3 finale(vec3 c,vec2 uv){vec2 q=uv-.5;if(uNitido>0.){vec2 x=1./vec2(textureSize(uScena,0));const vec3 L=vec3(.3,.6,.1);float a=dot(scena(uv),L),b=dot(scena(uv+vec2(x.x,0.))+scena(uv-vec2(x.x,0.))+scena(uv+vec2(0.,x.y))+scena(uv-vec2(0.,x.y)),L)*.25;c*=clamp(1.+uNitido*(a-b)/(a+b+1e-4),.75,1.3);}c*=1.-dot(q,q)*.42;c=mix(c,vec3(.6),uVelo);
  float l=dot(c,vec3(.25,.65,.1));c=mix(vec3(l),c,1.2);c=pow(acesPieno(c*1.5),vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.3);c=pellicola(c);return mix(c,vec3(1.,.995,.97),uAbbaglio*(1.-dot(q,q)*.25));}`;
 

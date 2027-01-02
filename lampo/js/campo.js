@@ -3,12 +3,12 @@ import { bersaglio } from './motore/gl.js';
 
 export const GLSL_CAMPO = `
 uniform sampler2D uK0,uK1,uW0,uW1;uniform vec4 uG0,uG1,uVento; // raggio, altezza, velocità massima, secondi dal (al) fotogramma | spostamento del vento: x, z per quota di riferimento, esponente, quota
-uniform vec3 uBox;uniform vec3 uCentro;uniform vec4 uMoto;uniform vec3 uNasce;uniform float uCoppa,uNubeSi,uMix,uLam,uTc,uFase,uEst,uStorto;uniform vec4 uGonna,uGonna2;
+uniform vec3 uBox;uniform vec3 uCentro;uniform vec4 uMoto;uniform vec3 uNasce;uniform float uCoppa,uNubeSi,uMix,uLam,uTc,uFase,uEst,uStorto,uMossa;uniform vec4 uForma;uniform vec4 uGonna,uGonna2;
 // uBox: raggio, altezza, larghezza della nube | uMoto: velocità di salita del centro, tasso di crescita, quota dello scoppio | uNasce: quanto è grande la palla mentre cresce
 float spinta_(float z){return pow(clamp(z/uVento.w,0.,2.),uVento.z);}
 vec3 asse(vec3 p){float z=quota(p);vec2 q=p.xz-uVento.xy*spinta_(max(z,0.));return vec3(q,z);}
 vec2 merid(vec3 p,out vec3 a){a=asse(p);float r=length(a.xy),z=a.z;if(uNasce.x<1.){vec2 k=vec2(r,z-uNasce.y)/uNasce.x;if(length(k)<uNasce.z*1.3)return vec2(k.x,uNasce.y+k.y);}
- if(uStorto>0.){vec3 P=(p-uCentro)/uLam,w=r3(P*.46+.13)-.5,w2=r3(P*1.25+.5)-.5;float g0=uStorto*uLam,g=g0*min(1.,z/uLam*5.);vec3 w3=r3(P*.27+vec3(.7,.2,.4))-.5;r=abs(r+(w3.b*.30+w.b*.26+w2.r*.20)*mix(g,g0*(.2+r/uLam*1.1),uCoppa*(1.-min(1.,z/uLam*2.))));z+=(w3.g*.2+w.g*.20+w2.g*.16)*g;}return vec2(r,z);}
+ if(uStorto>0.){vec3 P=(p-uCentro)/uLam,w=r3(P*.46+.13)-.5,w2=r3(P*1.25+.5)-.5;float g0=uStorto*uLam*uMossa,g=g0*min(1.,z/uLam*5.);vec3 w3=r3(P*.27+vec3(.7,.2,.4))-.5;r=abs(r+(w3.b*.30+w.b*.26+w2.r*.12)*mix(g,g0*(.2+r/uLam*1.1),uCoppa*(1.-min(1.,z/uLam*2.))));z+=(w3.g*.2+w.g*.20+w2.g*.10)*g;}return vec2(r,z);}
 vec2 corr(vec2 c){vec2 a=textureLod(uW0,c/uG0.xy,0.).rg*uG0.z,b=textureLod(uW1,c/uG1.xy,0.).rg*uG1.z;return mix(a,b,uMix);}
 vec4 apri_(vec4 s){return vec4(s.x*s.x,s.y*s.y*1.25,s.z,s.w*s.w*4.);}
 vec4 presa(vec2 c){if(c.x>=uG1.x||c.y>=uG1.y||c.y<-uBox.y*.01)return vec4(0.);c.y=max(c.y,0.);vec2 v=corr(c);vec2 a=(c-v*uG0.w),b=(c+v*uG1.w);a.x=abs(a.x);b.x=abs(b.x);vec4 A=a.x<uG0.x&&a.y<uG0.y?apri_(textureLod(uK0,a/uG0.xy,0.)):vec4(0.);return mix(A,apri_(textureLod(uK1,b/uG1.xy,0.)),uMix);}
@@ -27,16 +27,23 @@ float getti_(vec3 a){if(uGetti.y<=0.)return 0.;float r=length(a.xy);if(r>uGetti.
  for(float j=-1.;j<2.;j++){m=max(m,getto_(a.xy,a.z,mod(floor(an*58.)+j,58.),58.,0.));m=max(m,getto_(a.xy,a.z,mod(floor(an*17.)+j,17.),17.,1.));}return m>0.?.012*exp2(pow(m,.75)*7.5):0.;}
 // finché volano le zolle la nube bassa larga non c'è ancora: la fanno loro ricadendo
 float presto_(vec2 c){return uGetti.y<=0.?1.:1.-smoothstep(1.15,1.9,c.x/uGetti.x+.25*c.y/uGetti.x*0.)*smoothstep(26.,13.,uGetti.y);}
-vec4 campo2(vec3 p,out vec2 c){vec3 a;c=merid(p,a);vec4 s=presa(c);if(uNasce.x<1.){float l=length(vec2(length(a.xy),a.z-uNasce.y))/uNasce.z/uNasce.x;s*=l<1.3?smoothstep(1.3,1.24,l):smoothstep(1.25,1.45,l*uNasce.x)*uNasce.x*uNasce.x*uNasce.x;}s*=presto_(c);if(uCoppa>.5&&c.y<uLam*.4&&c.x>uLam*.3){vec2 q=a.xy/uLam;float k=r3(vec3(q*.21,.3)).b*.7+r3(vec3(q*.83,.7)).b*.3;s*=mix(1.,smoothstep(.36,.62,k-.12*smoothstep(.5,1.,c.x/uBox.x))*1.15,smoothstep(.3,.75,c.x/uLam)*smoothstep(.4,.25,c.y/uLam));}s.y+=gonne(c)+corona_(a);s.x+=getti_(a);return s;}
+// sotto il cappello la nube si stringe fino al gambo: nelle foto di Nagasaki e Hiroshima l'anello si chiude in basso, non è un cono
+float sotto_(vec2 c){float R=uLam*.57,z=(c.y-uCentro.y)/R,w=smoothstep(.55,1.1,uCentro.y/R)*smoothstep(.0,.8,uStorto),L=R*uForma.x*mix(.36/uForma.x,1.35,smoothstep(-.62,.1,z));return mix(1.,smoothstep(L*1.22,L*.9,c.x),w*smoothstep(.25,.6,c.y/R));}
+// La testa quando smette di salire: si appiattisce contro l'aria più calda in alto e si allarga. uForma: larghezza, schiacciamento, quota della cima, distacco dal gambo
+vec2 forma_(vec2 c){float h=uForma.z-c.y,g=uLam*.62;if(h>g*1.6)return c;float k=smoothstep(g*1.5,g*.55,h);c.x/=mix(1.,uForma.x,k);c.y=uForma.z-h*mix(1.,uForma.y,smoothstep(g*1.6,g*.3,h));return c;}
+vec4 sagoma(vec2 c){if(uCoppa<.5)return presa(c);float y=c.y/uForma.z;return presa(forma_(c))*sotto_(c)*(1.-uForma.w*smoothstep(.17-.13*uForma.w,.27-.12*uForma.w,y)*smoothstep(.55+.07*uForma.w*uForma.w,.43+.1*uForma.w*uForma.w,y));}
+vec4 campo2(vec3 p,out vec2 c){vec3 a;c=merid(p,a);vec4 s=sagoma(c);if(uNasce.x<1.){float l=length(vec2(length(a.xy),a.z-uNasce.y))/uNasce.z/uNasce.x;s*=l<1.3?smoothstep(1.3,1.24,l):smoothstep(1.25,1.45,l*uNasce.x)*uNasce.x*uNasce.x*uNasce.x;}s*=presto_(c);if(uCoppa>.5&&c.y<uLam*.4&&c.x>uLam*.3){vec2 q=a.xy/uLam;float k=r3(vec3(q*.21,.3)).b*.7+r3(vec3(q*.83,.7)).b*.3;s*=mix(1.,smoothstep(.36,.62,k-.12*smoothstep(.5,1.,c.x/uBox.x))*1.15,smoothstep(.3,.75,c.x/uLam)*smoothstep(.4,.25,c.y/uLam));}s.y+=gonne(c)+corona_(a);s.x+=getti_(a);return s;}
 vec4 campo(vec3 p){vec2 c;return campo2(p,c);}
-vec4 campoL(vec3 p){vec3 a=asse(p);vec2 c=vec2(length(a.xy),a.z);if(uNasce.x<1.)c=vec2(0.,uNasce.y)+(c-vec2(0.,uNasce.y))/uNasce.x;vec4 s=presa(c);s*=presto_(c);s.y+=gonne(c)+corona_(a);s.x+=getti_(a)*.07;return s;}
+vec4 campoL(vec3 p){vec3 a=asse(p);vec2 c=vec2(length(a.xy),a.z);if(uNasce.x<1.)c=vec2(0.,uNasce.y)+(c-vec2(0.,uNasce.y))/uNasce.x;vec4 s=sagoma(c);s*=presto_(c);s.y+=gonne(c)+corona_(a);s.x+=getti_(a)*.07;return s;}
 float corpo(vec4 s){return s.x+s.y+s.z*.9+s.w*.12;}
 // corrente relativa alla nube, in lunghezze del rumore per ciclo
-vec3 correnteN(vec3 p,vec2 c){vec2 v=corr(c);vec3 a=asse(p);vec2 e=a.xy/max(length(a.xy),1.);vec3 P=p-uCentro;vec3 w=vec3(e.x*v.x,v.y-uMoto.x,e.y*v.x)-P*uMoto.y;return clamp(w*uTc/uLam,-.35,.35);}
+// quanto si è mossa in s cicli: a metà strada si rilegge la velocità, così i lobi girano con l'anello invece di tirare dritto
+vec3 correnteN(vec3 p,vec2 c,float s){vec3 a=asse(p);float r=max(length(a.xy),1.);vec2 e=a.xy/r,k=vec2(uMoto.y),o=c-vec2(0.,uCentro.y),v=corr(c)-vec2(0.,uMoto.x)-o*k;vec2 h=clamp(v*uTc*s*.5,-uLam*.16,uLam*.16);vec2 m=c-h;float g=m.x<0.?-1.:1.;v=corr(vec2(abs(m.x),max(m.y,0.)))*vec2(g,1.)-vec2(0.,uMoto.x)-(m-vec2(0.,uCentro.y))*k;vec2 d=clamp(v*uTc*s/uLam,-.4,.4);return vec3(e.x*d.x,d.y,e.y*d.x);}
 vec2 cilindro(vec3 o,vec3 d){ // cilindro che contiene la nube, piegato dal vento: si allarga quanto serve
  vec2 m=uVento.xy*.5*spinta_(uBox.y);float R=uBox.x+length(m);vec2 q=o.xz-m;float A=dot(d.xz,d.xz),B=dot(q,d.xz),C=dot(q,q)-R*R;float h=B*B-A*C;if(h<0.)return vec2(1.,-1.);h=sqrt(h);vec2 t=A>1e-9?vec2(-B-h,-B+h)/A:(C<0.?vec2(-1e9,1e9):vec2(1.,-1.));
  vec2 s=sfera(o,d,uBox.y);if(s.y<s.x)return vec2(1.,-1.);t.x=max(t.x,s.x);t.y=min(t.y,s.y);return vec2(max(t.x,0.),t.y);}
-vec2 luceN(sampler2D L,vec3 p){vec3 a=asse(p);float an=atan(a.y,a.x)/6.2831853;an=an<0.?an+1.:an;vec2 f=clamp(vec2(length(a.xy)/uBox.x,a.z/uBox.y),vec2(.012,.01),vec2(.988,.99));float k=an*24.-.5,i=floor(k),m=k-i;i=mod(i+24.,24.);float j=mod(i+1.,24.);
+// c: il punto prima della deformazione, così una gobba spinta in dentro resta superficie e non finisce nel buio dell'interno
+vec2 luceN(sampler2D L,vec3 p,vec2 c){vec3 a=asse(p);float an=atan(a.y,a.x)/6.2831853;an=an<0.?an+1.:an;vec2 f=clamp(c/uBox.xy,vec2(.012,.01),vec2(.988,.99));float k=an*24.-.5,i=floor(k),m=k-i;i=mod(i+24.,24.);float j=mod(i+1.,24.);
  vec2 g=vec2(6.,4.);return mix(textureLod(L,(vec2(mod(i,6.),floor(i/6.))+f)/g,0.).rg,textureLod(L,(vec2(mod(j,6.),floor(j/6.))+f)/g,0.).rg,m);}
 `;
 

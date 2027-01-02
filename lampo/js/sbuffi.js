@@ -6,9 +6,12 @@ const V = COMUNE + `layout(location=0) in vec4 aA;layout(location=1) in vec4 aB;
 // Ogni sbuffo è una sferetta di volume, non un disco: il raggio la attraversa a passi dentro un rumore fissato nello spazio,
 // uguale per gli sbuffi vicini. Così i vicini si saldano in un fumo solo, con lobi, solchi e ombre proprie.
 const F = COMUNE + `in vec2 vO;flat in vec4 vA,vB;out vec4 o;uniform sampler2D uScena;uniform highp sampler3D uRumN;uniform vec2 uRis;uniform float uSotto,uPassiS,uGiro;uniform vec3 uDx,uSu,uAv;
-float lobi(vec3 p,float l){float i=floor(l),f=l-i;vec3 a=p*exp2(-i-1.15);float x=textureLod(uRumN,a,0.).r*.58+textureLod(uRumN,a*2.9+.3,0.).r*.28+textureLod(uRumN,a*8.3+.6,0.).r*.14;if(f<.02)return x;a*=.5;float y=textureLod(uRumN,a,0.).r*.58+textureLod(uRumN,a*2.9+.3,0.).r*.28+textureLod(uRumN,a*8.3+.6,0.).r*.14;return mix(x,y,f);}
+// Il rumore è ruotato rispetto agli assi, altrimenti le sue file di celle si allineano alle righe dello schermo, e ogni grana più fitta di un punto si legge già sfocata.
+const mat3 GIRA=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6),GIRA2=mat3(.72,-.42,.55,.66,.65,-.37,-.2,.63,.75);float gLod=0.;
+float tre(vec3 a,float l){return textureLod(uRumN,a,max(l,0.)).r*.58+textureLod(uRumN,GIRA2*a*2.9+.3,max(l+1.54,0.)).r*.28+textureLod(uRumN,GIRA*a*8.3+.6,max(l+3.05,0.)).r*.14;}
+float lobi(vec3 p,float l){float i=floor(l),f=l-i;vec3 a=GIRA*p*exp2(-i-1.15);float m=gLod-i-1.15,x=tre(a,m);if(f<.02)return x;return mix(x,tre(a*.5,m-1.),f);}
 void main(){float R=vA.w,q=length(vO)*1.25;if(q>=1.)discard;float h=sqrt(1.-q*q),D=length(vA.xyz),S=decD(textureLod(uScena,gl_FragCoord.xy/uRis,0.).a),caso=fract(52.9829189*fract(dot(gl_FragCoord.xy+uGiro*5.588238,vec2(.06711056,.00583715))));
- vec3 C0=vA.xyz+(uDx*vO.x+uSu*vO.y)*R*1.25,av=normalize(C0),P0=vA.xyz+uCam,acc=vec3(0.);float T=1.,l=log2(R),dt=2.*h/uPassiS,gen=vB.z,zc=dot(C0,av);vec3 sl=soleA(P0),ci=cieloA(dot(su(P0),uSole));if(zc+h*R>S&&zc-h*R>S)discard;
+ vec3 C0=vA.xyz+(uDx*vO.x+uSu*vO.y)*R*1.25,av=normalize(C0),P0=vA.xyz+uCam,acc=vec3(0.);float T=1.;gLod=log2(D*uAng*float(textureSize(uRumN,0).x));float l=log2(R),dt=2.*h/uPassiS,gen=vB.z,zc=dot(C0,av);vec3 sl=soleA(P0),ci=cieloA(dot(su(P0),uSole));if(zc+h*R>S&&zc-h*R>S)discard;
  vec3 al=gen>3.5?vec3(.80,.73,.635):gen>2.5?vec3(.55,.54,.53):vec3(.93);float mu=max(dot(av,uSole),0.);vec3 lz=lume(P0,normalize(uLume.xyz-P0),1.);
  if(gen>.5&&gen<1.5){ // gas nell'acqua: schiuma di bolle fitte, lucide in alto e verdi dentro
   vec3 p=C0-av*h*R*.8;vec3 w=p+uCam;float n=lobi(w+vec3(0.,-uTempo*1.5,0.),l-.8),bo=textureLod(uRumN,w*3.1+vec3(0.,-uTempo*2.2,0.),0.).g,e=1.-q*q-(1.-n)*1.25-(1.-bo)*.55+.42;if(e<=0.)discard;float f1=textureLod(uRumN,w*.9+vec3(0.,-uTempo*1.2,0.),0.).g,f2=textureLod(uRumN,w*2.3+.4,0.).r;vec3 N=normalize(uDx*vO.x+uSu*vO.y-av*h+(vec3(f1,f2,n)-.5)*2.2);float a=(.55*smoothstep(0.,.75,e)+.45*smoothstep(.1,.5,e)*smoothstep(.35,.7,bo))*(1.-q*q*q)*vB.x*smoothstep(-.2*R,.5*R,S-zc);
