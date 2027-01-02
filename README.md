@@ -329,6 +329,12 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
 
+### Lampo 2.6.2
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.6.2) del 2 gennaio 2027, origine `93bef762489ffcda2ee04976854f4f4c7c2664fc`, commit `d5fab483bbd86ab09043306f6cbfb8b274841462`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53302930152) riuscita. Albero del gioco `bd792db2a0294a8ba6890fb6ee727976d6a6c140`. Fumo e polvere delle case disegnati a risoluzione ridotta. Salvataggi precedenti validi.
+
+**Esito positivo** in Chromium. Prove delle foto su quattro formati senza errori; Annie riconfrontata con i fotogrammi del 1953. Su una NVIDIA RTX 2000 Ada portatile, 1920×1080, profilo Alto, vista «Una casa»: Annie da 78 a 121 fotogrammi al secondo di media, Hiroshima da 68 a 71, Nagasaki 76; nella misura precedente il crollo scendeva a 15-21. Nessun errore nella pagina pubblicata. Restano scatti isolati, fino a 1,2 secondi in Annie. Da provare: telefoni veri, Safari, Firefox, audio.
+
 ### Lampo 2.6.1
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.6.1) del 2 gennaio 2027, origine `036a5c0196f863fcc0bb6c4dcacf9327bb133d6c`, commit `c086e49f50299e5d5fbba3ffdcebe8ef01c138f9`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53288436412) riuscita. Albero del gioco `7c2baf2fb31492667e863be49e7f6e042a459edb`. Sostituisce la 2.6.0 (`3b1e3d3`), con polvere più leggera per la scheda grafica. Le case sono fatte di pezzi che l'onda d'urto smonta e che restano a terra; nuovo caso Annie, 1953, con quattro fotogrammi reali; ripresa da vicino a Hiroshima e Nagasaki. Salvataggi precedenti validi.
