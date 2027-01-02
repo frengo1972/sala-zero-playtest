@@ -329,6 +329,12 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
 
+### Lampo 2.6.1
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.6.1) del 2 gennaio 2027, origine `036a5c0196f863fcc0bb6c4dcacf9327bb133d6c`, commit `c086e49f50299e5d5fbba3ffdcebe8ef01c138f9`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53288436412) riuscita. Albero del gioco `7c2baf2fb31492667e863be49e7f6e042a459edb`. Sostituisce la 2.6.0 (`3b1e3d3`), con polvere più leggera per la scheda grafica. Le case sono fatte di pezzi che l'onda d'urto smonta e che restano a terra; nuovo caso Annie, 1953, con quattro fotogrammi reali; ripresa da vicino a Hiroshima e Nagasaki. Salvataggi precedenti validi.
+
+**Esito positivo** in Chromium con grafica software. Annie confrontata con i fotogrammi del 1953; Hiroshima, Nagasaki, New York e Sedan riguardate. Prove delle foto a 390×844, 360×640, 844×390 e 1280×760: nessun errore. Comandi nascosti provati sulla 2.6.0 su tre formati: nessun errore. Nella pagina pubblicata, a 390×844 e 1280×720: scena in posizione, fonte in una nuova scheda, nessun errore. Limiti: il momento in cui cede ogni parte è stimato dal filmato, i pezzi non si urtano tra loro, l'ora di Annie è spostata di circa un'ora. Da provare: fluidità su una scheda grafica vera, telefoni veri, Safari, Firefox, audio.
+
 ### Lampo 2.5.0
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.5.0) del 2 gennaio 2027, origine `161a7de63f552b6802017d9d219ad04a764949c9`, commit `823a5954a3b5ef4817c1cd75d16287863ed69f6e`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53228260563) riuscita. Albero del gioco `42a6d71ce11e19aeeac25c16f64413cd60baa9cd`. Nubi con ombre, forma e grana più vicine alle foto, moto dei lobi continuo; tolte le righe orizzontali dal fumo del missile e il tremolio dal mare. Salvataggi precedenti validi.
