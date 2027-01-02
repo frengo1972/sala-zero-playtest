@@ -31,6 +31,7 @@ Le istituzioni citate non hanno approvato il gioco e non rispondono dell'uso dei
 
 Copie ridotte a 1000 pixel, in WebP, senza ritocchi. Le pagine di Wikimedia Commons sono state controllate il 1 gennaio 2027. Nessuno degli autori o delle istituzioni ha approvato il gioco.
 
+- `casa-lampo.webp`, `casa-vernice.webp`, `casa-tetto.webp`, `casa-crollo.webp`: fotogrammi del filmato ufficiale della Casa n. 1, prova Annie, governo degli Stati Uniti, 17 marzo 1953, ritagliati da una riproduzione della sequenza. Pubblico dominio come opera del governo federale. [Pagina di riferimento della stessa casa](https://commons.wikimedia.org/wiki/File:House_1953_Nevada_Nuclear_Test_5_psi.jpg).
 - `portelli.webp`: [Portelli dei missili aperti](https://commons.wikimedia.org/wiki/File:USS_Ohio_%28SSBN-726%29_hatches.jpg), PH1 Anderson, U.S. Navy, 1981. Pubblico dominio.
 - `uscita.webp`: [Il missile esce dal mare](https://commons.wikimedia.org/wiki/File:A_Trident_Missile_Breaks_the_Surface_After_Being_Fired_from_HMS_Vanguard_MOD_45151581.jpg), Lt Stuart Antrobus RN, © Crown copyright, 11 ottobre 2005. Open Government Licence v1.0.
 - `accensione.webp`: [Accensione sopra l’acqua](https://commons.wikimedia.org/wiki/File:UGM-133A_Trident_II_launch_in_June_2014.JPG), U.S. Navy, 2 giugno 2014. Pubblico dominio.

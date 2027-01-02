@@ -13,6 +13,7 @@ import { Suolo } from './suolo.js';
 import { materiali } from './motore/materiali.js';
 import { Scena, Tabella, rumore3D, rumoreNubi, vista, immagine } from './scena.js';
 import { Citta } from './citta.js';
+import { Case, sbuffiCasa } from './casa.js';
 import { Alberi } from './alberi.js';
 import { Mezzi } from './mezzi.js';
 import { monumenti, monumenti1945, flotta, CANALI } from './monumenti.js';
@@ -23,7 +24,7 @@ import { Pennacchio } from './pennacchio.js';
 import { copione, VISTE } from './regia.js';
 import { Audio_ } from './audio.js';
 
-const $ = s => document.getElementById(s), { sin, cos, min, max, hypot, atan2, exp, PI, abs, sqrt, log, tan } = Math;
+const $ = s => document.getElementById(s), { sin, cos, min, max, hypot, atan2, exp, PI, abs, sqrt, log, tan, floor } = Math;
 const lim = (v, a = 0, b = 1) => max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t, liscio = (a, b, v) => { const t = lim((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const tela = document.querySelector('canvas'), arch = archivio('lampo-v2', { dettaglio: 'auto', pellicola: false, attenua: matchMedia('(prefers-reduced-motion: reduce)').matches, mappa: false, tecniche: {} }), chiede = new URLSearchParams(location.search);
 const ctx = creaGL(tela);
@@ -54,7 +55,7 @@ const tecniche = new Tecniche(TECNICHE, PROFILI, 'media', arch.dati.tecniche ||=
 function nomeScheda() { const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ''; }
 const scegliLivello = () => { const d = chiede.get('dettaglio') || arch.dati.dettaglio; if (LIVELLI[d]) return d; const r = sessionStorage.getItem('lampo-livello'); const g = nomeScheda(); return LIVELLI[r] ? r : piccolo ? (/Adreno.*[78]\d\d|Immortalis|Xclipse|Apple GPU/i.test(g) ? 'media' : 'bassa') : /RTX|Radeon RX|Apple M|Arc/i.test(g) ? 'alta' : 'media'; };
 
-let mat, liv, D, rum, rumN, ril, campo, scena, quali, citta, alberi, mezzi, sbuffi, scarico, globo, nuvole, regione, vuota, tProf, tLanci, pronto = false, serie = 0;
+let mat, liv, D, rum, rumN, ril, campo, scena, quali, citta, case_, alberi, mezzi, sbuffi, scarico, globo, nuvole, regione, vuota, tProf, tLanci, pronto = false, serie = 0;
 const suono = new Audio_();
 // t è il tempo dell'evento, zero allo scoppio; u è il tempo guardato, quello della barra: la scena dipende solo da t e si può scorrere avanti e indietro.
 let caso = CASI[0], sito = SITI.newyork, S = null, suoloE = null, t = -5, u = 0, pausa = false, ritmo = 0, K = null, tab = [], giri = 0, boato = 1e9, scossa = 0, esp = 1, film = null, vistaK = 'Regia', meno = false, posa = null, attesaFoto = false;
@@ -62,7 +63,7 @@ let sole = {}, soleVecchio = '';
 const val = id => +$(id).value;
 
 async function costruisci() {
-  liv = scegliLivello(); D = LIVELLI[liv]; tecniche.usa(liv); rifaiCaselle(); rum = rumore3D(gl); rumN = rumoreNubi(gl, { bassa: 64, media: 96, alta: 128, ultra: 128 }[liv]); ril = new Rilievo(gl); campo = new Campo(gl); scena = new Scena(ctx, D); citta = new Citta(gl, D.citta, D.pezzi); alberi = new Alberi(gl, D.alberi); mezzi = new Mezzi(gl); mat = await materiali(gl, { colore: 'dati/materia.webp', rilievi: 'dati/rilievi.webp', strati: 14, lato: liv === 'bassa' ? 256 : 512 }); mezzi.mat = mat; citta.mat = mat; sbuffi = new Sbuffi(gl); sbuffi.passi = { bassa: 2, media: 3, alta: 4, ultra: 6 }[liv]; scarico = new Pennacchio(gl);
+  liv = scegliLivello(); D = LIVELLI[liv]; tecniche.usa(liv); rifaiCaselle(); rum = rumore3D(gl); rumN = rumoreNubi(gl, { bassa: 64, media: 96, alta: 128, ultra: 128 }[liv]); ril = new Rilievo(gl); campo = new Campo(gl); scena = new Scena(ctx, D); citta = new Citta(gl, D.citta, D.pezzi); case_ = new Case(gl); alberi = new Alberi(gl, D.alberi); mezzi = new Mezzi(gl); mat = await materiali(gl, { colore: 'dati/materia.webp', rilievi: 'dati/rilievi.webp', strati: 14, lato: liv === 'bassa' ? 256 : 512 }); mezzi.mat = mat; citta.mat = mat; sbuffi = new Sbuffi(gl); sbuffi.passi = { bassa: 2, media: 3, alta: 4, ultra: 6 }[liv]; scarico = new Pennacchio(gl);
   tProf = new Tabella(gl, 512, 1, true); tLanci = new Tabella(gl, 64, 1); vuota = new Tabella(gl, 1, 1); vuota.manda(); quali = new Qualita(gl, { min: 0.45, max: 1, inizio: piccolo ? 0.7 : 0.9 });
   [globo, nuvole] = await Promise.all([immagine(gl, `dati/globo${liv === 'bassa' ? '-p' : ''}.webp`), immagine(gl, 'dati/nuvole.webp')]);
 }
@@ -81,7 +82,7 @@ const geo = s => { const a = s.lat * PI / 180, o = s.lon * PI / 180, E = [-sin(o
 
 // ---------- tempo: reale allo scoppio, poi sempre più svelto perché la nube impiega minuti a salire
 function tempi() {
-  const v = x => x < 0 ? film.passo(x) : x < 12 || S.dopo && x >= S.dopo ? 1 : x / 12; tab = [[0, film.da]]; let x = film.da, w = 0; while (x < S.dura) { const h = 0.05 * (x < 0 ? 1 : 1), r = v(x); let n = x + h * r; if (x < 0 && n > 0) n = 0; w += (n - x) / r; x = n; tab.push([w, x]); } S.durata = w; $('barra').max = w; const z = tab.find(a => a[1] >= 0); S.uZero = z[0]; $('barra').style.setProperty('--zero', z[0] / w * 100 + '%');
+  const v = x => x < 0 ? film.passo(x) : S.casa && x > S.casa.arrivo - 0.12 && x < S.casa.arrivo + 1.5 ? 0.2 : x < 12 || S.dopo && x >= S.dopo ? 1 : x / 12; tab = [[0, film.da]]; let x = film.da, w = 0; while (x < S.dura) { const h = 0.05 * (x < 0 ? 1 : 1), r = v(x); let n = x + h * r; if (x < 0 && n > 0) n = 0; w += (n - x) / r; x = n; tab.push([w, x]); } S.durata = w; $('barra').max = w; const z = tab.find(a => a[1] >= 0); S.uZero = z[0]; $('barra').style.setProperty('--zero', z[0] / w * 100 + '%');
 }
 const cercaT = (k, v) => { let a = 0, b = tab.length - 1; if (v >= tab[b][k]) return tab[b]; while (b - a > 1) { const m = (a + b) >> 1; tab[m][k] > v ? b = m : a = m; } const f = lim((v - tab[a][k]) / max(tab[b][k] - tab[a][k], 1e-9)); return [mix(tab[a][0], tab[b][0], f), mix(tab[a][1], tab[b][1], f)]; };
 function vaiU(w) { [u, t] = cercaT(0, lim(w, 0, S.durata)); }
@@ -92,10 +93,30 @@ const parametri = () => ({ ...caso, kt: 10 ** val('potenza'), quota: caso.modo =
 function prepara() {
   const c = parametri(); S = scoppio(c, sito); S.caso = c; suoloE = new Suolo(S, tProf); S.dura = (c.modo === 'acqua' ? 240 : c.modo === 'terra' ? 360 : c.kt > 500 ? 600 : 720) + S.tP * 0.5; S.dopo = sito.citta && S.case_ > 300 ? S.dura : 0; if (S.dopo) S.dura += 32;
   for (let i = 0; i < 64; i++) tLanci.d[i * 4] = S.cratere ? lancio(S.cratere, (i + 0.5) / 64 * S.cratere.Dt / 2) * (c.modo === 'terra' ? 1.25 : 1) : 0; tLanci.manda();
-  film = copione(S, sito, { altezza: (x, z) => ril.altezza(x, z), $ }); tempi(); campo.avvia({ kt: c.kt, quota: c.quota, modo: c.modo, umido: sito.umido, base: sito.base, secco: sito.secco, tropopausa: sito.tropo, polvere: sito.sabbia });
+  S.casa = trovaCasa(); scaldaCase(); if (!posa) $('pellicola').checked = S.casa?.sola ? true : arch.dati.pellicola; film = copione(S, sito, { altezza: (x, z) => ril.altezza(x, z), $ }); tempi(); campo.avvia({ kt: c.kt, quota: c.quota, modo: c.modo, umido: sito.umido, base: sito.base, secco: sito.secco, tropopausa: sito.tropo, polvere: sito.sabbia });
   etichette(); aggiornaViste(); scenaPrima = '-'; boato = 1e9; if (scena) scena.nuova = true; cerca = 0;
 }
 function daCapo() { vaiU(0); pausa = false; scena.nuova = true; scossa = 0; $('pausa').textContent = 'Ⅱ'; }
+// La casa da guardare da vicino: quella di prova del 1953, oppure nelle città del 1945 una con la visuale libera, dove l'onda ha ancora circa 5 psi.
+function trovaCasa() {
+  if (S.coperto || ril.sito !== sito) return null;
+  if (sito.casa) { const [a, d] = sito.casa, e = [sin(a), cos(a)], x = e[0] * d, z = e[1] * d, g = ril.altezza(x, z), f = 46 * PI / 180, D = 40, q = [x + (-e[0] * cos(f) - e[1] * sin(f)) * D, z + (-e[1] * cos(f) + e[0] * sin(f)) * D]; return { sola: 1, x, z, suolo: g, angolo: atan2(-e[0], e[1]), q, h: 12.5, verso: [x - e[1] * -1.5, g + 3.6, z + e[0] * -1.5], fov: 27, arrivo: S.fronte.arrivo(hypot(d, S.z)) }; }
+  if (sito.citta !== '1945' || !citta.pronta || citta.di && citta.di !== sito) return null;
+  const r0 = S.case_ * 0.8; let meglio = null; for (let j = 0; j < 3; j++) for (let i = 0; i < 40; i++) { const a = sito.guarda + i * PI / 20, d = r0 * (1 - j * 0.07), e = [sin(a), cos(a)], L = citta.vicine(e[0] * d, e[1] * d, 75); if (L.length < 12) continue; for (const c of L.slice(0, 4)) { const [x, z, w, p, , , H, , g] = c.r; if (w < 6 || p < 4.5) continue; for (const lato of [-1, 1]) { const f = 42 * PI / 180, q = [x + (-e[0] * cos(f) + e[1] * sin(f) * lato) * 42, z + (-e[1] * cos(f) - e[0] * sin(f) * lato) * 42], hq = ril.altezza(...q); let v = abs(hq - g) * 3 - L.length * 0.12; for (const o of L) { if (o === c) continue; const s = lim(((o.r[0] - q[0]) * (x - q[0]) + (o.r[1] - q[1]) * (z - q[1])) / 1764), dd = hypot(q[0] + (x - q[0]) * s - o.r[0], q[1] + (z - q[1]) * s - o.r[1]), alto = o.r[6] + o.r[8] - mix(hq + 17, g + 3, s); if (dd < 7 && s < 0.85) v += s < 0.12 ? 25 : max(alto, 0) * 4; } if (!meglio || v < meglio.v) meglio = { v, x, z, suolo: g, q, h: 17, verso: [x, g + 2.5, z], fov: 35, arrivo: S.fronte.arrivo(hypot(x, z, S.z)) }; } } }
+  return meglio;
+}
+// il moto dei pezzi si calcola una volta sola, un tipo di casa per volta, mentre si guarda altro
+let prontaCasa = 0;
+function scaldaCase() { const io = ++prontaCasa, L = S.casa?.sola ? [{ tipo: 'nevada' }] : sito.citta === '1945' ? Array.from({ length: versi }, (_, b) => giapponese(b)) : [], via = () => { if (io !== prontaCasa || !L.length) return; case_.ricetta(L.shift()); setTimeout(via, 250); }; setTimeout(via, 400); }
+const giapponese = b => ({ tipo: 'giappone', verso: (b + 0.5) * PI / versi, q0: 85, td: 0.9 });
+// le case da disegnare a pezzi in questo fotogramma: quella di prova, o le più vicine alla camera quando la camera è bassa
+const versi = 4; let vicino = [0, 0, 0], chiaveV = '', vicineL = [];
+function caseVicine() {
+  vicino = [0, 0, 0]; if (t > S.dopo && S.dopo || qui() !== sito || ril.sito !== sito) return []; const c = S.casa; if (c?.sola) return cam.quota > 2500 ? [] : [{ ...c, ricetta: { tipo: 'nevada' }, tau: t - c.arrivo, caldo: liscio(0.05, 0.9, t), vernice: 1, posa: 0.032 }];
+  if (sito.citta !== '1945' || !citta.pronta || cam.quota > 400) return []; const n = { bassa: 12, media: 26, alta: 46, ultra: 80 }[liv], P = cam.primo && c ? [c.x, c.z] : cam.suolo, k = [Math.round(P[0] / 4), Math.round(P[1] / 4), n, S.case_].join(); if (k !== chiaveV) { chiaveV = k; vicineL = citta.vicine(P[0], P[1], 130).slice(0, n + 1); vicineL.P = P; }
+  const L = vicineL, R = L.length > n ? L[n].d - 0.01 : 130; vicino = [...L.P || P, R];
+  return L.slice(0, n).map(({ r: [x, z, w, d, a, hm, H, , g] }) => { const rr = hypot(x, z), caso = abs(sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1, cade = rr < S.case_ * (0.86 + 0.3 * caso), e = [x / rr, z / rr], co = cos(a), s = sin(a); let v = atan2(e[0] * co + e[1] * s, -e[0] * s + e[1] * co), A = a; if (v < 0) { v += PI; A += PI; } const b = min(versi - 1, floor(v / PI * versi)); return { ricetta: giapponese(b), x, z, lx: w, lz: d, angolo: A, sy: H / 5.5, suolo: g, tau: cade ? t - S.fronte.arrivo(hypot(rr, S.z)) : -1, arso: liscio(25, 420, t) * 0.9, seme: caso, caldo: 0, vernice: 0, posa: cam.primo ? 0.012 : 0 }; });
+}
 // calcolo della nube finito o no: la scena aspetta solo se arriva prima lei
 const inAttesa = () => t > 0 && !campo.finito && !campo.errore && campo.fino < tNube() + 0.5;
 // da dove guarda il testimone: la direzione più vicina a quella voluta da cui i monti non coprono il punto zero
@@ -119,7 +140,7 @@ let scenaPrima = '';
 function inquadra() {
   const a = innerWidth / innerHeight, alto = a < 1, m0 = t > 0 ? campo.liscia(tNube()) : null, m = m0 ? { ...m0, testa: m0.testa * larga(tNube()), tutto: max(m0.tutto, m0.testa * 1.15 * larga(tNube())) } : { cima: 0, tutto: 0, testa: 0 }, P0 = posa?.posa(t, { film, S, sito, m }), r = P0 ? { ...P0, id: 'foto' + posa.id, tieni: 1 } : film.ripresa(vistaK, t, { u, m, aspetto: a, testimone: val('dist') * 1000, vista: vistaLibera(val('dist') * 1000), S }), fov = P0 ? apre(r.fov, innerHeight / posa.libero[2]) : (r.fov || 44) * (alto ? 1.28 : 1), fy = tan(fov * PI / 360), fx = fy * a; cam.chi = r.nome || vistaK;
   if (r.id !== scenaPrima) { if (scenaPrima !== '') scena.nuova = true; scenaPrima = r.id; if (!r.tieni) { cam.yaw = cam.alza = 0; cam.zoom = 1; } }
-  cam.fov = fov; cam.segue = r.segue;
+  cam.fov = fov; cam.segue = r.segue; cam.primo = !!r.casa;
   if (r.tipo === 'guarda') { // occhio fermo in un punto, sguardo verso l'evento
     const q = r.q, h0 = max((r.h ?? 14) + altezza(...q), 2), h = r.id === 'terra' ? sgombra(q, [0, 0, 0], h0, S.quotaPalla * 0.4) : h0, o = nello(q, h), U = su(o), e = base(U), P = r.verso, f = [0, 1, 2].map(i => P[i] - o[i]), n = hypot(...f), y = atan2(f.reduce((s, v, i) => s + v * e.x[i], 0), f.reduce((s, v, i) => s + v * e.z[i], 0)) + cam.yaw, b = Math.asin(f.reduce((s, v, i) => s + v * U[i], 0) / n) + cam.alza, v = scossa * 0.012; const bb = b + (Math.random() - 0.5) * v, yy = y + (Math.random() - 0.5) * v;
     cam.o = o; cam.alto = U; cam.mira = [0, 1, 2].map(i => o[i] + (e.x[i] * sin(yy) * cos(bb) + U[i] * sin(bb) + e.z[i] * cos(yy) * cos(bb)) * 1000); cam.d = n; cam.fov = fov * cam.zoom; cam.fermo = true;
@@ -135,8 +156,12 @@ function inquadra() {
 }
 // successione di Halton: sposta la scena di una frazione di pixel sempre diversa
 const alone = (i, b) => { let f = 1, r = 0; for (; i > 0; i = Math.floor(i / b)) { f /= b; r += f * (i % b); } return r; }; let scalaOra = 1;
+let lumeOra = [0, 91, 0];
+function mappaOmbra(L, P, R) { const k = hypot(L[0], L[2]) || 1, r = [L[2] / k, 0, -L[0] / k], u = [L[1] * r[2], L[2] * r[0] - L[0] * r[2], -L[1] * r[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], Z = 2 * R; return { c: [P[0], P[2]], r: R, m: new Float32Array([r[0] / R, u[0] / R, -L[0] / Z, 0, r[1] / R, u[1] / R, -L[1] / Z, 0, r[2] / R, u[2] / R, -L[2] / Z, 0, -dot(P, r) / R, -dot(P, u) / R, dot(P, L) / Z, 1]) }; }
 // la scena vista dal Sole, attorno a ciò che la camera guarda; agganciata ai punti della mappa perché le ombre non tremino
 function daSole(m) {
+  const K = S.casa; if (K?.sola && cam.quota < 3000 && t > 0 && tecniche.accesa('ombre')) { const P = [K.x, K.suolo, K.z], a = [lumeOra[0] - K.x, max(lumeOra[1], 91) - K.suolo, lumeOra[2] - K.z], l = hypot(...a); return { ...mappaOmbra(a.map(v => v / l), P, 42), fuoco: 1 }; }
+  if (K && cam.primo && tecniche.accesa('ombre') && sole.dir[1] > 0.02) return mappaOmbra(sole.dir, [K.x, K.suolo, K.z], 110);
   const L = sole.dir; if (L[1] < 0.02 || !tecniche.accesa('ombre')) return null; const n = D.ombra, R = lim(cam.quota * 2.2 + 900, 1100, 9000), h = hypot(m.f[0], m.f[2]), av = h > 1e-3 ? min(R * 0.75, m.f[1] < -0.05 ? cam.quota * h / -m.f[1] : 1e9) : 0, k = hypot(L[0], L[2]) || 1, r = [L[2] / k, 0, -L[0] / k], u = [L[1] * r[2], L[2] * r[0] - L[0] * r[2], -L[1] * r[0]], P = [cam.suolo[0] + m.f[0] / max(h, 1e-3) * av, 0, cam.suolo[1] + m.f[2] / max(h, 1e-3) * av], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], q = 2 * R / n, a = Math.round(dot(P, r) / q) * q, b = Math.round(dot(P, u) / q) * q, c = dot(P, L), Z = 2 * R;
   return { c: [P[0], P[2]], r: R, m: new Float32Array([r[0] / R, u[0] / R, -L[0] / Z, 0, r[1] / R, u[1] / R, -L[1] / Z, 0, r[2] / R, u[2] / R, -L[2] / Z, 0, -a / R, -b / R, c / Z, 1]) };
 }
@@ -151,7 +176,7 @@ for (const k of ['potenza', 'quota']) $(k).addEventListener('input', rifai); for
 $('caso').replaceChildren(...CASI.map(c => new Option(c.nome, c.id))); $('caso').onchange = () => { lasciaFoto(); scegli(CASI.find(c => c.id === $('caso').value)); };
 const VETTORI = { b29: 'B-29, da 9.450 m', tu95: 'Tu-95 con paracadute', sottomarino: 'Missile da sottomarino', posto: 'Ordigno sul posto' };
 $('vettore').onchange = () => { caso = { ...caso, vettore: $('vettore').value }; $('dist').value = lontano(); prepara(); daCapo(); };
-const aggiornaViste = () => { const v = VISTE.filter(k => (k !== 'Cratere' || S.cratere && !S.cratere.acqua) && (k !== 'Segui l’ordigno' || S.caso.vettore !== 'posto') && (k !== 'Il giorno dopo' || S.dopo)); $('cam').replaceChildren(...v.map(k => new Option(k, k))); if (!v.includes(vistaK)) vistaK = 'Regia'; $('cam').value = vistaK; if (posa) conFoto(); };
+const aggiornaViste = () => { const v = VISTE.filter(k => (k !== 'Cratere' || S.cratere && !S.cratere.acqua) && (k !== 'Segui l’ordigno' || S.caso.vettore !== 'posto') && (k !== 'Il giorno dopo' || S.dopo) && (k !== 'Una casa' || S.casa)); $('cam').replaceChildren(...v.map(k => new Option(k, k))); if (!v.includes(vistaK)) vistaK = 'Regia'; $('cam').value = vistaK; if (posa) conFoto(); };
 const conFoto = () => { if (!$('cam').querySelector('[value=foto]')) $('cam').prepend(new Option('Come la foto', 'foto')); $('cam').value = 'foto'; $('distanza').hidden = true; };
 $('cam').onchange = () => { if ($('cam').value === 'foto') return foto.mostra(foto.f); lasciaFoto(); vistaK = $('cam').value; $('distanza').hidden = vistaK !== 'Testimone'; scenaPrima = '-'; if (vistaK === 'Il giorno dopo' && !rovine()) { vaiT(S.dopo + 0.05); pausa = false; } };
 async function scegli(c) { caso = c; $('caso').value = c.id; await caricaSito(c.sito); $('potenza').value = Math.log10(c.kt); $('quota').max = c.kt > 5000 ? 8000 : 4000; $('quota').value = max(0, c.quota); const v = c.modo === 'aria' ? ['b29', 'tu95', 'sottomarino'] : ['posto']; if (c.modo === 'suolo' && c.sito === 'newyork') v.push('sottomarino'); $('vettore').replaceChildren(...v.map(k => new Option(VETTORI[k], k))); $('vettore').value = c.vettore; $('dist').value = lontano(); prepara(); daCapo(); }
@@ -245,7 +270,7 @@ export function fotogramma(dt, ora, ms) {
   const firma = sole.dir.map(v => v.toFixed(3)).join(), L0 = S.caso.modo, br = dopo ? lim(t / (S.tM * 6)) : 0, Rk = altrove ? 0 : suoloE.raggio(t), lato = altrove ? 4000 : max(14000, nu.uBox[0] * 2.4, nu.uBox[1] * 1.6), rl = suRil(), mare = s0.mare ? 1 : 0;
   const volP = s0.citta && dopo && !rovine() && cam.quota < 6e4 ? { bassa: 0, media: 34, alta: 56, ultra: 90 }[liv] : 0;
   const oggi = s0.citta === 'oggi';
-  const U = { ...(rl ? ril.uniform : { uH0: vuota, uH1: vuota, uH2: vuota, uM0: vuota, uM1: vuota, uM2: vuota, uC0: vuota, uC1: vuota, uC2: vuota }), ...nu, uRum: rum, uRumN: rumN, uSole: sole.dir, uTempo: t, uOnda: u, uAng: 2 * tan(cam.fov * PI / 360) / (H * scala), uNotte: sole.notte, uCaligine: mare ? 1 : sito.neve ? 0.9 : 1.2, uPassiA: D.aria, uPassiO: max(4, D.aria * 0.42), uLume: lume, uLumeC: colore, uGlobo: globo, uNuvole: nuvole, uRegione: regione, uReg: uReg(s0), uGeo: geo(s0), uTinta: s0.tinta, uChiazza: dopo && L0 === 'acqua' ? [min(R, 1500 * Math.cbrt(S.caso.kt / 23)), liscio(0.1, 0.5, t) * liscio(6, 2.8, t)] : [0, 0], uPolvereC: L0 === 'terra' ? [0.43, 0.395, 0.37] : s0.polvere, uBase: ril.base || 0, uRilievo: rl ? 1 : 0, uNeve: 0, uAsfalto: oggi ? 0.9 : s0.acqua && !s0.mare && !s0.neve ? 0.5 : 0,
+  lumeOra = lume; const U = { ...(rl ? ril.uniform : { uH0: vuota, uH1: vuota, uH2: vuota, uM0: vuota, uM1: vuota, uM2: vuota, uC0: vuota, uC1: vuota, uC2: vuota }), ...nu, uRum: rum, uRumN: rumN, uSole: sole.dir, uTempo: t, uOnda: u, uAng: 2 * tan(cam.fov * PI / 360) / (H * scala), uNotte: sole.notte, uCaligine: mare ? 1 : sito.neve ? 0.9 : 1.2, uPassiA: D.aria, uPassiO: max(4, D.aria * 0.42), uLume: lume, uLumeC: colore, uGlobo: globo, uNuvole: nuvole, uRegione: regione, uReg: uReg(s0), uGeo: geo(s0), uTinta: s0.tinta, uChiazza: dopo && L0 === 'acqua' ? [min(R, 1500 * Math.cbrt(S.caso.kt / 23)), liscio(0.1, 0.5, t) * liscio(6, 2.8, t)] : [0, 0], uPolvereC: L0 === 'terra' ? [0.43, 0.395, 0.37] : s0.polvere, uBase: ril.base || 0, uRilievo: rl ? 1 : 0, uNeve: 0, uAsfalto: oggi ? 0.9 : s0.acqua && !s0.mare && !s0.neve ? 0.5 : 0,
     uProf: tProf, uCrat: altrove || !cr ? [0, 1, 0, 0] : [Rk, suoloE.max, cr.acqua ? 1 : 0, max(t, 0)], uLiscia: tecniche.misura('rilievi') * (mat && tecniche.accesa('foto') ? 0.45 : 1), uChiome: s0.citta && alberi.pronti && cam.quota < 12000 ? 1 : 0, uAcqueV: !rl && s0.mare ? 2 : rl && (oggi || s0.acqua) ? 1 : 0, uPassiP: volP, uPassiP_: volP ? 1 : 0, uPolv2: [S.case_ > 100 ? 60 + 34 * Math.log10(max(S.kt, 1)) : 0, 0, 0, 0], uPolverone: [R, max(S.case_, 1), max(t, 0), s0.citta && dopo && !rovine() && S.case_ > 100 ? exp(-t / 140) : 0],
     uAstro: 0, uFronte: [R, max(R * 0.02, 25), R && !mare && t < 200 ? lim(S.p(R) / 25000) * 0.42 : 0, R > S.Rb * 1.3 && t < 90 ? lim(S.p(R) / 90000) * 0.6 : 0], uSbianca: R && t < 90 ? lim(S.p(R) / 30000) * 0.9 : 0, uScoppio: [0, S.z, 0],
     uBruciato: dopo && !S.coperto ? [max(S.incendi, 1), br * (mare || s0.neve ? 0.25 : oggi ? 0.5 : 0.7), min(R, S.raggioPer(40000)), lim(t / 30) * exp(-t / 900) * (oggi ? 0.1 : s0.neve ? 0.2 : 0.55)] : dopo && L0 === 'terra' ? [1, 0, min(R, cr.D * 2.6), lim(t / 20) * 0.8] : [1, 0, 1, 0], uAlte: liscio(1.2e4, 4e4, cam.quota) * 0.9, uVarco: max(rl ? (oggi ? 2.2e5 : 7e4) : 0, dopo ? min(R, 9e4) : 0), uQNuvole: s0.nubi,
@@ -254,14 +279,16 @@ export function fotogramma(dt, ora, ms) {
   if (giri % (dopo ? 3 : 30) === 1 || !scena.ombrePronte || scena.nuova) { scena.ombre(U, { uCam: cam.o, uTras: scena.tras, uCielo: scena.lut }); scena.ombrePronte = true; }
   if (dopo && nu.uNubeSi && (giri % 2 === 1 || scena.nuova)) scena.illumina(campo.luce, { ...U, uTras: scena.tras, uCielo: scena.lut, uCam: cam.o });
   const attori = [...film.attori(t, vistaK), ...(s0.flotta && cam.quota < 3e4 ? flotta(t, altezza) : []), ...(s0.citta === 'oggi' && rl && cam.quota < 4e4 ? monumenti(S, t, ril.base, altezza, nello) : []), ...(s0.citta === '1945' && rl && cam.quota < 1e4 ? monumenti1945(S, t, altezza, nello, s0) : [])];
-  const urto = { uUrto: [R, S.case_, S.torri, S.vetri], uUrto2: [Rk, max(t, 0), 0, s0.citta === '1945' ? liscio(25, 420, t) : 0], uRum: rum }, conCitta = s0.citta && rl && cam.quota < 6e4; let ombra = conCitta && cam.quota < 2e4 ? daSole(m) : null;
-  if (ombra) { const chiave = [...ombra.m].map(v => v.toPrecision(7)).join() + (dopo ? t.toFixed(2) : ''); if (chiave !== scena.chiaveO) { scena.chiaveO = chiave; scena.ombrePalazzi(() => citta.ombre(ombra.m, ombra.c, ombra.r, cam, urto)); } }
+  const urto = { uUrto: [R, S.case_, S.torri, S.vetri], uUrto2: [Rk, max(t, 0), 0, s0.citta === '1945' ? liscio(25, 420, t) : 0], uRum: rum }, conCitta = s0.citta && rl && cam.quota < 6e4, LC = caseVicine(); urto.uVicino = vicino; let ombra = (conCitta || S.casa?.sola) && cam.quota < 2e4 ? daSole(m) : null;
+  if (ombra) { const chiave = [...ombra.m].map(v => v.toPrecision(7)).join() + (dopo ? t.toFixed(2) : ''); if (chiave !== scena.chiaveO) { scena.chiaveO = chiave; scena.ombrePalazzi(() => { if (conCitta) citta.ombre(ombra.m, ombra.c, ombra.r, cam, urto); if (LC.length) case_.ombre(LC, ombra.m); }); } }
+  const fumi = t > 0 && cam.quota < 400 && S.casa && LC.length ? S.casa.sola ? sbuffiCasa({ ...S.casa, fuma: 1 }, t, S.casa.arrivo) : LC.slice(0, 9).filter(c => c.tau > 0 && c.tau < 2.4).flatMap(c => { const e = atan2(-c.x, c.z); return sbuffiCasa({ x: c.x, z: c.z, suolo: c.suolo, angolo: e }, c.tau, 0, c.lx, c.lz, 5 * c.sy).filter((p, i) => i % 2 && i < 300 && (p[4] *= 1 - liscio(0.7, 2.4, c.tau))); }) : [];
+  const radi = { bassa: 6, media: 3 }[liv]; if (radi) for (let i = fumi.length - 1; i >= 0; i--) if (i % radi) fumi.splice(i, 1); else fumi[i][3] *= radi ** 0.3; // meno sbuffi, più grandi, sui telefoni
   const F = {}; for (const k in TECNICHE) F[k] = tecniche.misura(k); mezzi.mat?.nitidi(F.anisotropo || 1); if (film.senzaSpecchio?.(t)) F.riflessi = 0; espBase = esp;
-  scena.disegna({ tecniche: F, ombra, base: esp, segue: cam.segue, w: Math.round(W * scala), h: Math.round(H * scala), W, H, cam: m, U, nube: {}, esposizione: esp * autoE * (posa?.luce ?? 1), volumi: dopo || U.uCumuli[2] > 0, misto: cam.segue ? 0.4 : pausa ? 0.1 : 0.18, velo: 0, pellicola: $('pellicola').checked ? sito.pellicola : 0, abbaglio: abbaglio(irr), bagliore: dopo && temp > 1500 ? 0.55 : 0.4, luceN: campo.luce,
+  scena.disegna({ tecniche: F, ombra, base: esp, segue: cam.segue, w: Math.round(W * scala), h: Math.round(H * scala), W, H, cam: m, U, nube: {}, esposizione: esp * autoE * (posa?.luce ?? 1) * (cam.primo && S.casa ? S.casa.sola ? 1.2 + 2 * liscio(0.5, 1.6, t) + 7 * liscio(3, 9, t) : 1 + 1.9 * liscio(0, 0.4, t) : 1), volumi: dopo || U.uCumuli[2] > 0, misto: cam.segue ? 0.4 : pausa ? 0.1 : 0.18, velo: 0, pellicola: $('pellicola').checked ? sito.pellicola : 0, abbaglio: abbaglio(irr) * (S.casa?.sola && cam.primo ? 0.25 : 1), bagliore: dopo && temp > 1500 ? 0.55 : 0.4, luceN: campo.luce,
     massi: dopo && L0 === 'terra' && t > cr.ritardo && t < 90 ? { uMas: [cr.Dt / 2, cr.tempo, t - cr.ritardo, 0.03], uMas2: [1, 0, 0, cr.Dt / 2 * 0.003], uLanci: tLanci, uMassoL: [0.9 + sole.dir[1] * 1.3, 0.9 + sole.dir[1] * 1.3, 0.92 + sole.dir[1] * 1.25] } : null,
     alberi: conCitta && cam.quota < 12000 ? (b, x) => alberi.disegna(b, x, cam, m.vp, urto) : null,
-    citta: conCitta ? (b, x) => citta.disegna(b, x, cam, m.vp, { ...urto, uAccese: liscio(0.12, -0.08, sole.dir[1]) }, F.foto) : null,
-    mezzi: attori.length ? (b, x) => (mezzi.disegna(b, x, attori, t, F.foto), 0) : null, eliche: (b, x, q) => attori.length && mezzi.eliche(b, x, q), motori: film.motori ? (b, x, q) => scarico.disegna(b, x, q, film.motori(t, vistaK), t, { bassa: 14, media: 24, alta: 36, ultra: 52 }[liv]) : null, sbuffi: (b, x, q) => sbuffi.disegna(b, x, q, film.sbuffi?.(t, vistaK) || [], m) });
+    citta: conCitta || LC.length ? (b, x) => { if (LC.length) case_.disegna(LC, b, x, { ...(mat || {}), uFotoSi: mat && F.foto ? 1 : 0 }); if (conCitta) citta.disegna(b, x, cam, m.vp, { ...urto, uAccese: liscio(0.12, -0.08, sole.dir[1]) }, F.foto); } : null,
+    mezzi: attori.length ? (b, x) => (mezzi.disegna(b, x, attori, t, F.foto), 0) : null, eliche: (b, x, q) => attori.length && mezzi.eliche(b, x, q), motori: film.motori ? (b, x, q) => scarico.disegna(b, x, q, film.motori(t, vistaK), t, { bassa: 14, media: 24, alta: 36, ultra: 52 }[liv]) : null, sbuffi: (b, x, q) => sbuffi.disegna(b, x, q, [...(film.sbuffi?.(t, vistaK) || []), ...fumi], m) });
   quali.fine(); suono.aggiorna(dopo && t > S.fronte.arrivo(cam.d) ? lim(1.2 * exp(-(t - S.fronte.arrivo(cam.d)) / 60)) * 0.6 : 0, film.rombo?.(t) || 0, 0.03);
   if (giri % 6 === 0) strumenti(R, nu); if (giri % 30 === 0 && $('pannello').open) $('misure').textContent = `${NOMI[liv]}: ${Math.round(1000 / max(contaMs, 1))} fotogrammi al secondo${quali.ms ? `, scheda grafica ${it(quali.ms, 1)} ms` : ''}, risoluzione ${Math.round(scala * 100)}%`;
 }

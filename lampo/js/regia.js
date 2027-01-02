@@ -3,8 +3,10 @@ import { SITI } from './siti.js';
 import { RT } from './fisica.js';
 const { PI, sin, cos, sqrt, exp, max, min, hypot, atan2, abs, tan, floor, log } = Math, lim = (v, a = 0, b = 1) => max(a, min(b, v)), mix = (a, b, f) => a + (b - a) * f, liscio = (a, b, v) => { const t = lim((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const piu = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), caso = i => { const x = sin(i * 127.1 + 3.7) * 43758.5453; return x - floor(x); };
-export const VISTE = ['Regia', 'Panorama', 'Testimone', 'Dall’aereo', 'Dallo spazio', 'Dall’alto', 'Segui l’ordigno', 'Cratere', 'Il giorno dopo'];
+export const VISTE = ['Regia', 'Panorama', 'Testimone', 'Dall’aereo', 'Dallo spazio', 'Dall’alto', 'Segui l’ordigno', 'Cratere', 'Una casa', 'Il giorno dopo'];
 
+// una casa da vicino: la camera sta di tre quarti dal lato dello scoppio, poco più in alto del colmo
+export const primoPiano = (S, t) => { const c = S.casa; return { id: 'casa', tipo: 'guarda', nome: 'Una casa', q: c.q, h: c.h, verso: c.verso, fov: c.fov, tieni: 1, casa: 1 }; };
 // ---------- inquadrature dopo lo scoppio, valide per ogni caso
 function dopo(k, t, S, sito, x) {
   const { m, testimone } = x, yt = x.vista?.a ?? sito.guarda;
@@ -15,6 +17,7 @@ function dopo(k, t, S, sito, x) {
     case 'Dallo spazio': { // dall'orbita, con l'orizzonte in alto nell'inquadratura
       const Q = 6.4e5, H = 2.9e5, y = yaw + 0.7 + g * 0.0003, an = lim(2.2 * atan2(max(top, m.tutto * 1.6, 9000), 7e5) * 180 / PI * 2.1, 13, 34) * (1 - 0.5 * (x.stringe || 0)); return { id: k, tipo: 'guarda', q: [sin(y) * Q, cos(y) * Q], h: H, verso: [0, 7e5 * tan(an * 0.33 * PI / 180), 0], fov: an, spazio: 1 }; }
     case 'Dall’aereo': { const D = max(16000, top * 1.5, m.tutto * 3.4); return { id: k, tipo: 'guarda', q: [sin(yaw + 0.9 + g * 0.0009) * D, cos(yaw + 0.9 + g * 0.0009) * D], h: 9400, verso: [0, top * 0.5, 0], fov: lim(2 * atan2(top * 0.62, hypot(D, top * 0.3)) * 180 / PI * 1.15, 30, 60) }; }
+    case 'Una casa': return primoPiano(S, t);
     case 'Cratere': return { id: k, p: [0, 0, 0], yaw: yaw + g * 0.0006, alza: 0.72, dist: S.cratere.D * 2.3, fov: 40 };
   }
   return { id: k, p: [0, top * 0.47, 0], yaw, alza: sito.basso && top < 9000 ? mix(sito.basso, 0.035, liscio(4500, 9000, top)) : 0.035, alta: max(top * 1.14, sito.largo || 0), larga: max(m.tutto * 2.3, S.Rb * 2.3, acq * 4200, terra * 4), fov: 27, tieni: 1 };
@@ -24,6 +27,7 @@ const VOLI = { hiroshima: [[1250, 210, 900], [-42, 27, -22], [-108, 13, -89], 50
 function rovine(t, S, sito) { const [a, b, c, fov] = VOLI[sito.file], k = liscio(-4, 27, t - S.dopo), o = [0, 1, 2].map(i => mix(a[i], b[i], i === 1 ? k ** 0.8 : k)); return { id: 'rovine', tipo: 'guarda', q: [o[0], o[2]], h: o[1], verso: c, fov }; }
 function montaggio(t, S, sito, x) { // la regia dopo lo zero
   const citta = sito.citta && S.modo !== 'acqua', r = S.case_ * 0.55, rp = min(r, S.torri * (sito.citta === 'oggi' ? 0.92 : 1.4)), ap = S.fronte.arrivo(hypot(rp, S.z)), ar = S.fronte.arrivo(hypot(r, S.z)), fa = S.tP * 0.8 + 1.5;
+  if (S.casa && t > (S.casa.sola ? 0 : S.casa.arrivo - 0.6) && t < S.casa.arrivo + (S.casa.sola ? 7 : 3.4)) return primoPiano(S, t);
   // da vicino: il fronte arriva sugli edifici, li sfonda e la polvere li copre
   if (citta && S.case_ > 300 && t > max(fa * 0.8, ap - 0.7) && t < max(ap + 7.5, fa + 5.5)) { const y = { newyork: 0.12, nagasaki: 3.0 }[sito.file] ?? 0.9, e = [sin(y), cos(y)], g = t - ap, oggi = sito.citta === 'oggi', w = oggi ? 520 : 300, q = oggi ? 560 : 330; return { id: 'palazzi', tipo: 'guarda', q: [e[0] * (rp + q) + e[1] * (w - g * 6), e[1] * (rp + q) - e[0] * (w - g * 6)], h: oggi ? 300 : 95, verso: [e[0] * rp * 0.9, oggi ? 95 : 12, e[1] * rp * 0.9], fov: 52 }; }
   if (citta && t > fa && t < max(ar + 6, fa + 5)) { const y = 0.25, D = r + 2600; return { id: 'urto', tipo: 'guarda', q: [sin(y) * D, cos(y) * D], h: 620, verso: [sin(y) * r * 0.35, mix(260, S.quotaPalla * 0.45, 0.6), cos(y) * r * 0.35], fov: 60 }; }
@@ -145,6 +149,6 @@ function sottomarino(S, sito) {
 }
 export function copione(S, sito) {
   const v = S.caso.vettore, F = v === 'b29' ? aereo(S, sito, false) : v === 'tu95' ? aereo(S, sito, true) : v === 'sottomarino' ? sottomarino(S, sito) : { da: -6, passo: () => 1, attori: () => [], dati: t => [['Scoppio tra', (-t).toFixed(0) + ' s']] };
-  F.ripresa = (k, t, x) => { if (t < 0 && F.segui && (k === 'Regia' || k === 'Segui l’ordigno')) { const r = F.segui(t, k === 'Regia'); if (r) return r; } if (S.dopo && t > S.dopo && (k === 'Regia' || k === 'Il giorno dopo' || k === 'Segui l’ordigno')) return rovine(t, S, sito); if (k === 'Il giorno dopo') k = 'Regia'; if (k === 'Segui l’ordigno') k = v === 'sottomarino' ? 'Panorama' : 'Dall’aereo'; return k === 'Regia' ? (t < 0 ? { ...dopo('', t, S, sito, x), id: 'largo' } : montaggio(t, S, sito, x)) : dopo(k, t, S, sito, x); };
+  F.ripresa = (k, t, x) => { if (t < 0 && F.segui && (k === 'Regia' || k === 'Segui l’ordigno')) { const r = F.segui(t, k === 'Regia'); if (r) return r; } if (S.dopo && t > S.dopo && (k === 'Regia' || k === 'Il giorno dopo' || k === 'Segui l’ordigno')) return rovine(t, S, sito); if (k === 'Il giorno dopo') k = 'Regia'; if (k === 'Segui l’ordigno') k = v === 'sottomarino' ? 'Panorama' : 'Dall’aereo'; if (k === 'Una casa' && !S.casa) k = 'Panorama'; return k === 'Regia' ? (t < 0 ? S.casa?.sola ? primoPiano(S, t) : { ...dopo('', t, S, sito, x), id: 'largo' } : montaggio(t, S, sito, x)) : dopo(k, t, S, sito, x); };
   return F;
 }

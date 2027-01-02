@@ -53,7 +53,7 @@ void main(){gl_Position=vec4(2.,2.,2.,1.);int Q=gl_VertexID/6,k=gl_VertexID%6;ve
  if(C.d>0.&&C.resta<.5){float gf=cad*min(aA.z,aA.w)*.10;vec3 rr=textureLod(uRum,vec3(aA.xy*.013+P.xz*.7,P.y*HT*.02),0.).rgb-.5;x+=rr*gf*2.;}
  vec2 q=vec2(x.x*co-x.z*s,x.x*s+x.z*co),W=aA.xy+q;vP=vec3(W.x,aC.x+x.y-dot(W,W)/(2.*RT),W.y);vN=vec3(n.x*co-n.z*s,n.y,n.x*s+n.z*co);vH=vec2(n.y>.5?1.:0.,step(r,uUrto.w)*smoothstep(0.,.4,C.dt));vB=x.y;gl_Position=uVP*vec4(vP,1.);}`;
 // Case di legno di un centro giapponese del 1945: muri di assi o intonaco, tetto a due falde con le tegole
-const V_CASA = TESTA_V + `void main(){int f=gl_VertexID/6,k=gl_VertexID%6;vec2 c=vec2(k==1||k==2||k==4?1.:0.,k==2||k==4||k==5?1.:0.);gl_Position=vec4(2.,2.,2.,1.);float h1=hash(floor(aA.xy*.5)),h2=hash(aA.yx*.37+3.),r=length(aA.xy);vec2 e=aA.xy/max(r,1.);
+const V_CASA = TESTA_V + `uniform vec3 uVicino;void main(){int f=gl_VertexID/6,k=gl_VertexID%6;vec2 c=vec2(k==1||k==2||k==4?1.:0.,k==2||k==4||k==5?1.:0.);gl_Position=vec4(2.,2.,2.,1.);if(distance(aA.xy,uVicino.xy)<uVicino.z)return;float h1=hash(floor(aA.xy*.5)),h2=hash(aA.yx*.37+3.),r=length(aA.xy);vec2 e=aA.xy/max(r,1.);
  float dt=(uUrto.x-r)/420.,cade=step(r,uUrto.y*(.86+.3*h1))*step(0.,dt),g=cade*clamp((dt-h2*.35)/(.55+.5*h1),0.,1.);g=g*g*(3.-2.*g);float hm=aB.y,H=aB.z,gen=4.;vec3 p,n,d=vec3(aA.z,1.,aA.w)*vec3(uCresce,1.,uCresce);vec2 uv;
  if(f<4){n=S[f];p=f<2?vec3(n.x*.5,c.y*hm,(c.x-.5)*-n.x):vec3((c.x-.5)*n.z,c.y*hm,n.z*.5);uv=vec2(f<2?p.z*d.z:p.x*d.x,p.y);}
  else if(f<6){float l=f==4?1.:-1.;gen=3.;p=vec3((c.x-.5)*l*1.08,mix(hm-.25,H,c.y),l*(1.-c.y)*.58);n=normalize(vec3(0.,.5*aA.w,l*(H-hm)));uv=vec2(p.x*d.x,c.y*length(vec2(H-hm,.5*d.z)));}
@@ -148,6 +148,8 @@ export class Citta {
     for (const [k, M] of celle) { const [i, j] = k.split(',').map(Number), c = { x: (i + 0.5) * CELLA, z: (j + 0.5) * CELLA, da: o, n: M.length, h: M.map(e => e[6]), y: 0 }; c.alto = Math.max(...c.h); for (const e of M) { f.set(e, o++ * 10); c.y += e[8] / M.length; } g.celle.push(c); }
     const { gl } = this; g.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, g.buf); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STATIC_DRAW); this.gruppi.push(g); this.pronta = true;
   }
+  // case attorno a un punto: [x, z, largo, fondo, angolo, muri, colmo, -, suolo, -], dalla più vicina
+  vicine(x, z, R) { const L = []; for (const g of this.gruppi) if (g.tipo === 'case') for (const c of g.celle) if (Math.abs(c.x - x) < CELLA / 2 + R && Math.abs(c.z - z) < CELLA / 2 + R) for (let i = c.da * 10, e = (c.da + c.n) * 10; i < e; i += 10) { const d = Math.hypot(g.dati[i] - x, g.dati[i + 1] - z); if (d < R) L.push({ d, r: g.dati.subarray(i, i + 10) }); } return L.sort((a, b) => a.d - b.d); }
   // tetto più alto nel raggio di pochi metri: serve a chi guarda dalla città
   tetto(x, z) { let m = 0; for (const { celle, dati: f } of this.gruppi) for (const c of celle) if (Math.abs(c.x - x) < CELLA * 0.6 && Math.abs(c.z - z) < CELLA * 0.6) for (let i = c.da * 10, e = (c.da + c.n) * 10; i < e; i += 10) if (Math.hypot(f[i] - x, f[i + 1] - z) < Math.max(f[i + 2], f[i + 3]) * 0.6 + 4) m = Math.max(m, f[i + 6]); return m; }
   // quanti edifici della cella servono alla distanza D

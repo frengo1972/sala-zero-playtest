@@ -17,7 +17,7 @@ vec3 marcia(vec3 Q,vec3 d,float t0,float lung,int n,float j,float spesso){float 
   if(e>0.&&e<(t-tp)*spesso+q.w*.002){float a=tp,b=t;for(int m=0;m<4;m++){float c=(a+b)*.5;q=uVPr*vec4(Q+d*c,1.);u=q.xy/q.w*.5+.5;if(q.w>lontano(u))b=c;else a=c;}return vec3(u,1.);}tp=t;t*=k;}
  return vec3(0.);}
 // ombre dei palazzi: la penombra si allarga con la distanza da chi fa ombra, secondo il diametro vero del Sole
-float palazzi(vec3 P,vec3 N){if(uOmbreSi<.5)return 1.;vec3 s=(uOmbreM*vec4(P+N*uOmbreL*.0009,1.)).xyz*.5+.5;vec2 b=abs(s.xy-.5);if(max(b.x,b.y)>.495)return 1.;float f=smoothstep(.495,.44,max(b.x,b.y)),a=caso(1.)*6.2831853,zb=0.,nb=0.,px=1./float(textureSize(uOmbreZ,0).x);
+float palazzi(vec3 P,vec3 N){if(uOmbreSi<.5)return 1.;vec3 s=(uOmbreM*vec4(P+N*uOmbreL*.0009,1.)).xyz*.5+.5;vec2 b=abs(s.xy-.5);if(max(b.x,b.y)>.495||s.z>.995)return 1.;float f=smoothstep(.495,.44,max(b.x,b.y)),a=caso(1.)*6.2831853,zb=0.,nb=0.,px=1./float(textureSize(uOmbreZ,0).x);
  for(int i=0;i<5;i++){float r=sqrt((float(i)+.5)/5.),g=a+float(i)*2.39996;float z=textureLod(uOmbreZ,s.xy+vec2(cos(g),sin(g))*r*px*7.,0.).r;if(z<s.z-.0002){zb+=z;nb+=1.;}}if(nb<.5)return 1.;
  float pen=clamp((s.z-zb/nb)*.0186,px*.8,px*14.),l=0.;for(int i=0;i<uNpcf;i++){float r=sqrt((float(i)+.5)/float(uNpcf)),g=a+float(i)*2.39996;l+=step(s.z-.0002,textureLod(uOmbreZ,s.xy+vec2(cos(g),sin(g))*r*pen,0.).r);}return mix(1.,l/float(uNpcf),f);}
 void main(){vec4 s=textureLod(uScena,vUv,0.);o=s;float z=lontano(vUv);vec4 m=textureLod(uMat,vUv,0.);if(uSotto>.5||m.b==0.&&m.a==0.)return;bool mezzo=m.b<0.;
@@ -30,8 +30,9 @@ void main(){vec4 s=textureLod(uScena,vUv,0.);o=s;float z=lontano(vUv);vec4 m=tex
    vec3 w=raggio_(u)*zq-Q;float l=length(w),h=max(dot(w/max(l,1e-4),N)-.06,0.),k=h/(1.+l*l/(Rm*Rm)*2.);occ+=k;gi+=min(textureLod(uScena,u,0.).rgb,vec3(40.)*(.02+lumi(c)))*k;}
   float ao=mix(1.,max(1.-occ*2.3/n,.12),uAoGi.x),amb=clamp(1.-so-lu,0.,1.)*(1.-min(F*1.5,1.));vec3 tinta=clamp(c/max(lumi(c),1e-4),.4,1.8);
   // luce diretta: ombre dei palazzi dal Sole, ombre di contatto verso il Sole e verso la palla di fuoco
-  float os=1.,ol=1.;if(so>.04&&uSole.y>0.){if(!mezzo&&uNpcf>0)os=palazzi(P,N);if(os>.02&&uNcon>0&&marcia(Q+N*D*.0015,uSole,D*.0015,D*.035,uNcon,caso(4.),1.2).z>.5)os*=.25;}
+  float os=1.,ol=1.;if(so>.04&&uSole.y>0.){if(!mezzo&&uNpcf>0&&uOmbreSi<1.5)os=palazzi(P,N);if(os>.02&&uNcon>0&&marcia(Q+N*D*.0015,uSole,D*.0015,D*.035,uNcon,caso(4.),1.2).z>.5)os*=.25;}
   if(lu>.04&&uNcon>0){vec3 l=uLume.xyz-uCam-Q;float dl=length(l);if(marcia(Q+N*D*.0015,l/dl,D*.002,min(D*.3,dl),uNcon+4,caso(5.),1.3).z>.5)ol=.16;}
+  if(lu>.04&&uOmbreSi>1.5&&uNpcf>0)ol=min(ol,palazzi(P,N)*.97+.03);
   float k=1.-amb*(1.-ao)-so*(1.-os)-lu*(1.-ol);c=c*mix(1.,max(k,.03),vicino)+tinta*gi/n*.55*uAoGi.y*vicino*(1.-F);}
  // riflessi: prima ciò che si vede a schermo, poi la nube, altrimenti resta il cielo già calcolato
  if(F>.012&&!mezzo&&uNssr>0&&ruv<.7){vec3 R=reflect(-V,N),U=su(P);float ry=dot(R,U);if(ry<0.)R-=U*ry*2.;R=normalize(R+U*.01);vec3 h=marcia(Q+N*D*.001,R,max(D*.004,.5),min(D*6.,6e4),uNssr,caso(6.),1.4),ce=cielo(R);float piede=smoothstep(.55,.25,ruv);
