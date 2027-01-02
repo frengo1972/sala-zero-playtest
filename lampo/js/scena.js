@@ -69,7 +69,7 @@ export class Scena {
   constructor(contesto, { maglia = 64, passi = 72, nube = 0.5, massi = 6000, ombra = 2048 } = {}) {
     const gl = contesto.gl; Object.assign(this, { gl, contesto, maglia, passi, scalaNube: nube, massi });
     const P = (v, f, n) => programma(gl, v, f, n);
-    this.p = { tras: P(VS_PIENO, S.TRAS_F, 'trasmissione'), lut: P(VS_PIENO, S.CIELO_F, 'cielo'), terra: P(S.TERRA_V, S.TERRA_F, 'terreno'), lontano: P(S.VOLTA_V, S.LONTANO_F, 'globo'), ombra: P(VS_PIENO, S.OMBRA_F, 'ombre'), aria: P(S.VOLTA_V, S.ARIA_F, 'aria'), volume: P(VS_PIENO, S.VOLUME_F, 'volumi'), luceN: P(VS_PIENO, S.LUCE_NUBE_F, 'luce nella nube'), fondi: P(VS_PIENO, S.FONDI_F, 'accumulo'), componi: P(VS_PIENO, S.COMPONI_F, 'composizione'), massi: P(S.MASSI_V, S.MASSI_F, 'massi'), schermo: P(VS_PIENO, SCHERMO_F, 'luce sullo schermo'), tempo: P(VS_PIENO, TEMPO_F, 'antialias temporale') };
+    this.p = { tras: P(VS_PIENO, S.TRAS_F, 'trasmissione'), lut: P(VS_PIENO, S.CIELO_F, 'cielo'), terra: P(S.TERRA_V, S.TERRA_F, 'terreno'), lontano: P(S.VOLTA_V, S.LONTANO_F, 'globo'), ombra: P(VS_PIENO, S.OMBRA_F, 'ombre'), aria: P(S.VOLTA_V, S.ARIA_F, 'aria'), volume: P(VS_PIENO, S.VOLUME_F, 'volumi'), luceN: P(VS_PIENO, S.LUCE_NUBE_F, 'luce nella nube'), fondi: P(VS_PIENO, S.FONDI_F, 'accumulo'), componi: P(VS_PIENO, S.COMPONI_F, 'composizione'), massi: P(S.MASSI_V, S.MASSI_F, 'massi'), schermo: P(VS_PIENO, SCHERMO_F, 'luce sullo schermo'), tempo: P(VS_PIENO, TEMPO_F, 'antialias temporale'), sopra: P(VS_PIENO, 'in vec2 vUv;out vec4 o;uniform sampler2D uT;void main(){o=texture(uT,vUv);}', 'sovrapposizione') };
     this.luce = new Luce(contesto, { finale: FINALE, livelli: 7, liscio: true });
     this.tras = bersaglio(gl, 256, 64, { interno: gl.RGBA16F }); this.lut = this.panorama(256, 128); this.ombP = this.mappa(ombra); this.peso = 0; this.pbo = gl.createBuffer(); this.sh = [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]; this.misura = 0;
     this.omb = bersaglio(gl, 768, 768, { interno: gl.RG8 }); this.vao = gl.createVertexArray();
@@ -142,7 +142,12 @@ export class Scena {
     if (q.massi) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); tutto('massi', q.massi, { uScena: this.A }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.massi); gl.disable(gl.BLEND); }
     if (q.eliche) q.eliche(base, U, { uScena: this.A });
     if (q.motori) q.motori(base, U, { uScena: this.A });
-    if (q.sbuffi) q.sbuffi(base, U, { uScena: this.A });
+    if (q.sbuffi && !q.ridotti) q.sbuffi(base, U, { uScena: this.A });
+    if (q.sbuffi && q.ridotti) { // tanti sbuffi grandi: disegnati a risoluzione ridotta e poi sovrapposti, perché si coprono a vicenda e costano per punto
+      const sw = Math.ceil(this.w * q.ridotti), sh = Math.ceil(this.h * q.ridotti); if (!this.sb || this.sb.w !== sw || this.sb.h !== sh) { this.sb?.elimina(); this.sb = bersaglio(gl, sw, sh, { interno: gl.RGBA16F }); }
+      this.sb.lega(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); q.sbuffi(base, U, { uScena: this.A, uRis: [sw, sh], uAng: U.uAng / q.ridotti }); if (TA) this.C.lega(); else this.luce.scena(this.w, this.h);
+      gl.bindVertexArray(this.vao); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); p.sopra.usa({ uT: this.sb }); gl.drawArrays(T, 0, 3); gl.disable(gl.BLEND);
+    }
     if (TA) {
       const L = this.luce; if (!this.storia || this.storia.w !== W || this.storia.h !== H) { this.storia?.elimina(); this.storia = bersaglio(gl, W, H, { interno: gl.RGBA16F }); this.peso = 0; }
       if (taglio) this.peso = 0; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.vao); L.sc.lega(); p.tempo.usa(base, { uOra: this.C, uStoria: this.storia, uScena: this.A, uMat: this.Am, uNube: b, uNubeZ: b.z, uTela: [W, H], uSposta: cam.sposta, uPeso: Math.max(1 / (this.peso + 1), 0.07), uEspo: q.esposizione, uSegue: q.segue ? 1 : 0 }); gl.drawArrays(T, 0, 3); this.peso++;
