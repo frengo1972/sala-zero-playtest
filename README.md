@@ -329,6 +329,12 @@ Apri una [segnalazione](https://github.com/frengo1972/sala-zero-playtest/issues/
 - Conclusione di una sessione e classifica, se presente.
 - Collegamenti, crediti degli asset e corrispondenza tra la versione provata e quella destinata alla pubblicazione.
 
+### Lampo 2.6.3
+
+[Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.6.3) del 2 gennaio 2027, origine `5e5fdc57d836bc720978e7c1901663479e5677b9`, commit `40a222804be72939ba9bc5199b9aabb20cd4816a`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53307299546) riuscita. Albero del gioco `a9edf0e499b72fdbb91f9c8af19929a792ce0084`. I pezzi delle case e la polvere seguono il verso dell'onda d'urto invece di aprirsi in ogni direzione. Salvataggi precedenti validi.
+
+**Esito positivo** in Chromium con grafica software. Calcolo a 9 secondi, prima e dopo: pezzi finiti controvento dal 17% a 0 nella casa di Annie e dal 26% a 0 nelle case giapponesi; spostamento mediano sottovento da 2,5 a 9,4 m e da 1,7 a 6,0 m. Annie riconfrontata con i fotogrammi del 1953. Prove delle foto a 390×844, 360×640, 844×390 e 1280×760 e nella pagina pubblicata su telefono e computer simulati: nessun errore. Fluidità non rimisurata su una scheda grafica vera. Limiti: i pezzi non si urtano tra loro. Da provare: telefoni veri, Safari, Firefox, audio.
+
 ### Lampo 2.6.2
 
 [Candidata](https://frengo1972.github.io/sala-zero-playtest/lampo/?v=2.6.2) del 2 gennaio 2027, origine `93bef762489ffcda2ee04976854f4f4c7c2664fc`, commit `d5fab483bbd86ab09043306f6cbfb8b274841462`. [Distribuzione Pages](https://github.com/frengo1972/sala-zero-playtest/actions/runs/53302930152) riuscita. Albero del gioco `bd792db2a0294a8ba6890fb6ee727976d6a6c140`. Fumo e polvere delle case disegnati a risoluzione ridotta. Salvataggi precedenti validi.
