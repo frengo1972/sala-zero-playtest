@@ -27,6 +27,34 @@ Le istituzioni citate non hanno approvato il gioco e non rispondono dell'uso dei
 - **Città della ricerca** (`dati/luoghi.json`): [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), dominio pubblico, ridotte a nome, paese e posizione.
 - **Leaflet 1.9.4** (`js/vendor/leaflet.js`, `leaflet.css`): [leafletjs.com](https://leafletjs.com), licenza BSD a 2 clausole in `js/vendor/leaflet-LICENSE.txt`.
 
+## Foto reali da confrontare (cartella `foto/`)
+
+Copie ridotte a 1000 pixel, in WebP, senza ritocchi. Le pagine di Wikimedia Commons sono state controllate il 1 gennaio 2027. Nessuno degli autori o delle istituzioni ha approvato il gioco.
+
+- `portelli.webp`: [Portelli dei missili aperti](https://commons.wikimedia.org/wiki/File:USS_Ohio_%28SSBN-726%29_hatches.jpg), PH1 Anderson, U.S. Navy, 1981. Pubblico dominio.
+- `uscita.webp`: [Il missile esce dal mare](https://commons.wikimedia.org/wiki/File:A_Trident_Missile_Breaks_the_Surface_After_Being_Fired_from_HMS_Vanguard_MOD_45151581.jpg), Lt Stuart Antrobus RN, © Crown copyright, 11 ottobre 2005. Open Government Licence v1.0.
+- `accensione.webp`: [Accensione sopra l’acqua](https://commons.wikimedia.org/wiki/File:UGM-133A_Trident_II_launch_in_June_2014.JPG), U.S. Navy, 2 giugno 2014. Pubblico dominio.
+- `volo.webp`: [Il missile sale](https://commons.wikimedia.org/wiki/File:180326-N-UK333-189_%2841145118741%29.jpg), National Museum of the U.S. Navy, 26 marzo 2018. Pubblico dominio.
+- `manhattan.webp`: [Lower Manhattan dall’alto](https://commons.wikimedia.org/wiki/File:Lower_Manhattan_Aerial.JPG), Ibagli, 19 luglio 2009. Pubblico dominio.
+- `spazio.webp`: [New York dalla Stazione spaziale](https://commons.wikimedia.org/wiki/File:ISS-47_New_York_City.jpg), NASA, Jeffrey Williams, 18 maggio 2016. Pubblico dominio.
+- `b29.webp`: [B-29 in volo](https://commons.wikimedia.org/wiki/File:Boeing_B-29_Superfortress_USAF.JPG), Autore non indicato, anni Quaranta. Pubblico dominio.
+- `hiroshima.webp`: [La nube vista dall’Enola Gay](https://commons.wikimedia.org/wiki/File:Atomic_cloud_over_Hiroshima_-_NARA_542192_-_Edit.jpg), George R. Caron, 6 agosto 1945. Pubblico dominio.
+- `kure.webp`: [La nube vista da Kure](https://commons.wikimedia.org/wiki/File:Atomic_cloud_over_Hiroshima_from_the_Kure_Naval_Arsenal.jpg), Masami Oki, 6 agosto 1945. Pubblico dominio.
+- `rovine.webp`: [La città dopo](https://commons.wikimedia.org/wiki/File:Hiroshima_aftermath.jpg), U.S. Navy, 1945. Pubblico dominio.
+- `palla.webp`: [La palla di fuoco](https://commons.wikimedia.org/wiki/File:Nagasaki_mushroom_cloud.jpg), Autore ignoto, 9 agosto 1945. Pubblico dominio.
+- `nagasaki.webp`: [La nube vista dal B-29](https://commons.wikimedia.org/wiki/File:Nagasakibomb.jpg), Charles Levy, 9 agosto 1945. Pubblico dominio.
+- `koyagi.webp`: [La nube vista da Koyagi-jima](https://commons.wikimedia.org/wiki/File:Atomic_cloud_over_Nagasaki_from_Koyagi-jima.jpeg), Hiromichi Matsuda, 9 agosto 1945. Pubblico dominio.
+- `bravo.webp`: [Castle Bravo](https://commons.wikimedia.org/wiki/File:Castle_Bravo_Blast.jpg), U.S. Department of Energy, 1 marzo 1954. Pubblico dominio.
+- `romeo.webp`: [Castle Romeo](https://commons.wikimedia.org/wiki/File:Castle_Romeo.jpg), U.S. Department of Energy, 27 marzo 1954. Pubblico dominio.
+- `baker.webp`: [Baker, sott’acqua](https://commons.wikimedia.org/wiki/File:Crossroads_baker_explosion.jpg), U.S. Army Signal Corps, 25 luglio 1946. Pubblico dominio.
+- `sedan.webp`: [Sedan, sottoterra](https://commons.wikimedia.org/wiki/File:Storax_Sedan_nuke.jpg), Governo degli Stati Uniti, 6 luglio 1962. Pubblico dominio.
+- `cratere.webp`: [Il cratere di Sedan](https://commons.wikimedia.org/wiki/File:Sedan_Plowshare_Crater.jpg), Governo degli Stati Uniti, 1962 o dopo. Pubblico dominio.
+- `tu95.webp`: [Tu-95 in volo](https://commons.wikimedia.org/wiki/File:Tupolev_Tu-95_Bear_side_view_1984.jpg), U.S. Navy, 1984. Pubblico dominio.
+- `tu95alto.webp`: [Tu-95 dall’alto](https://commons.wikimedia.org/wiki/File:Tu-95_wingspan.jpg), Autore non indicato, non indicata. Pubblico dominio.
+- **Solo collegamento, foto non copiata**: [La palla di fuoco della Zar](https://commons.wikimedia.org/wiki/File:Tsar_Bomba_fireball_1961.jpg), Ministero sovietico della costruzione di macchine medie, 30 ottobre 1961. Diritti non chiari: la foto si apre solo dalla fonte.
+
+La foto del Vanguard contiene informazioni del settore pubblico britannico concesse con la [Open Government Licence v1.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/1/).
+
 ## Formule
 
 - H. L. Brode, *[Analytic Approximations to Dynamic Pressure and Impulse and Other Fits for Nuclear Blasts](https://contrails.library.iit.edu/item/164250)*, 1983: pressione a terra secondo distanza e quota, per gli anelli della mappa.

@@ -18,6 +18,7 @@ import { Mezzi } from './mezzi.js';
 import { monumenti, monumenti1945, flotta, CANALI } from './monumenti.js';
 import { Sbuffi } from './sbuffi.js';
 import { Mappa } from './mappa.js';
+import { Foto, FOTO, apre } from './foto.js';
 import { Pennacchio } from './pennacchio.js';
 import { copione, VISTE } from './regia.js';
 import { Audio_ } from './audio.js';
@@ -56,7 +57,7 @@ const scegliLivello = () => { const d = chiede.get('dettaglio') || arch.dati.det
 let mat, liv, D, rum, rumN, ril, campo, scena, quali, citta, alberi, mezzi, sbuffi, scarico, globo, nuvole, regione, vuota, tProf, tLanci, pronto = false, serie = 0;
 const suono = new Audio_();
 // t è il tempo dell'evento, zero allo scoppio; u è il tempo guardato, quello della barra: la scena dipende solo da t e si può scorrere avanti e indietro.
-let caso = CASI[0], sito = SITI.newyork, S = null, suoloE = null, t = -5, u = 0, pausa = false, ritmo = 0, K = null, tab = [], giri = 0, boato = 1e9, scossa = 0, esp = 1, film = null, vistaK = 'Regia', meno = false;
+let caso = CASI[0], sito = SITI.newyork, S = null, suoloE = null, t = -5, u = 0, pausa = false, ritmo = 0, K = null, tab = [], giri = 0, boato = 1e9, scossa = 0, esp = 1, film = null, vistaK = 'Regia', meno = false, posa = null, attesaFoto = false;
 let sole = {}, soleVecchio = '';
 const val = id => +$(id).value;
 
@@ -116,7 +117,7 @@ const base = v => { const k = abs(v[0]) < 0.9 ? [1, 0, 0] : [0, 0, 1], d = k.red
 const sgombra = (q, P, h, y) => { for (let f = 0.2; f < 1; f += 0.04) h = max(h, (altezza(q[0] * f + P[0] * (1 - f), q[1] * f + P[2] * (1 - f)) + 25 - y * (1 - f)) / f); return h; };
 let scenaPrima = '';
 function inquadra() {
-  const a = innerWidth / innerHeight, alto = a < 1, m = t > 0 ? campo.liscia(tNube()) : { cima: 0, tutto: 0, testa: 0 }, r = film.ripresa(vistaK, t, { u, m, aspetto: a, testimone: val('dist') * 1000, vista: vistaLibera(val('dist') * 1000), S }), fov = (r.fov || 44) * (alto ? 1.28 : 1), fy = tan(fov * PI / 360), fx = fy * a; cam.chi = r.nome || vistaK;
+  const a = innerWidth / innerHeight, alto = a < 1, m = t > 0 ? campo.liscia(tNube()) : { cima: 0, tutto: 0, testa: 0 }, P0 = posa?.posa(t, { film, S, sito, m }), r = P0 ? { ...P0, id: 'foto' + posa.id, tieni: 1 } : film.ripresa(vistaK, t, { u, m, aspetto: a, testimone: val('dist') * 1000, vista: vistaLibera(val('dist') * 1000), S }), fov = P0 ? apre(r.fov, innerHeight / posa.libero[2]) : (r.fov || 44) * (alto ? 1.28 : 1), fy = tan(fov * PI / 360), fx = fy * a; cam.chi = r.nome || vistaK;
   if (r.id !== scenaPrima) { if (scenaPrima !== '') scena.nuova = true; scenaPrima = r.id; if (!r.tieni) { cam.yaw = cam.alza = 0; cam.zoom = 1; } }
   cam.fov = fov; cam.segue = r.segue;
   if (r.tipo === 'guarda') { // occhio fermo in un punto, sguardo verso l'evento
@@ -126,6 +127,9 @@ function inquadra() {
     const P = r.p, U = r.p[1] > 2e4 || hypot(...r.p) > 3e5 ? su(P) : [0, 1, 0], e = base(U), y = r.yaw + cam.yaw, al = lim(r.alza + cam.alza, r.libera ? -1.4 : 0.005, 1.54); let d = r.dist ?? max(r.alta / 2 / fy * 1.12, (r.larga || 0) / 2 / fx * 1.08); d *= cam.zoom;
     let o = [0, 1, 2].map(i => P[i] + (e.x[i] * sin(y) * cos(al) + U[i] * sin(al) + e.z[i] * cos(y) * cos(al)) * d); const q = arcoS(o); if (!r.libera) { const g = altezza(...q), yT = max(S.quotaPalla * 0.5, P[1] * 0.4); let h = max(g + max(12, d * 0.01), quota(o)); if (d < 6e4) h = sgombra(q, P, h, yT); o = nello(q, h); } // le colline non coprono mai lo scoppio
     const v = scossa * d * 0.0012; o = o.map(x => x + (Math.random() - 0.5) * v); cam.o = o; cam.mira = r.mira || P; cam.alto = r.alto || (r.libera ? U : su(o)); cam.d = d; cam.fermo = false;
+  }
+  if (P0 && (posa.libero[0] || posa.libero[1])) { // il soggetto al centro dello spazio che la finestra della foto lascia libero
+    const f = cam.mira.map((v, i) => v - cam.o[i]), n = hypot(...f), d = f.map(v => v / n), A = cam.alto, x = [d[1] * A[2] - d[2] * A[1], d[2] * A[0] - d[0] * A[2], d[0] * A[1] - d[1] * A[0]], l = hypot(...x) || 1, e = x.map(v => v / l), h = [e[1] * d[2] - e[2] * d[1], e[2] * d[0] - e[0] * d[2], e[0] * d[1] - e[1] * d[0]], ky = tan(cam.fov * PI / 360), kx = ky * a; cam.mira = cam.mira.map((v, i) => v - (e[i] * posa.libero[0] * kx + h[i] * posa.libero[1] * ky) * n); if (abs(d[0] * A[0] + d[1] * A[1] + d[2] * A[2]) > 0.85) cam.alto = h; // a picco sull’asse verticale la ripresa non deve ruotare
   }
   cam.suolo = arcoS(cam.o); cam.quota = quota(cam.o); cam.sotto = qui().suolo === 'mare' && cam.quota < 0;
 }
@@ -144,11 +148,12 @@ const potenza = k => k < 1000 ? it(k, k < 10 ? 1 : 0) + ' chilotoni' : it(k / 10
 function etichette() { const c = S.caso; $('o-potenza').value = potenza(c.kt); $('o-quota').value = metri(c.quota); $('r-quota').hidden = c.modo !== 'aria'; const h = val('ora'); $('o-ora').value = `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`; $('o-dist').value = val('dist') + ' km'; $('nota').textContent = caso.testo; }
 let tPrep = 0; const rifai = () => { clearTimeout(tPrep); S.caso = parametri(); etichette(); tPrep = setTimeout(() => { prepara(); vaiT(-0.5); pausa = false; }, 350); };
 for (const k of ['potenza', 'quota']) $(k).addEventListener('input', rifai); for (const k of ['ora', 'dist']) $(k).oninput = etichette;
-$('caso').replaceChildren(...CASI.map(c => new Option(c.nome, c.id))); $('caso').onchange = () => scegli(CASI.find(c => c.id === $('caso').value));
+$('caso').replaceChildren(...CASI.map(c => new Option(c.nome, c.id))); $('caso').onchange = () => { lasciaFoto(); scegli(CASI.find(c => c.id === $('caso').value)); };
 const VETTORI = { b29: 'B-29, da 9.450 m', tu95: 'Tu-95 con paracadute', sottomarino: 'Missile da sottomarino', posto: 'Ordigno sul posto' };
 $('vettore').onchange = () => { caso = { ...caso, vettore: $('vettore').value }; $('dist').value = lontano(); prepara(); daCapo(); };
-const aggiornaViste = () => { const v = VISTE.filter(k => (k !== 'Cratere' || S.cratere && !S.cratere.acqua) && (k !== 'Segui l’ordigno' || S.caso.vettore !== 'posto') && (k !== 'Il giorno dopo' || S.dopo)); $('cam').replaceChildren(...v.map(k => new Option(k, k))); if (!v.includes(vistaK)) vistaK = 'Regia'; $('cam').value = vistaK; };
-$('cam').onchange = () => { vistaK = $('cam').value; $('distanza').hidden = vistaK !== 'Testimone'; scenaPrima = '-'; if (vistaK === 'Il giorno dopo' && !rovine()) { vaiT(S.dopo + 0.05); pausa = false; } };
+const aggiornaViste = () => { const v = VISTE.filter(k => (k !== 'Cratere' || S.cratere && !S.cratere.acqua) && (k !== 'Segui l’ordigno' || S.caso.vettore !== 'posto') && (k !== 'Il giorno dopo' || S.dopo)); $('cam').replaceChildren(...v.map(k => new Option(k, k))); if (!v.includes(vistaK)) vistaK = 'Regia'; $('cam').value = vistaK; if (posa) conFoto(); };
+const conFoto = () => { if (!$('cam').querySelector('[value=foto]')) $('cam').prepend(new Option('Come la foto', 'foto')); $('cam').value = 'foto'; $('distanza').hidden = true; };
+$('cam').onchange = () => { if ($('cam').value === 'foto') return foto.mostra(foto.f); lasciaFoto(); vistaK = $('cam').value; $('distanza').hidden = vistaK !== 'Testimone'; scenaPrima = '-'; if (vistaK === 'Il giorno dopo' && !rovine()) { vaiT(S.dopo + 0.05); pausa = false; } };
 async function scegli(c) { caso = c; $('caso').value = c.id; await caricaSito(c.sito); $('potenza').value = Math.log10(c.kt); $('quota').max = c.kt > 5000 ? 8000 : 4000; $('quota').value = max(0, c.quota); const v = c.modo === 'aria' ? ['b29', 'tu95', 'sottomarino'] : ['posto']; if (c.modo === 'suolo' && c.sito === 'newyork') v.push('sottomarino'); $('vettore').replaceChildren(...v.map(k => new Option(VETTORI[k], k))); $('vettore').value = c.vettore; $('dist').value = lontano(); prepara(); daCapo(); }
 $('capo').onclick = daCapo; $('zero').onclick = () => { vaiT(-1); scena.nuova = true; }; $('pausa').onclick = () => { if (u >= S.durata) daCapo(); else pausa = !pausa; $('pausa').textContent = pausa ? '▶' : 'Ⅱ'; $('pausa').setAttribute('aria-label', pausa ? 'Riprendi' : 'Pausa'); };
 $('tempo').onclick = () => { const v = [0, 0.1, 1, 10, 60]; ritmo = v[(v.indexOf(ritmo) + 1) % v.length]; };
@@ -161,6 +166,18 @@ $('opz').onclick = () => $('pannello').showModal(); $('info').onclick = () => $(
 const scenaPer = q => q < 1 ? CASI.find(c => c.id === 'newyork-suolo') : caso.modo === 'aria' ? caso : CASI[0];
 const mappa = new Mappa({ dati: arch.dati, scrivi: () => arch.scrivi(), scena: scenaPer, usa: async (kt, q) => { const c = scenaPer(q); await scegli(CASI.find(x => x.id === c.id)); $('potenza').value = Math.log10(kt); $('quota').max = max(+$('quota').max, q); $('quota').value = q; prepara(); vaiT(-1); pausa = false; $('pausa').textContent = 'Ⅱ'; } });
 $('b-mappa').onclick = () => mappa.apri({ kt: S.caso.kt, quota: S.caso.quota, lat: sito.lat, lon: sito.lon, nome: sito.nome });
+// le foto vere: la scena va in pausa nello stesso punto, con la stessa apertura di ripresa della foto
+function lasciaFoto() { if (!posa) return; posa = null; attesaFoto = false; $('cam').querySelector('[value=foto]')?.remove(); cam.yaw = cam.alza = 0; cam.zoom = 1; $('pellicola').checked = arch.dati.pellicola; $('ora').value = sito.ora; etichette(); scenaPrima = '-'; $('cam').value = vistaK; }
+let turno = 0;
+async function comeFoto(f) {
+  const io = ++turno, c = CASI.find(x => x.id === f.caso), kt = f.kt || c.kt, uguale = S.caso.id === c.id && sito === SITI[c.sito] && abs(S.caso.kt / kt - 1) < 2e-3 && abs(S.caso.quota - c.quota) < 6 && S.caso.vettore === c.vettore;
+  if (!uguale) { posa = null; await scegli(c); if (io !== turno) return; if (f.kt) { $('potenza').value = Math.log10(kt); prepara(); } }
+  const quando = f.dopo ? S.dopo + f.dopo : f.t; vistaK = f.vista; cam.yaw = cam.alza = 0; cam.zoom = 1; posa = { ...f, libero: foto.libero(f.lati) }; $('ora').value = f.ora ?? sito.ora; $('pellicola').checked = !!f.pellicola; ritmo = 0; vaiT(quando); pausa = true; $('pausa').textContent = '▶'; $('pausa').setAttribute('aria-label', 'Riprendi'); scossa = 0; boato = 1e9; scenaPrima = '-'; scena.nuova = attesaFoto = true; aggiornaViste(); etichette();
+  const a = abs(quando), e = a < 10 ? it(a, 1) + ' s' : a < 90 ? it(a) + ' s' : Math.floor(a / 60) + ' min' + (Math.round(a % 60) ? ' ' + Math.round(a % 60) + ' s' : '');
+  foto.scena(`${c.nome.split(',')[0]}, ${potenza(kt)}${c.modo === 'aria' ? ', scoppio a ' + metri(c.quota) : c.quota < 0 ? ', ' + metri(-c.quota) + ' sotto' : ''}. ${f.dopo ? 'Il giorno dopo' : e + (quando < 0 ? ' prima dello scoppio' : ' dopo lo scoppio')}, in pausa.`);
+}
+const foto = new Foto({ mostra: comeFoto, chiusa: () => { turno++; } });
+$('b-foto').onclick = () => foto.aperta ? foto.chiudi() : foto.elenco(); $('g-foto').onclick = () => { $('guida').close(); foto.elenco(); }; addEventListener('resize', () => { if (posa) posa.libero = foto.libero(posa.lati); });
 const rifaiCaselle = tecniche.pannello($('tecniche'), () => { arch.scrivi(); if (scena) scena.nuova = true; }); $('ripristina').onclick = () => { tecniche.ripristina(); arch.scrivi(); rifaiCaselle(); };
 $('dettaglio').value = arch.dati.dettaglio; $('dettaglio').onchange = () => { arch.dati.dettaglio = $('dettaglio').value; tecniche.ripristina(); arch.scrivi(); location.reload(); };
 const dita = new Map();
@@ -170,7 +187,7 @@ tela.onpointerup = tela.onpointercancel = e => dita.delete(e.pointerId); tela.on
 function zoom(k) { cam.zoom = lim(cam.zoom * k, cam.fermo ? 0.2 : 0.05, cam.fermo ? 1.8 : 40); }
 tela.addEventListener('wheel', e => { e.preventDefault(); zoom(exp(lim(e.deltaY, -200, 200) * 0.0013)); }, { passive: false });
 addEventListener('keydown', e => { if (e.target.matches('select,input') && e.key !== 'n' || document.querySelector('dialog[open]') || !pronto) return; const k = e.key; if (k === ' ' && !e.target.matches('button')) { e.preventDefault(); $('pausa').click(); } else if (k === 'r') daCapo(); else if (k === 'ArrowLeft' || k === 'ArrowRight') { vaiU(u + (k === 'ArrowLeft' ? -3 : 3)); scena.nuova = true; } else if (k === '+' || k === '-') zoom(k === '+' ? 0.8 : 1.25); else if (k === 'c') { const c = $('cam'); c.selectedIndex = (c.selectedIndex + 1) % c.options.length; c.onchange(); } });
-comandi({ dove: 'header', nascondi: 'header,footer,#dati,#scritta' });
+comandi({ dove: 'header', nascondi: 'header,footer,#dati,#scritta,#f-barra,#f-testo,#f-tasti,#f-angolo' });
 
 // ---------- caricamento
 async function caricaSito(k) {
@@ -210,14 +227,14 @@ function alleggerisci(ms) {
 const calore = T => [22130, 26160, 31970].map(a => 900 * exp(-a * (1 / max(T, 300) - 1 / 6000)));
 export function fotogramma(dt, ora, ms) {
   if ($('mappa').open) { suono.aggiorna(0, 0, 0.03); return; } // sotto la mappa la scena resta ferma
-  if (!pronto) return; alleggerisci(ms); contaMs += (ms - contaMs) * 0.05; const scala = quali.passo(ms), px = min(devicePixelRatio, D.px), W = Math.round(innerWidth * px), H = Math.round(innerHeight * px), ferma = inAttesa();
+  if (!pronto) return; alleggerisci(ms); contaMs += (ms - contaMs) * 0.05; const scala = quali.passo(ms), px = min(devicePixelRatio, D.px), W = Math.round(innerWidth * px), H = Math.round(innerHeight * px), ferma = inAttesa(); if (attesaFoto && !ferma) { attesaFoto = false; scena.nuova = true; }
   if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; } giri++;
   $('calcolo').hidden = !ferma; if (!pausa && !ferma) { const p = t; if (ritmo) vaiT(min(t + dt * ritmo, S.dura)); else vaiU(u + dt); if (u >= S.durata) { pausa = true; $('pausa').textContent = '▶'; } if (p < 0 && t >= 0) boato = 1e9; }
   const altrove = qui() !== sito; calcolaSole(); scossa *= exp(-dt * 1.6); inquadra(); scalaOra = scala; const m = matrice(), dopo = t > 0 && !altrove, R = dopo ? S.fronte.raggio(t) : 0, cr = S.cratere, s0 = qui();
   if (!altrove) suoloE.aggiorna(t, null);
   if (dopo) { const d = hypot(cam.o[0], cam.o[1] - S.z, cam.o[2]), ar = S.fronte.arrivo(d); if (t < ar) boato = ar; else if (boato < 1e9 && !pausa) { boato = 1e9; if (cam.quota < 3e4) { const p = S.p(max(100, hypot(cam.o[0], cam.o[2]))); suono.boato(lim(0.15 + 0.25 * Math.log10(max(p, 10) / 100), 0.1, 1)); scossa = lim(p / 2e4, 0.1, 1.2); } } }
   // luce della palla di fuoco
-  const w = dopo ? sqrt(S.potenza(t) / (4 * PI * PI * 900 * 425)) : 0, nu = rovine() ? { ...uniformNube(), uNubeSi: 0 } : uniformNube(), temp = dopo ? S.temperatura(t) : 0, sal = dopo ? max(S.quotaPalla, nu.uCentro[1]) : S.quotaPalla; let lume = [0, 0, 0, 1], colore = [0, 0, 0];
+  const w = dopo ? sqrt(S.potenza(t) / (4 * PI * PI * 900 * 425)) : 0, nu = rovine() || posa?.pulita ? { ...uniformNube(), uNubeSi: 0 } : uniformNube(), temp = dopo ? S.temperatura(t) : 0, sal = dopo ? max(S.quotaPalla, nu.uCentro[1]) : S.quotaPalla; let lume = [0, 0, 0, 1], colore = [0, 0, 0];
   if (w > 1) { lume = [0, sal, 0, max(min(w, S.Rb * 2), 1)]; colore = calore(lim(temp * 0.92, 1500, 6900)); }
   const luceV = film.luce?.(t); if (luceV) { lume = [...luceV.p, luceV.r]; colore = calore(luceV.T).map(v => v * luceV.k); }
   const dl = max(hypot(cam.o[0] - lume[0], cam.o[1] - lume[1], cam.o[2] - lume[2]), 1), irr = luceV ? 0 : colore[1] * PI * min(1, (lume[3] / dl / 0.3) ** 2), spazio = liscio(3e4, 2e5, cam.quota);
@@ -256,6 +273,6 @@ function strumenti(R) {
   if (t >= 0 && vistaK === 'Testimone') { const a = S.fronte.arrivo(hypot(val('dist') * 1000, S.z)); r.push(['Da qui', t < a ? `boato tra ${it(a - t)} s` : 'onda passata']); } const h = r.map(x => `<div>${x[0]} <i>${x[1]}</i></div>`).join(''); if (h !== strumenti.h) $('righe').innerHTML = strumenti.h = h;
 }
 seContestoPerso(tela, () => { pronto = false; }, () => location.reload());
-await costruisci(); await scegli(CASI.find(c => c.id === chiede.get('caso')) || CASI[0]);
-if (chiede.has('prova')) window.L = { get alberi() { return alberi; }, get pronto() { return pronto; }, get S() { return S; }, get t() { return t; }, get u() { return u; }, get film() { return film; }, campo, cam, scena, ril, tecniche, quali, get autoE() { return autoE; },  vaiT: v => { vaiT(v); scena.nuova = true; }, vaiU, fotogramma, val, scegli, CASI, vista: v => { $('cam').value = v; $('cam').onchange(); }, pausa: v => { pausa = v; }, get stato() { return { t, u, durata: S.durata, K: campo.K.length, fino: campo.fino, m: campo.liscia(tNube()), cam: [cam.o.map(Math.round), cam.chi], esp, liv }; } };
+await costruisci(); await scegli(CASI.find(c => c.id === chiede.get('caso')) || CASI[0]); { const f = FOTO.find(x => x.id === chiede.get('foto')); if (f) foto.apri(f); }
+if (chiede.has('prova')) window.L = { foto, FOTO, get posa() { return posa; }, inquadra, get alberi() { return alberi; }, get pronto() { return pronto; }, get S() { return S; }, get t() { return t; }, get u() { return u; }, get film() { return film; }, campo, cam, scena, ril, tecniche, quali, get autoE() { return autoE; },  vaiT: v => { vaiT(v); scena.nuova = true; }, vaiU, fotogramma, val, scegli, CASI, vista: v => { $('cam').value = v; $('cam').onchange(); }, pausa: v => { pausa = v; }, get stato() { return { t, u, durata: S.durata, K: campo.K.length, fino: campo.fino, m: campo.liscia(tNube()), cam: [cam.o.map(Math.round), cam.chi], esp, liv }; } };
 if (!chiede.has('fermo')) ciclo(fotogramma);

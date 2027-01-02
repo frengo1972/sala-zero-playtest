@@ -108,7 +108,7 @@ function sottomarino(S, sito) {
     luce(t) { const s = t - T0, k = t < -30 ? fuoco(s) : 0; if (s > ACC && s < 169 && t < -30) { const m = su(t), vu = vuoto(m.h); return { p: piu(m.p, m.f, (s < 65 ? -12 : s < 128 ? -3 : 1.5)), r: s < 65 ? mix(3, 1.6, vu) : s < 128 ? 1 : 0.6, T: 2350, k: 9 * k * (m.h > 0 ? 1 : 0) + 1e-4 }; } return null; },
     // scarico dei tre motori: ugello, rarefazione dell'aria, spinta
     motori(t, k) { const s = t - T0; if (t >= -30 || s < ACC || s > 169 || k && k !== 'Regia' && k !== 'Segui l’ordigno') return []; const m = su(t), vu = vuoto(m.h), M = (x, r, sp, l) => ({ p: piu(m.p, m.f, x), f: m.f, u: m.u, r, vuoto: vu, spinta: sp * (1 + 0.05 * sin(t * 47) + 0.04 * sin(t * 83)), lungo: l }); return [M(-6.8, 0.68, SP1(s), mix(33, 30, vu)), M(0.75, 0.56, SP2(s), 24), M(3.55, 0.34, SP3(s), 15)].filter(q => q.spinta > 0.01); },
-    senzaSpecchio: t => t - T0 > 0 && t - T0 < 2.1,
+    senzaSpecchio: t => t - T0 > 0 && t - T0 < 3.2,
     sbuffi(t, k) { const s = t - T0, L = []; if (k && k !== 'Regia' && k !== 'Segui l’ordigno') return L;
       if (t >= -30) { if (t < 0) { const q = giuV(t), c = liscio(6e4, 2.8e4, q.h) ** 2; if (c > 0.01) for (let i = 0; i < 46; i++) { const e = i / 46, d = e ** 1.6 * 34; L.push([...piu(q.p, q.f, -d + 0.5), (0.34 + d * 0.022) * (0.9 + 0.2 * caso(i + floor(t * 30))), c * (1 - e) ** 1.3 * 0.55, 0.3 * i + floor(t * 20), 2, (3000 - 1500 * e) * (0.6 + 0.4 * c)]); } } return L; }
       if (s < S0 || s > 170) return L; const m = su(t);
